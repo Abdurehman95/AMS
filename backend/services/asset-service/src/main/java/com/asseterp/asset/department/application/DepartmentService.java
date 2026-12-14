@@ -1,0 +1,93 @@
+package com.asseterp.asset.department.application;
+
+import com.asseterp.asset.audit.AuditPublisher;
+import com.asseterp.asset.department.api.dto.CreateDepartmentRequest;
+import com.asseterp.asset.department.api.dto.DepartmentResponse;
+import com.asseterp.asset.department.api.dto.UpdateDepartmentRequest;
+import com.asseterp.asset.department.domain.Department;
+import com.asseterp.asset.department.persistence.DepartmentRepository;
+import com.asseterp.common.error.ResourceConflictException;
+import com.asseterp.common.error.ResourceNotFoundException;
+import com.asseterp.common.pagination.PageResponse;
+import com.asseterp.common.pagination.PageableValidator;
+import java.util.Map;
+import java.util.Set;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class DepartmentService {
+
+    private static final Set<String> ALLOWED_SORT_FIELDS = Set.of("id", "code", "name", "createdAt");
+    private static final Sort DEFAULT_SORT = Sort.by(Sort.Direction.ASC, "name").and(Sort.by("id"));
+
+    private final DepartmentRepository departmentRepository;
+    private final AuditPublisher auditPublisher;
+
+    public DepartmentService(DepartmentRepository departmentRepository, AuditPublisher auditPublisher) {
+        this.departmentRepository = departmentRepository;
+        this.auditPublisher = auditPublisher;
+    }
+
+    @Transactional
+    public DepartmentResponse create(CreateDepartmentRequest request) {
+        String normalizedCode = Department.normalizeCode(request.code());
+        if (departmentRepository.existsByCodeIgnoreCase(normalizedCode)) {
+            throw new ResourceConflictException(
+                    "DEPARTMENT_CODE_EXISTS",
+                    "Department with code '" + normalizedCode + "' already exists.");
+        }
+        try {
+            Department saved = departmentRepository.saveAndFlush(
+                    Department.create(normalizedCode, request.name(), request.description()));
+            auditPublisher.publish("DEPARTMENT", saved.getId(), "CREATE_DEPARTMENT",
+                    Map.of("code", saved.getCode(), "name", saved.getName()));
+            return DepartmentResponse.from(saved);
+        } catch (DataIntegrityViolationException ex) {
+            throw new ResourceConflictException(
+                    "DEPARTMENT_CODE_EXISTS",
+                    "Department with code '" + normalizedCode + "' already exists.");
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<DepartmentResponse> search(Boolean active, String query, Pageable pageable) {
+        Pageable validated = PageableValidator.validate(pageable, ALLOWED_SORT_FIELDS, DEFAULT_SORT);
+        String cleanQuery = query != null && !query.isBlank() ? query.trim() : null;
+        return PageResponse.from(departmentRepository.search(active, cleanQuery, validated).map(DepartmentResponse::from));
+    }
+
+    @Transactional(readOnly = true)
+    public DepartmentResponse getById(Long id) {
+        return DepartmentResponse.from(requireDepartment(id));
+    }
+
+    @Transactional
+    public DepartmentResponse update(Long id, UpdateDepartmentRequest request) {
+        Department department = requireDepartment(id);
+        department.updateMetadata(request.name(), request.description());
+        Department saved = departmentRepository.saveAndFlush(department);
+        auditPublisher.publish("DEPARTMENT", saved.getId(), "UPDATE_DEPARTMENT",
+                Map.of("code", saved.getCode(), "name", saved.getName()));
+        return DepartmentResponse.from(saved);
+    }
+
+    @Transactional
+    public void deactivate(Long id) {
+        Department department = requireDepartment(id);
+        department.deactivate();
+        departmentRepository.saveAndFlush(department);
+        auditPublisher.publish("DEPARTMENT", department.getId(), "DEACTIVATE_DEPARTMENT",
+                Map.of("code", department.getCode(), "active", false));
+    }
+
+    @Transactional(readOnly = true)
+    public Department requireDepartment(Long id) {
+        return departmentRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Department not found: " + id));
+    }
+}
+
