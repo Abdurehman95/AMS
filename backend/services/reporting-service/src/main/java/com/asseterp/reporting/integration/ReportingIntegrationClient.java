@@ -1,0 +1,170 @@
+package com.asseterp.reporting.integration;
+
+import com.asseterp.common.error.BusinessRuleException;
+import com.asseterp.common.error.ErrorCode;
+import com.asseterp.common.logging.CorrelationIdHolder;
+import com.asseterp.common.pagination.PageResponse;
+import com.asseterp.common.security.SecuritySubjectUtils;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.data.domain.Pageable;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.util.UriComponentsBuilder;
+
+/**
+ * Queries asset-service and maintenance-service over REST; never accesses another service's database.
+ */
+@Component
+public class ReportingIntegrationClient {
+
+    private static final ParameterizedTypeReference<PageResponse<Map<String, Object>>> PAGE_MAP_TYPE =
+            new ParameterizedTypeReference<>() {};
+    private static final ParameterizedTypeReference<List<Map<String, Object>>> LIST_MAP_TYPE =
+            new ParameterizedTypeReference<>() {};
+    private static final ParameterizedTypeReference<Map<String, Object>> MAP_TYPE =
+            new ParameterizedTypeReference<>() {};
+
+    private final RestClient restClient;
+    private final String assetServiceUrl;
+    private final String maintenanceServiceUrl;
+
+    public ReportingIntegrationClient(
+            RestClient.Builder restClientBuilder,
+            @Value("${asseterp.integration.asset-service-url:http://localhost:8081}") String assetServiceUrl,
+            @Value("${asseterp.integration.maintenance-service-url:http://localhost:8082}") String maintenanceServiceUrl) {
+        this.restClient = restClientBuilder.build();
+        this.assetServiceUrl = assetServiceUrl;
+        this.maintenanceServiceUrl = maintenanceServiceUrl;
+    }
+
+    public PageResponse<Map<String, Object>> fetchAssets(
+            String status, String condition, Long categoryId, Long departmentId,
+            LocalDate from, LocalDate to, Pageable pageable) {
+        UriComponentsBuilder uri = UriComponentsBuilder
+                .fromUriString(assetServiceUrl + "/internal/v1/reporting/assets")
+                .queryParam("page", pageable.getPageNumber())
+                .queryParam("size", pageable.getPageSize());
+        addIfPresent(uri, "status", status);
+        addIfPresent(uri, "condition", condition);
+        addIfPresent(uri, "categoryId", categoryId);
+        addIfPresent(uri, "departmentId", departmentId);
+        addIfPresent(uri, "acquiredFrom", from);
+        addIfPresent(uri, "acquiredTo", to);
+
+        return executeGet(uri.toUriString(), PAGE_MAP_TYPE, "Asset Service");
+    }
+
+    public PageResponse<Map<String, Object>> fetchAssignments(Long departmentId, String status, Pageable pageable) {
+        UriComponentsBuilder uri = UriComponentsBuilder
+                .fromUriString(assetServiceUrl + "/internal/v1/reporting/assignments")
+                .queryParam("page", pageable.getPageNumber())
+                .queryParam("size", pageable.getPageSize());
+        addIfPresent(uri, "departmentId", departmentId);
+        addIfPresent(uri, "status", status);
+
+        return executeGet(uri.toUriString(), PAGE_MAP_TYPE, "Asset Service");
+    }
+
+    public PageResponse<Map<String, Object>> fetchTransfers(String status, Pageable pageable) {
+        UriComponentsBuilder uri = UriComponentsBuilder
+                .fromUriString(assetServiceUrl + "/internal/v1/reporting/transfers")
+                .queryParam("page", pageable.getPageNumber())
+                .queryParam("size", pageable.getPageSize());
+        addIfPresent(uri, "status", status);
+
+        return executeGet(uri.toUriString(), PAGE_MAP_TYPE, "Asset Service");
+    }
+
+    public PageResponse<Map<String, Object>> fetchDisposals(LocalDate from, LocalDate to, Pageable pageable) {
+        UriComponentsBuilder uri = UriComponentsBuilder
+                .fromUriString(assetServiceUrl + "/internal/v1/reporting/disposals")
+                .queryParam("page", pageable.getPageNumber())
+                .queryParam("size", pageable.getPageSize());
+        addIfPresent(uri, "fromDate", from);
+        addIfPresent(uri, "toDate", to);
+
+        return executeGet(uri.toUriString(), PAGE_MAP_TYPE, "Asset Service");
+    }
+
+    public Map<String, Object> fetchAssetSummary(Long assetId) {
+        return executeGet(
+                assetServiceUrl + "/internal/v1/assets/" + assetId + "/summary",
+                MAP_TYPE,
+                "Asset Service");
+    }
+
+    public List<Map<String, Object>> fetchAssetLifecycle(Long assetId) {
+        return executeGet(
+                assetServiceUrl + "/internal/v1/assets/" + assetId + "/history",
+                LIST_MAP_TYPE,
+                "Asset Service");
+    }
+
+    public PageResponse<Map<String, Object>> fetchMaintenance(
+            Long assetId, String status, String priority, Pageable pageable) {
+        UriComponentsBuilder uri = UriComponentsBuilder
+                .fromUriString(maintenanceServiceUrl + "/internal/v1/reporting/maintenance")
+                .queryParam("page", pageable.getPageNumber())
+                .queryParam("size", pageable.getPageSize());
+        addIfPresent(uri, "assetId", assetId);
+        addIfPresent(uri, "status", status);
+        addIfPresent(uri, "priority", priority);
+
+        return executeGet(uri.toUriString(), PAGE_MAP_TYPE, "Maintenance Service");
+    }
+
+    public List<Map<String, Object>> fetchMaintenanceHistory(Long assetId) {
+        return executeGet(
+                maintenanceServiceUrl + "/internal/v1/reporting/maintenance/history/" + assetId,
+                LIST_MAP_TYPE,
+                "Maintenance Service");
+    }
+
+    private <T> T executeGet(String url, ParameterizedTypeReference<T> typeRef, String serviceLabel) {
+        try {
+            return restClient.get()
+                    .uri(url)
+                    .headers(this::propagateAuthAndCorrelation)
+                    .retrieve()
+                    .body(typeRef);
+        } catch (org.springframework.web.client.HttpClientErrorException.NotFound ex) {
+            throw new com.asseterp.common.error.ResourceNotFoundException(
+                    "Requested resource was not found in " + serviceLabel + ".");
+        } catch (org.springframework.web.client.HttpClientErrorException.Forbidden ex) {
+            throw new com.asseterp.common.error.ForbiddenOperationException(
+                    "Access denied by " + serviceLabel + ".");
+        } catch (Exception ex) {
+            throw new BusinessRuleException(
+                    ErrorCode.SERVICE_UNAVAILABLE.name(),
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    serviceLabel + " is currently unavailable for reporting.");
+        }
+    }
+
+    private void propagateAuthAndCorrelation(HttpHeaders headers) {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        String token = SecuritySubjectUtils.extractTokenValue(auth);
+        if (token != null && !token.isBlank()) {
+            headers.setBearerAuth(token);
+        }
+        String correlationId = CorrelationIdHolder.getCurrentCorrelationId();
+        if (correlationId != null && !correlationId.isBlank()) {
+            headers.set(CorrelationIdHolder.HEADER_NAME, correlationId);
+        }
+    }
+
+    private static void addIfPresent(UriComponentsBuilder builder, String name, Object value) {
+        if (value != null && !String.valueOf(value).isBlank()) {
+            builder.queryParam(name, value);
+        }
+    }
+}
+
