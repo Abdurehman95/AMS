@@ -1,0 +1,28 @@
+erDiagram
+    REPORT_RECORDS {
+        bigint id PK
+        varchar report_reference UK
+        varchar report_type
+        varchar generated_by_subject_id
+        timestamptz generated_at
+        date period_start
+        date period_end
+        varchar status
+        text filter_summary
+        bigint record_count
+    }
+
+    AUDIT_LOGS {
+        bigint id PK
+        varchar event_id UK
+        varchar service_name
+        varchar entity_type
+        varchar entity_id
+        varchar action
+        varchar performed_by_subject_id
+        timestamptz event_timestamp
+        varchar correlation_id
+        varchar result
+        jsonb details
+    }
+
