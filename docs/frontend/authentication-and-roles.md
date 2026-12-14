@@ -1,6 +1,6 @@
 # Authentication & Role Matrix
 
-## 1. Keycloak Configuration (`infrastructure/docker/keycloak/asset-erp-realm.json`)
+## 1. Keycloak Configuration (`backend/infrastructure/docker/keycloak/asset-erp-realm.json`)
 - **Realm:** `asset-erp` (`enabled: true`, `registrationAllowed: false`, `sslRequired: "external"`)
 - **Frontend OIDC Client (`asset-erp-web`):**
   - `publicClient: true` (no client secret)
@@ -45,8 +45,13 @@
 | View audit logs (`/api/v1/audit/logs`) | Yes | No | Yes | No | No | Yes | Yes |
 | View user audit trail (`/api/v1/audit/users/{userId}`) | Yes | No | No | No | No | Yes | Yes |
 
-## 4. P2 Integration Plan
-1. Implement Authorization Code + PKCE (`S256`) login/logout flow against `asset-erp-web` (`http://localhost:8180/realms/asset-erp`) in `features/authentication/` and `services/auth-service/`.
-2. Enforce route guards in `frontend/proxy.ts` based on session presence and decoded `realm_access.roles`, mapping users to their role dashboard (`/admin`, `/store`, `/assets`, `/custodian`, `/maintenance`, `/manager`, `/auditor`).
-3. Keep backend `@PreAuthorize` checks as authoritative enforcement; frontend role checks are strictly UI/navigation guards.
+## 4. Implemented P2 Integration Summary
+
+1. **Keycloak OIDC PKCE (`S256`):** Implemented via `next-auth@5.0.0-beta.32` (`Auth.js v5` Keycloak provider configured in `frontend/services/auth-service/auth-config.ts` with `token_endpoint_auth_method: "none"` for public client `asset-erp-web` and checks `["pkce", "state", "nonce"]`).
+2. **Server-Side Route & Boundary Guards:**
+   - `frontend/proxy.ts` enforces session presence and role authorization on `/admin`, `/store`, `/assets`, `/custodian`, `/maintenance`, `/manager`, and `/auditor`.
+   - `frontend/app/(dashboard)/layout.tsx` and each role page invoke `requireAuthenticatedSession()` / `requireAuthorizedRoles(...)` inside Server Components.
+   - Multi-role landing redirection runs through `/post-login` using `ROLE_LANDING_PRIORITY`.
+3. **Authoritative Backend Enforcement:** API Gateway and downstream Spring Security resource servers validate Bearer JWTs attached exclusively on the server via Next.js BFF route `/api/gateway/[...path]` and enforce `@PreAuthorize` rules on every `/api/v1/**` call.
+
 
