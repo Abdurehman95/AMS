@@ -1,0 +1,158 @@
+package com.asseterp.maintenance.request.api.dto;
+
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.PositiveOrZero;
+import jakarta.validation.constraints.Size;
+import java.math.BigDecimal;
+import java.time.Instant;
+
+public final class MaintenanceWorkflowDtos {
+
+    private MaintenanceWorkflowDtos() {
+    }
+
+    public record AssignTechnicianDto(
+            @NotBlank @Size(max = 100) String technicianSubjectId
+    ) {
+    }
+
+    public record UpdateMaintenanceStatusDto(
+            @NotBlank String targetStatus,
+            @Size(max = 2000) String notes
+    ) {
+    }
+
+    public record RecordInspectionDto(
+            @NotBlank @Size(max = 2000) String findings,
+            @Size(max = 30) String conditionAssessment,
+            @Size(max = 2000) String recommendation
+    ) {
+    }
+
+    public record InspectionResponse(
+            Long id,
+            Long maintenanceRequestId,
+            Instant inspectionDate,
+            String inspectedBySubjectId,
+            String findings,
+            String conditionAssessment,
+            String recommendation
+    ) {
+    }
+
+    public record RecordDiagnosisDto(
+            @NotBlank @Size(max = 2000) String faultDescription,
+            @Size(max = 2000) String rootCause,
+            @Size(max = 2000) String recommendedAction,
+            boolean majorRepairRequired
+    ) {
+    }
+
+    public record DiagnosisResponse(
+            Long id,
+            Long maintenanceRequestId,
+            String diagnosedBySubjectId,
+            String faultDescription,
+            String rootCause,
+            String recommendedAction,
+            boolean majorRepairRequired,
+            Instant diagnosedAt
+    ) {
+    }
+
+    public record RecordWorkDto(
+            @NotBlank @Size(max = 2000) String workDescription,
+            Instant workStartedAt,
+            Instant workCompletedAt,
+            @Size(max = 2000) String workResult,
+            @PositiveOrZero BigDecimal laborCost
+    ) {
+    }
+
+    public record WorkRecordResponse(
+            Long id,
+            Long maintenanceRequestId,
+            String technicianSubjectId,
+            String workDescription,
+            Instant workStartedAt,
+            Instant workCompletedAt,
+            String workResult,
+            BigDecimal laborCost,
+            Instant createdAt
+    ) {
+    }
+
+    public record CompleteMaintenanceDto(
+            @NotBlank @Size(max = 2000) String completionNotes,
+            @Size(max = 20) String resultingAssetCondition
+    ) {
+    }
+
+    public record SubmitApprovalDto(
+            @Size(max = 2000) String remarks
+    ) {
+    }
+
+    public record ApprovalDecisionDto(
+            @Size(max = 2000) String remarks
+    ) {
+    }
+
+    public record MaintenanceApprovalResponse(
+            Long id,
+            Long maintenanceRequestId,
+            String requestedBySubjectId,
+            String approvedBySubjectId,
+            String approvalStatus,
+            String approvalRemarks,
+            Instant requestedAt,
+            Instant decidedAt
+    ) {
+    }
+
+    public record CreateSparePartDto(
+            @NotBlank @Size(max = 50) String partCode,
+            @NotBlank @Size(max = 150) String partName,
+            @Size(max = 2000) String description,
+            @NotBlank @Size(max = 30) String unitOfMeasure,
+            @NotNull @PositiveOrZero BigDecimal availableQuantity,
+            @PositiveOrZero BigDecimal minimumQuantity,
+            @PositiveOrZero BigDecimal unitCost
+    ) {
+    }
+
+    public record SparePartResponse(
+            Long id,
+            String partCode,
+            String partName,
+            String description,
+            String unitOfMeasure,
+            BigDecimal availableQuantity,
+            BigDecimal minimumQuantity,
+            BigDecimal unitCost,
+            String status
+    ) {
+    }
+
+    public record RecordMaterialUsageDto(
+            @NotNull Long sparePartId,
+            @NotNull BigDecimal quantityUsed
+    ) {
+    }
+
+    public record MaterialUsageResponse(
+            Long id,
+            Long maintenanceRequestId,
+            Long sparePartId,
+            String partCode,
+            String partName,
+            String unitOfMeasure,
+            BigDecimal quantityUsed,
+            BigDecimal unitCostAtUsage,
+            String recordedBySubjectId,
+            Instant usedAt
+    ) {
+    }
+}
+

@@ -1,0 +1,327 @@
+package com.asseterp.maintenance.request.api;
+
+import com.asseterp.common.api.ApiResponse;
+import com.asseterp.common.logging.CorrelationIdHolder;
+import com.asseterp.common.pagination.PageResponse;
+import com.asseterp.common.security.SecuritySubjectUtils;
+import com.asseterp.maintenance.request.api.dto.CreateMaintenanceRequestDto;
+import com.asseterp.maintenance.request.api.dto.MaintenanceRequestResponse;
+import com.asseterp.maintenance.request.api.dto.MaintenanceWorkflowDtos.ApprovalDecisionDto;
+import com.asseterp.maintenance.request.api.dto.MaintenanceWorkflowDtos.AssignTechnicianDto;
+import com.asseterp.maintenance.request.api.dto.MaintenanceWorkflowDtos.CompleteMaintenanceDto;
+import com.asseterp.maintenance.request.api.dto.MaintenanceWorkflowDtos.CreateSparePartDto;
+import com.asseterp.maintenance.request.api.dto.MaintenanceWorkflowDtos.DiagnosisResponse;
+import com.asseterp.maintenance.request.api.dto.MaintenanceWorkflowDtos.InspectionResponse;
+import com.asseterp.maintenance.request.api.dto.MaintenanceWorkflowDtos.MaintenanceApprovalResponse;
+import com.asseterp.maintenance.request.api.dto.MaintenanceWorkflowDtos.MaterialUsageResponse;
+import com.asseterp.maintenance.request.api.dto.MaintenanceWorkflowDtos.RecordDiagnosisDto;
+import com.asseterp.maintenance.request.api.dto.MaintenanceWorkflowDtos.RecordInspectionDto;
+import com.asseterp.maintenance.request.api.dto.MaintenanceWorkflowDtos.RecordMaterialUsageDto;
+import com.asseterp.maintenance.request.api.dto.MaintenanceWorkflowDtos.RecordWorkDto;
+import com.asseterp.maintenance.request.api.dto.MaintenanceWorkflowDtos.SparePartResponse;
+import com.asseterp.maintenance.request.api.dto.MaintenanceWorkflowDtos.SubmitApprovalDto;
+import com.asseterp.maintenance.request.api.dto.MaintenanceWorkflowDtos.UpdateMaintenanceStatusDto;
+import com.asseterp.maintenance.request.api.dto.MaintenanceWorkflowDtos.WorkRecordResponse;
+import com.asseterp.maintenance.request.application.MaintenanceWorkflowService;
+import com.asseterp.maintenance.request.domain.MaintenancePriority;
+import com.asseterp.maintenance.request.domain.MaintenanceStatus;
+import com.asseterp.maintenance.sparepart.application.SparePartService;
+import com.asseterp.maintenance.sparepart.domain.SparePartStatus;
+import jakarta.validation.Valid;
+import java.util.List;
+import org.springframework.data.domain.Pageable;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/v1/maintenance")
+public class MaintenanceController {
+
+    private final MaintenanceWorkflowService workflowService;
+    private final SparePartService sparePartService;
+
+    public MaintenanceController(
+            MaintenanceWorkflowService workflowService,
+            SparePartService sparePartService) {
+        this.workflowService = workflowService;
+        this.sparePartService = sparePartService;
+    }
+
+    @PostMapping("/requests")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAnyRole('DEPARTMENT_CUSTODIAN','ASSET_OFFICER')")
+    public ApiResponse<MaintenanceRequestResponse> createRequest(
+            @Valid @RequestBody CreateMaintenanceRequestDto dto,
+            Authentication authentication) {
+        return ApiResponse.ok(
+                "Maintenance request created",
+                workflowService.createRequest(dto, authentication),
+                CorrelationIdHolder.getCurrentCorrelationId());
+    }
+
+    @GetMapping("/requests")
+    @PreAuthorize("hasAnyRole('ASSET_OFFICER','WORKSHOP_TECHNICIAN','AUTHORIZED_MANAGER','AUDITOR','SYSTEM_ADMIN','DEPARTMENT_CUSTODIAN')")
+    public ApiResponse<PageResponse<MaintenanceRequestResponse>> listRequests(
+            @RequestParam(required = false) Long assetId,
+            @RequestParam(required = false) MaintenanceStatus status,
+            @RequestParam(required = false) MaintenancePriority priority,
+            @RequestParam(required = false) String technician,
+            Pageable pageable) {
+        return ApiResponse.ok(
+                "Maintenance requests retrieved",
+                workflowService.searchRequests(assetId, status, priority, technician, pageable),
+                CorrelationIdHolder.getCurrentCorrelationId());
+    }
+
+    @GetMapping("/requests/{requestId}")
+    @PreAuthorize("hasAnyRole('ASSET_OFFICER','WORKSHOP_TECHNICIAN','AUTHORIZED_MANAGER','AUDITOR','SYSTEM_ADMIN','DEPARTMENT_CUSTODIAN')")
+    public ApiResponse<MaintenanceRequestResponse> getRequest(@PathVariable Long requestId) {
+        return ApiResponse.ok(
+                "Maintenance request retrieved",
+                workflowService.getRequest(requestId),
+                CorrelationIdHolder.getCurrentCorrelationId());
+    }
+
+    @PatchMapping("/requests/{requestId}/assign")
+    @PreAuthorize("hasRole('ASSET_OFFICER')")
+    public ApiResponse<MaintenanceRequestResponse> assignTechnician(
+            @PathVariable Long requestId,
+            @Valid @RequestBody AssignTechnicianDto dto) {
+        return ApiResponse.ok(
+                "Technician assigned",
+                workflowService.assignTechnician(requestId, dto.technicianSubjectId()),
+                CorrelationIdHolder.getCurrentCorrelationId());
+    }
+
+    @PatchMapping("/requests/{requestId}/status")
+    @PreAuthorize("hasAnyRole('ASSET_OFFICER','WORKSHOP_TECHNICIAN')")
+    public ApiResponse<MaintenanceRequestResponse> updateStatus(
+            @PathVariable Long requestId,
+            @Valid @RequestBody UpdateMaintenanceStatusDto dto) {
+        return ApiResponse.ok(
+                "Maintenance status updated",
+                workflowService.updateStatus(requestId, dto.targetStatus(), dto.notes()),
+                CorrelationIdHolder.getCurrentCorrelationId());
+    }
+
+    @PostMapping("/requests/{requestId}/inspections")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasRole('WORKSHOP_TECHNICIAN')")
+    public ApiResponse<InspectionResponse> recordInspection(
+            @PathVariable Long requestId,
+            @Valid @RequestBody RecordInspectionDto dto,
+            Authentication authentication) {
+        String actor = SecuritySubjectUtils.requireSubject(authentication);
+        return ApiResponse.ok(
+                "Inspection recorded",
+                workflowService.recordInspection(requestId, dto, actor),
+                CorrelationIdHolder.getCurrentCorrelationId());
+    }
+
+    @GetMapping("/requests/{requestId}/inspections")
+    @PreAuthorize("hasAnyRole('ASSET_OFFICER','WORKSHOP_TECHNICIAN','AUTHORIZED_MANAGER','AUDITOR','SYSTEM_ADMIN')")
+    public ApiResponse<List<InspectionResponse>> listInspections(@PathVariable Long requestId) {
+        return ApiResponse.ok(
+                "Inspections retrieved",
+                workflowService.listInspections(requestId),
+                CorrelationIdHolder.getCurrentCorrelationId());
+    }
+
+    @PostMapping("/requests/{requestId}/diagnoses")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasRole('WORKSHOP_TECHNICIAN')")
+    public ApiResponse<DiagnosisResponse> recordDiagnosis(
+            @PathVariable Long requestId,
+            @Valid @RequestBody RecordDiagnosisDto dto,
+            Authentication authentication) {
+        String actor = SecuritySubjectUtils.requireSubject(authentication);
+        return ApiResponse.ok(
+                "Diagnosis recorded",
+                workflowService.recordDiagnosis(requestId, dto, actor),
+                CorrelationIdHolder.getCurrentCorrelationId());
+    }
+
+    @GetMapping("/requests/{requestId}/diagnoses")
+    @PreAuthorize("hasAnyRole('ASSET_OFFICER','WORKSHOP_TECHNICIAN','AUTHORIZED_MANAGER','AUDITOR','SYSTEM_ADMIN')")
+    public ApiResponse<List<DiagnosisResponse>> listDiagnoses(@PathVariable Long requestId) {
+        return ApiResponse.ok(
+                "Diagnoses retrieved",
+                workflowService.listDiagnoses(requestId),
+                CorrelationIdHolder.getCurrentCorrelationId());
+    }
+
+    @PostMapping("/requests/{requestId}/submit-approval")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAnyRole('ASSET_OFFICER','WORKSHOP_TECHNICIAN')")
+    public ApiResponse<MaintenanceApprovalResponse> submitForApproval(
+            @PathVariable Long requestId,
+            @RequestBody(required = false) SubmitApprovalDto dto,
+            Authentication authentication) {
+        String actor = SecuritySubjectUtils.requireSubject(authentication);
+        return ApiResponse.ok(
+                "Maintenance request submitted for approval",
+                workflowService.submitForApproval(requestId, dto != null ? dto.remarks() : null, actor),
+                CorrelationIdHolder.getCurrentCorrelationId());
+    }
+
+    @GetMapping("/approvals/pending")
+    @PreAuthorize("hasAnyRole('AUTHORIZED_MANAGER','AUDITOR','SYSTEM_ADMIN')")
+    public ApiResponse<PageResponse<MaintenanceApprovalResponse>> listPendingApprovals(Pageable pageable) {
+        return ApiResponse.ok(
+                "Pending maintenance approvals retrieved",
+                workflowService.listPendingApprovals(pageable),
+                CorrelationIdHolder.getCurrentCorrelationId());
+    }
+
+    @GetMapping("/requests/{requestId}/approvals")
+    @PreAuthorize("hasAnyRole('ASSET_OFFICER','WORKSHOP_TECHNICIAN','AUTHORIZED_MANAGER','AUDITOR','SYSTEM_ADMIN')")
+    public ApiResponse<List<MaintenanceApprovalResponse>> listApprovals(@PathVariable Long requestId) {
+        return ApiResponse.ok(
+                "Maintenance approvals retrieved",
+                workflowService.listApprovalsForRequest(requestId),
+                CorrelationIdHolder.getCurrentCorrelationId());
+    }
+
+    @PatchMapping("/approvals/{approvalId}/approve")
+    @PreAuthorize("hasRole('AUTHORIZED_MANAGER')")
+    public ApiResponse<MaintenanceApprovalResponse> approve(
+            @PathVariable Long approvalId,
+            @RequestBody(required = false) ApprovalDecisionDto dto,
+            Authentication authentication) {
+        String manager = SecuritySubjectUtils.requireSubject(authentication);
+        return ApiResponse.ok(
+                "Maintenance approval granted",
+                workflowService.approve(approvalId, dto != null ? dto.remarks() : null, manager),
+                CorrelationIdHolder.getCurrentCorrelationId());
+    }
+
+    @PatchMapping("/approvals/{approvalId}/reject")
+    @PreAuthorize("hasRole('AUTHORIZED_MANAGER')")
+    public ApiResponse<MaintenanceApprovalResponse> reject(
+            @PathVariable Long approvalId,
+            @Valid @RequestBody ApprovalDecisionDto dto,
+            Authentication authentication) {
+        String manager = SecuritySubjectUtils.requireSubject(authentication);
+        return ApiResponse.ok(
+                "Maintenance approval rejected",
+                workflowService.reject(approvalId, dto.remarks(), manager),
+                CorrelationIdHolder.getCurrentCorrelationId());
+    }
+
+    @PostMapping("/requests/{requestId}/work-records")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasRole('WORKSHOP_TECHNICIAN')")
+    public ApiResponse<WorkRecordResponse> recordWork(
+            @PathVariable Long requestId,
+            @Valid @RequestBody RecordWorkDto dto,
+            Authentication authentication) {
+        String technician = SecuritySubjectUtils.requireSubject(authentication);
+        return ApiResponse.ok(
+                "Repair work record added",
+                workflowService.recordWork(requestId, dto, technician),
+                CorrelationIdHolder.getCurrentCorrelationId());
+    }
+
+    @GetMapping("/requests/{requestId}/work-records")
+    @PreAuthorize("hasAnyRole('ASSET_OFFICER','WORKSHOP_TECHNICIAN','AUTHORIZED_MANAGER','AUDITOR','SYSTEM_ADMIN')")
+    public ApiResponse<List<WorkRecordResponse>> listWorkRecords(@PathVariable Long requestId) {
+        return ApiResponse.ok(
+                "Work records retrieved",
+                workflowService.listWorkRecords(requestId),
+                CorrelationIdHolder.getCurrentCorrelationId());
+    }
+
+    @PostMapping("/requests/{requestId}/complete")
+    @PreAuthorize("hasRole('WORKSHOP_TECHNICIAN')")
+    public ApiResponse<MaintenanceRequestResponse> complete(
+            @PathVariable Long requestId,
+            @Valid @RequestBody CompleteMaintenanceDto dto) {
+        return ApiResponse.ok(
+                "Maintenance request completed",
+                workflowService.complete(requestId, dto),
+                CorrelationIdHolder.getCurrentCorrelationId());
+    }
+
+    @GetMapping("/assets/{assetId}/history")
+    @PreAuthorize("hasAnyRole('ASSET_OFFICER','WORKSHOP_TECHNICIAN','AUTHORIZED_MANAGER','AUDITOR','SYSTEM_ADMIN','DEPARTMENT_CUSTODIAN')")
+    public ApiResponse<List<MaintenanceRequestResponse>> assetHistory(@PathVariable Long assetId) {
+        return ApiResponse.ok(
+                "Asset maintenance history retrieved",
+                workflowService.historyForAsset(assetId),
+                CorrelationIdHolder.getCurrentCorrelationId());
+    }
+
+    @PostMapping("/spare-parts")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAnyRole('SYSTEM_ADMIN','STORE_OFFICER','WORKSHOP_TECHNICIAN')")
+    public ApiResponse<SparePartResponse> createSparePart(@Valid @RequestBody CreateSparePartDto dto) {
+        return ApiResponse.ok(
+                "Spare part registered",
+                sparePartService.createSparePart(dto),
+                CorrelationIdHolder.getCurrentCorrelationId());
+    }
+
+    @GetMapping("/spare-parts")
+    @PreAuthorize("hasAnyRole('SYSTEM_ADMIN','STORE_OFFICER','WORKSHOP_TECHNICIAN','ASSET_OFFICER','AUDITOR')")
+    public ApiResponse<PageResponse<SparePartResponse>> searchSpareParts(
+            @RequestParam(required = false) SparePartStatus status,
+            @RequestParam(required = false) String query,
+            Pageable pageable) {
+        return ApiResponse.ok(
+                "Spare parts retrieved",
+                sparePartService.searchSpareParts(status, query, pageable),
+                CorrelationIdHolder.getCurrentCorrelationId());
+    }
+
+    @GetMapping("/spare-parts/{partId}")
+    @PreAuthorize("hasAnyRole('SYSTEM_ADMIN','STORE_OFFICER','WORKSHOP_TECHNICIAN','ASSET_OFFICER','AUDITOR')")
+    public ApiResponse<SparePartResponse> getSparePart(@PathVariable Long partId) {
+        return ApiResponse.ok(
+                "Spare part retrieved",
+                sparePartService.getSparePart(partId),
+                CorrelationIdHolder.getCurrentCorrelationId());
+    }
+
+    @PostMapping("/requests/{requestId}/materials")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasRole('WORKSHOP_TECHNICIAN')")
+    public ApiResponse<MaterialUsageResponse> recordMaterialUsage(
+            @PathVariable Long requestId,
+            @Valid @RequestBody RecordMaterialUsageDto dto,
+            Authentication authentication) {
+        String technician = SecuritySubjectUtils.requireSubject(authentication);
+        return ApiResponse.ok(
+                "Material consumption recorded",
+                sparePartService.recordUsage(requestId, dto, technician),
+                CorrelationIdHolder.getCurrentCorrelationId());
+    }
+
+    @GetMapping("/requests/{requestId}/materials")
+    @PreAuthorize("hasAnyRole('ASSET_OFFICER','WORKSHOP_TECHNICIAN','AUTHORIZED_MANAGER','AUDITOR','SYSTEM_ADMIN')")
+    public ApiResponse<List<MaterialUsageResponse>> listMaterials(@PathVariable Long requestId) {
+        return ApiResponse.ok(
+                "Material usage retrieved",
+                sparePartService.listForRequest(requestId),
+                CorrelationIdHolder.getCurrentCorrelationId());
+    }
+
+    @GetMapping("/assets/{assetId}/materials-history")
+    @PreAuthorize("hasAnyRole('ASSET_OFFICER','WORKSHOP_TECHNICIAN','AUTHORIZED_MANAGER','AUDITOR','SYSTEM_ADMIN')")
+    public ApiResponse<List<MaterialUsageResponse>> materialHistory(@PathVariable Long assetId) {
+        return ApiResponse.ok(
+                "Asset material usage history retrieved",
+                sparePartService.historyForAsset(assetId),
+                CorrelationIdHolder.getCurrentCorrelationId());
+    }
+}
+
