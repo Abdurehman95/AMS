@@ -1,0 +1,51 @@
+server:
+  port: ${SERVER_PORT:8080}
+  shutdown: graceful
+
+spring:
+  application:
+    name: api-gateway
+  cloud:
+    gateway:
+      server:
+        webflux:
+          routes:
+            - id: asset-service-core
+              uri: lb://ASSET-SERVICE
+              predicates:
+                - Path=/api/v1/assets/**,/api/v1/asset-categories/**,/api/v1/departments/**,/api/v1/receiving-records/**,/api/v1/received-items/**,/api/v1/assignments/**,/api/v1/transfers/**,/api/v1/disposals/**
+            - id: maintenance-service
+              uri: lb://MAINTENANCE-SERVICE
+              predicates:
+                - Path=/api/v1/maintenance/**
+            - id: reporting-service
+              uri: lb://REPORTING-SERVICE
+              predicates:
+                - Path=/api/v1/reports/**,/api/v1/audit/**
+          default-filters:
+            - RemoveRequestHeader=Cookie
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/asset-erp}
+
+eureka:
+  client:
+    register-with-eureka: true
+    fetch-registry: true
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+  instance:
+    prefer-ip-address: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
