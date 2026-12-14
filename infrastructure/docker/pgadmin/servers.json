@@ -1,0 +1,14 @@
+{
+  "Servers": {
+    "1": {
+      "Name": "Asset-ERP PostgreSQL",
+      "Group": "Asset-ERP",
+      "Host": "postgres",
+      "Port": 5432,
+      "MaintenanceDB": "postgres",
+      "Username": "asset_erp_admin",
+      "SSLMode": "prefer"
+    }
+  }
+}
+
