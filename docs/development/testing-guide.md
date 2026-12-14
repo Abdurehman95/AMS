@@ -29,6 +29,6 @@ docker compose --env-file .env.example config -q
 
 When containers are running:
 ```bash
-bash infrastructure/scripts/health-check.sh
+bash backend/infrastructure/scripts/health-check.sh
 ```
 

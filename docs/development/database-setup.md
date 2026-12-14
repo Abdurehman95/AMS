@@ -1,7 +1,7 @@
 # Database Setup & Inspection
 
 ## 1. Isolation Model
-PostgreSQL 16 (`asset-erp-postgres`) runs four dedicated databases initialized by [01-create-databases.sh](../../infrastructure/docker/postgres/init/01-create-databases.sh) (with standalone SQL reference in [create-databases.sql](../../infrastructure/scripts/create-databases.sql)):
+PostgreSQL 16 (`asset-erp-postgres`) runs four dedicated databases initialized by [01-create-databases.sh](../../backend/infrastructure/docker/postgres/init/01-create-databases.sh) (with standalone SQL reference in [create-databases.sql](../../backend/infrastructure/scripts/create-databases.sql)):
 
 | Database | Owner User | Service | Flyway Migrations |
 | --- | --- | --- | --- |
@@ -34,7 +34,7 @@ docker exec -it asset-erp-postgres psql -U asset_service_user -d asset_db -c "\d
 - **Password:** matching value from `.env` (`CHANGE_ME_LOCAL` in `.env.example`)
 
 ## 4. Browser UI via pgAdmin (`http://localhost:5050`)
-`compose.yaml` includes **pgAdmin 4** pre-configured with [servers.json](../../infrastructure/docker/pgadmin/servers.json):
+`compose.yaml` includes **pgAdmin 4** pre-configured with [servers.json](../../backend/infrastructure/docker/pgadmin/servers.json):
 
 1. Open **`http://localhost:5050/`** in your browser.
 2. Sign in with `PGADMIN_DEFAULT_EMAIL` and `PGADMIN_DEFAULT_PASSWORD` from `.env` (default local email: `admin@asseterp.com`).

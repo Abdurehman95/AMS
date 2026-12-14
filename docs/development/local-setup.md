@@ -21,7 +21,7 @@ docker compose up --build -d
 Check container status and run the health check script:
 ```bash
 docker compose ps
-bash infrastructure/scripts/health-check.sh
+bash backend/infrastructure/scripts/health-check.sh
 ```
 
 ## 4. Service Endpoints

@@ -427,18 +427,18 @@ AMS/
 │           │   ├── db/migration/     # Flyway migrations
 │           │   └── application.yml
 │           └── src/test/java/        # Unit & integration tests
-├── infrastructure/                   # Infrastructure configuration
-│   ├── docker/
-│   │   ├── postgres/
-│   │   │   └── init/
-│   │   │       └── 01-create-databases.sh
-│   │   ├── keycloak/
-│   │   │   └── asset-erp-realm.json
-│   │   └── pgadmin/
-│   │       └── servers.json
-│   └── scripts/
-│       ├── create-databases.sql
-│       └── health-check.sh
+│   └── infrastructure/               # Infrastructure configuration
+│       ├── docker/
+│       │   ├── postgres/
+│       │   │   └── init/
+│       │   │       └── 01-create-databases.sh
+│       │   ├── keycloak/
+│       │   │   └── asset-erp-realm.json
+│       │   └── pgadmin/
+│       │       └── servers.json
+│       └── scripts/
+│           ├── create-databases.sql
+│           └── health-check.sh
 ├── docs/                             # Documentation
 │   ├── testing/
 │   │   └── backend-health-report.md

@@ -59,5 +59,5 @@ See [service-ownership-matrix.md](service-ownership-matrix.md) and [database-arc
 
 - **Eureka Discovery (`discovery-server`):** Service registry on port `8761`.
 - **API Gateway (`api-gateway`):** Reactive WebFlux gateway on port `8080` routing `/api/v1/**` traffic to Eureka-registered services (`lb://ASSET-SERVICE`, `lb://MAINTENANCE-SERVICE`, `lb://REPORTING-SERVICE`) while stripping inbound `Cookie` headers.
-- **Database Provisioning:** [01-create-databases.sh](../../infrastructure/docker/postgres/init/01-create-databases.sh) provisions isolated PostgreSQL roles and databases (`asset_db`, `maintenance_db`, `reporting_db`, `keycloak_db`) with `PUBLIC` privileges revoked.
+- **Database Provisioning:** [01-create-databases.sh](../../backend/infrastructure/docker/postgres/init/01-create-databases.sh) provisions isolated PostgreSQL roles and databases (`asset_db`, `maintenance_db`, `reporting_db`, `keycloak_db`) with `PUBLIC` privileges revoked.
 
