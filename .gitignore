@@ -1,0 +1,32 @@
+# Local AI agent environment
+.agents/
+
+# Maven
+target/
+**/target/
+!.mvn/wrapper/maven-wrapper.jar
+
+# IDEs
+.idea/
+.vscode/
+*.iml
+*.ipr
+*.iws
+
+# Logs and local files
+*.log
+logs/
+local-storage/
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Operating system
+.DS_Store
+Thumbs.db
+
+# Temporary files
+*.tmp
+*.bak

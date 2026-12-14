@@ -1,0 +1,9 @@
+.git
+.github
+**/target
+local-storage
+.agents
+docs
+infrastructure
+*.md
+.env
