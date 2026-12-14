@@ -12,18 +12,34 @@ export interface KeycloakOidcConfig {
   pkceMethod: "S256";
 }
 
-export function getKeycloakOidcConfig(): KeycloakOidcConfig {
-  const baseRealmUrl = `${frontendEnv.keycloakUrl}/realms/${frontendEnv.keycloakRealm}`;
+export function buildKeycloakOidcConfig(params: {
+  url: string;
+  realm: string;
+  clientId: string;
+  issuer?: string;
+}): KeycloakOidcConfig {
+  const cleanUrl = params.url.replace(/\/+$/, "");
+  const cleanIssuer = (
+    params.issuer ?? `${cleanUrl}/realms/${params.realm}`
+  ).replace(/\/+$/, "");
+
   return {
-    url: frontendEnv.keycloakUrl,
-    realm: frontendEnv.keycloakRealm,
-    clientId: frontendEnv.keycloakClientId,
-    issuer: baseRealmUrl,
-    authorizationEndpoint: `${baseRealmUrl}/protocol/openid-connect/auth`,
-    tokenEndpoint: `${baseRealmUrl}/protocol/openid-connect/token`,
-    logoutEndpoint: `${baseRealmUrl}/protocol/openid-connect/logout`,
-    jwksUri: `${baseRealmUrl}/protocol/openid-connect/certs`,
+    url: cleanUrl,
+    realm: params.realm,
+    clientId: params.clientId,
+    issuer: cleanIssuer,
+    authorizationEndpoint: `${cleanIssuer}/protocol/openid-connect/auth`,
+    tokenEndpoint: `${cleanIssuer}/protocol/openid-connect/token`,
+    logoutEndpoint: `${cleanIssuer}/protocol/openid-connect/logout`,
+    jwksUri: `${cleanIssuer}/protocol/openid-connect/certs`,
     pkceMethod: "S256",
   };
 }
 
+export function getKeycloakOidcConfig(): KeycloakOidcConfig {
+  return buildKeycloakOidcConfig({
+    url: frontendEnv.keycloakUrl,
+    realm: frontendEnv.keycloakRealm,
+    clientId: frontendEnv.keycloakClientId,
+  });
+}

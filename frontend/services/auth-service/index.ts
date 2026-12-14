@@ -1,2 +1,5 @@
-export { getKeycloakOidcConfig, type KeycloakOidcConfig } from "./keycloak.config";
-
+export {
+  getKeycloakOidcConfig,
+  buildKeycloakOidcConfig,
+  type KeycloakOidcConfig,
+} from "./keycloak.config";
