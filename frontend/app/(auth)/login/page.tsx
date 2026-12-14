@@ -1,47 +1,66 @@
-import Link from "next/link";
-import { Badge } from "@/components/ui/badge";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Suspense } from "react";
+import { redirect } from "next/navigation";
+import { connection } from "next/server";
+import { LoginCard } from "@/features/authentication/components/login-card";
+import { LoginCanvas } from "@/features/authentication/components/login-canvas";
+import { getDefaultDashboardRoute } from "@/features/authentication/utils/roles";
 import { getKeycloakOidcConfig } from "@/services/auth-service";
+import { getServerSession } from "@/services/auth-service/session";
 
-export default function LoginPage() {
+interface LoginPageProps {
+  searchParams: Promise<{
+    callbackUrl?: string;
+    error?: string;
+    loggedOut?: string;
+  }>;
+}
+
+async function LoginContent({ searchParams }: LoginPageProps) {
+  await connection();
+  const params = await searchParams;
   const oidc = getKeycloakOidcConfig();
 
+  if (!params.error) {
+    const session = await getServerSession();
+    if (session) {
+      const target =
+        getDefaultDashboardRoute(session.user.roles) ??
+        "/unauthorized?reason=no_role";
+      redirect(target);
+    }
+  }
+
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-lg flex-col justify-center px-6 py-12">
-      <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <Badge variant="outline">Keycloak OIDC PKCE</Badge>
-            <span className="font-mono text-xs text-muted-foreground">
-              /login
-            </span>
-          </div>
-          <CardTitle className="text-2xl">Asset-ERP Sign In</CardTitle>
-          <CardDescription>
-            Authentication placeholder prepared for P2 Keycloak Authorization
-            Code + PKCE (`S256`) integration.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4 text-sm">
-          <div className="rounded-lg border bg-muted/40 p-3 font-mono text-xs">
-            <div>Realm: {oidc.realm}</div>
-            <div>Client: {oidc.clientId}</div>
-          </div>
-          <Link
-            href="/"
-            className="inline-flex h-9 items-center justify-center rounded-lg border px-4 text-sm font-medium transition-colors hover:bg-muted"
-          >
-            Back to Home
-          </Link>
-        </CardContent>
-      </Card>
-    </main>
+    <LoginCard
+      realm={oidc.realm}
+      clientId={oidc.clientId}
+      issuer={oidc.issuer}
+      callbackUrl={params.callbackUrl}
+      errorCode={params.error}
+      loggedOut={params.loggedOut === "1"}
+    />
   );
 }
 
+function LoginSkeleton() {
+  return (
+    <LoginCanvas>
+      <div className="w-full max-w-[420px] rounded-2xl border border-blue-100/90 bg-[#EDF3FF]/95 px-6 py-8 shadow-[0_20px_50px_rgba(15,35,95,0.16)] sm:px-9 sm:py-10">
+        <div className="mx-auto h-7 w-48 animate-pulse rounded bg-slate-300/60" />
+        <div className="mt-6 space-y-4">
+          <div className="h-10 animate-pulse rounded-md bg-white/80" />
+          <div className="h-10 animate-pulse rounded-md bg-white/80" />
+          <div className="h-11 animate-pulse rounded-full bg-[#193B94]/40" />
+        </div>
+      </div>
+    </LoginCanvas>
+  );
+}
+
+export default function LoginPage({ searchParams }: LoginPageProps) {
+  return (
+    <Suspense fallback={<LoginSkeleton />}>
+      <LoginContent searchParams={searchParams} />
+    </Suspense>
+  );
+}
