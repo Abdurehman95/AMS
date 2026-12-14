@@ -1,0 +1,105 @@
+package com.asseterp.asset.assignment.api;
+
+import com.asseterp.asset.assignment.api.dto.AssetAssignmentResponse;
+import com.asseterp.asset.assignment.api.dto.CreateAssignmentRequest;
+import com.asseterp.asset.assignment.api.dto.EndAssignmentRequest;
+import com.asseterp.asset.assignment.application.AssetAssignmentService;
+import com.asseterp.asset.assignment.domain.AssignmentStatus;
+import com.asseterp.common.api.ApiResponse;
+import com.asseterp.common.logging.CorrelationIdHolder;
+import com.asseterp.common.pagination.PageResponse;
+import com.asseterp.common.security.SecuritySubjectUtils;
+import jakarta.validation.Valid;
+import java.util.List;
+import org.springframework.data.domain.Pageable;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+public class AssetAssignmentController {
+
+    private final AssetAssignmentService assignmentService;
+
+    public AssetAssignmentController(AssetAssignmentService assignmentService) {
+        this.assignmentService = assignmentService;
+    }
+
+    @PostMapping("/api/v1/assignments")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasRole('ASSET_OFFICER')")
+    public ApiResponse<AssetAssignmentResponse> create(
+            @Valid @RequestBody CreateAssignmentRequest request,
+            Authentication authentication) {
+        String actor = SecuritySubjectUtils.requireSubject(authentication);
+        return ApiResponse.ok(
+                "Assignment created",
+                assignmentService.create(request, actor),
+                CorrelationIdHolder.getCurrentCorrelationId());
+    }
+
+    @GetMapping("/api/v1/assignments")
+    @PreAuthorize("hasAnyRole('ASSET_OFFICER','AUDITOR','SYSTEM_ADMIN','AUTHORIZED_MANAGER')")
+    public ApiResponse<PageResponse<AssetAssignmentResponse>> search(
+            @RequestParam(required = false) Long assetId,
+            @RequestParam(required = false) Long departmentId,
+            @RequestParam(required = false) String custodianSubjectId,
+            @RequestParam(required = false) AssignmentStatus status,
+            Pageable pageable) {
+        return ApiResponse.ok(
+                "Assignments retrieved",
+                assignmentService.search(assetId, departmentId, custodianSubjectId, status, pageable),
+                CorrelationIdHolder.getCurrentCorrelationId());
+    }
+
+    @GetMapping("/api/v1/assignments/my-pending")
+    @PreAuthorize("hasRole('DEPARTMENT_CUSTODIAN')")
+    public ApiResponse<List<AssetAssignmentResponse>> myPending(Authentication authentication) {
+        return ApiResponse.ok(
+                "Pending assignments retrieved",
+                assignmentService.listMyPending(authentication),
+                CorrelationIdHolder.getCurrentCorrelationId());
+    }
+
+    @PostMapping("/api/v1/assignments/{id}/confirmation")
+    @PreAuthorize("hasRole('DEPARTMENT_CUSTODIAN')")
+    public ApiResponse<AssetAssignmentResponse> confirm(
+            @PathVariable Long id,
+            Authentication authentication) {
+        return ApiResponse.ok(
+                "Assignment confirmed",
+                assignmentService.confirm(id, authentication),
+                CorrelationIdHolder.getCurrentCorrelationId());
+    }
+
+    @PostMapping("/api/v1/assignments/{id}/end")
+    @PreAuthorize("hasRole('ASSET_OFFICER')")
+    public ApiResponse<AssetAssignmentResponse> end(
+            @PathVariable Long id,
+            @Valid @RequestBody EndAssignmentRequest request) {
+        return ApiResponse.ok(
+                "Assignment ended",
+                assignmentService.endAssignment(id, request.reason()),
+                CorrelationIdHolder.getCurrentCorrelationId());
+    }
+
+    @GetMapping("/api/v1/assets/{assetId}/assignments")
+    @PreAuthorize("isAuthenticated()")
+    public ApiResponse<PageResponse<AssetAssignmentResponse>> assetHistory(
+            @PathVariable Long assetId,
+            Pageable pageable,
+            Authentication authentication) {
+        return ApiResponse.ok(
+                "Asset assignment history retrieved",
+                assignmentService.listForAsset(assetId, pageable, authentication),
+                CorrelationIdHolder.getCurrentCorrelationId());
+    }
+}
+
