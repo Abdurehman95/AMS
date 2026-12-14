@@ -21,7 +21,7 @@ local-storage/
 # Environment files
 .env
 .env.*
-!.env.example
+.env.example
 
 # Operating system
 .DS_Store

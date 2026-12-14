@@ -36,4 +36,12 @@ jobs:
         run: ./mvnw -B clean verify
 
       - name: Validate Docker Compose configuration
-        run: docker compose --env-file .env.example config -q
+        env:
+          POSTGRES_PASSWORD: ci_placeholder
+          ASSET_DB_PASSWORD: ci_placeholder
+          MAINTENANCE_DB_PASSWORD: ci_placeholder
+          REPORTING_DB_PASSWORD: ci_placeholder
+          KEYCLOAK_DB_PASSWORD: ci_placeholder
+          KEYCLOAK_ADMIN_PASSWORD: ci_placeholder
+          PGADMIN_DEFAULT_PASSWORD: ci_placeholder
+        run: docker compose config -q
