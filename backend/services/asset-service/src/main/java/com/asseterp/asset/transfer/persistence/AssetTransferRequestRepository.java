@@ -1,0 +1,36 @@
+package com.asseterp.asset.transfer.persistence;
+
+import com.asseterp.asset.transfer.domain.AssetTransferRequest;
+import com.asseterp.asset.transfer.domain.TransferStatus;
+import java.util.Collection;
+import java.util.Optional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+public interface AssetTransferRequestRepository extends JpaRepository<AssetTransferRequest, Long> {
+
+    @EntityGraph(attributePaths = {"asset", "fromDepartment", "toDepartment"})
+    Optional<AssetTransferRequest> findWithDetailsById(Long id);
+
+    boolean existsByAssetIdAndStatusIn(Long assetId, Collection<TransferStatus> statuses);
+
+    boolean existsByFromDepartmentIdOrToDepartmentId(Long fromDepartmentId, Long toDepartmentId);
+
+    @EntityGraph(attributePaths = {"asset", "fromDepartment", "toDepartment"})
+    @Query("""
+            SELECT tr FROM AssetTransferRequest tr
+            WHERE (:assetId IS NULL OR tr.asset.id = :assetId)
+              AND (:status IS NULL OR tr.status = :status)
+              AND (:requestedBy IS NULL OR tr.requestedBySubjectId = :requestedBy)
+            """)
+    Page<AssetTransferRequest> search(
+            @Param("assetId") Long assetId,
+            @Param("status") TransferStatus status,
+            @Param("requestedBy") String requestedBy,
+            Pageable pageable);
+}
+
