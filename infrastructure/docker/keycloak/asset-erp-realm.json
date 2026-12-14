@@ -1,0 +1,49 @@
+{
+  "realm": "asset-erp",
+  "enabled": true,
+  "displayName": "Asset-ERP",
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "roles": {
+    "realm": [
+      { "name": "SYSTEM_ADMIN", "description": "System administrator" },
+      { "name": "STORE_OFFICER", "description": "Store officer for receiving and verification" },
+      { "name": "ASSET_OFFICER", "description": "Fixed asset officer" },
+      { "name": "DEPARTMENT_CUSTODIAN", "description": "Department or asset custodian" },
+      { "name": "WORKSHOP_TECHNICIAN", "description": "Internal workshop technician" },
+      { "name": "AUTHORIZED_MANAGER", "description": "Authorized approval manager" },
+      { "name": "AUDITOR", "description": "Auditor and management review" },
+      { "name": "INTERNAL_SERVICE", "description": "Internal backend service-to-service role" }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "asset-erp-web",
+      "name": "Asset-ERP Web Client",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      },
+      "redirectUris": ["http://localhost:3000/*"],
+      "webOrigins": ["http://localhost:3000"]
+    },
+    {
+      "clientId": "asset-erp-internal",
+      "name": "Asset-ERP Internal Service Client",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "secret": "CHANGE_ME_LOCAL"
+    }
+  ],
+  "users": []
+}
+
