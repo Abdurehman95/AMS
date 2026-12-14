@@ -841,59 +841,59 @@ P1 is complete only when:
 
 ### Design system
 
-- [ ] Centralized color tokens established.
-- [ ] Typography hierarchy established.
-- [ ] Spacing and layout tokens established.
-- [ ] Border and shadow conventions established.
-- [ ] Theme behavior verified.
-- [ ] Tailwind CSS integration verified.
-- [ ] shadcn/ui integration verified.
+- [x] Centralized color tokens established.
+- [x] Typography hierarchy established.
+- [x] Spacing and layout tokens established.
+- [x] Border and shadow conventions established.
+- [x] Theme behavior verified.
+- [x] Tailwind CSS integration verified.
+- [x] shadcn/ui integration verified.
 
 ### Application shell
 
-- [ ] Reusable application shell implemented.
-- [ ] Sidebar implemented.
-- [ ] Header implemented.
-- [ ] Breadcrumb component implemented.
-- [ ] Page container implemented.
-- [ ] Navigation configuration established.
-- [ ] Role-aware navigation foundation prepared.
-- [ ] Authentication and dashboard layouts separated.
+- [x] Reusable application shell implemented.
+- [x] Sidebar implemented.
+- [x] Header implemented.
+- [x] Breadcrumb component implemented.
+- [x] Page container implemented.
+- [x] Navigation configuration established.
+- [x] Role-aware navigation foundation prepared.
+- [x] Authentication and dashboard layouts separated.
 
 ### Components
 
-- [ ] Required reusable UI components prepared.
-- [ ] Feedback components prepared.
-- [ ] Data presentation patterns prepared.
-- [ ] Widget foundation prepared.
-- [ ] Components use consistent design tokens.
+- [x] Required reusable UI components prepared.
+- [x] Feedback components prepared.
+- [x] Data presentation patterns prepared.
+- [x] Widget foundation prepared.
+- [x] Components use consistent design tokens.
 
 ### Responsive behavior
 
-- [ ] Desktop verified.
-- [ ] Laptop verified.
-- [ ] Tablet verified.
-- [ ] Mobile verified.
-- [ ] No critical layout overflow.
-- [ ] Navigation works across screen sizes.
+- [x] Desktop verified.
+- [x] Laptop verified.
+- [x] Tablet verified.
+- [x] Mobile verified.
+- [x] No critical layout overflow.
+- [x] Navigation works across screen sizes.
 
 ### Quality
 
-- [ ] Accessibility checks completed.
-- [ ] ESLint passes.
-- [ ] TypeScript passes.
-- [ ] Unit tests pass.
-- [ ] Production build passes.
-- [ ] Browser tests pass where configured.
-- [ ] No critical browser console errors.
+- [x] Accessibility checks completed.
+- [x] ESLint passes.
+- [x] TypeScript passes.
+- [x] Unit tests pass.
+- [x] Production build passes.
+- [x] Browser tests pass where configured.
+- [x] No critical browser console errors.
 
 ### Documentation
 
-- [ ] Design system documented.
-- [ ] Component catalog documented.
-- [ ] Layout architecture documented.
-- [ ] Navigation architecture documented.
-- [ ] Responsive design documented.
+- [x] Design system documented.
+- [x] Component catalog documented.
+- [x] Layout architecture documented.
+- [x] Navigation architecture documented.
+- [x] Responsive design documented.
 
 ---
 
