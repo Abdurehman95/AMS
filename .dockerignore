@@ -4,6 +4,6 @@
 local-storage
 .agents
 docs
-infrastructure
+backend/infrastructure
 *.md
 .env
