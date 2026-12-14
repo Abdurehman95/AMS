@@ -1,0 +1,31 @@
+import type { ApplicationRole } from "@/shared/constants/roles";
+import type { DefaultSession } from "next-auth";
+
+declare module "next-auth" {
+  interface Session {
+    user: {
+      id: string;
+      name: string | null;
+      username: string | null;
+      email: string | null;
+      roles: ApplicationRole[];
+    } & DefaultSession["user"];
+    error?: "RefreshAccessTokenError";
+  }
+}
+
+declare module "@auth/core/jwt" {
+  interface JWT {
+    sub?: string;
+    name?: string | null;
+    email?: string | null;
+    preferredUsername?: string | null;
+    roles?: ApplicationRole[];
+    accessToken?: string;
+    refreshToken?: string;
+    idToken?: string;
+    expiresAt?: number;
+    error?: "RefreshAccessTokenError";
+  }
+}
+
