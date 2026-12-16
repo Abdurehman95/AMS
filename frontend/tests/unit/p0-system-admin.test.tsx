@@ -15,6 +15,7 @@ import { CustodianRequestsWorkspace } from "@/features/custodian/custodian-reque
 import * as authHook from "@/features/authentication/hooks/use-auth";
 import { assetServiceClient } from "@/services/asset-service";
 import { maintenanceServiceClient } from "@/services/maintenance-service";
+import { rbacServiceClient } from "@/services/rbac-service";
 import { reportingServiceClient } from "@/services/reporting-service";
 import { APPLICATION_ROLES } from "@/shared/constants/roles";
 import { AppProviders } from "@/shared/providers/AppProviders";
@@ -310,6 +311,29 @@ describe("P0 System Administration Workspace", () => {
   it("displays all seven Asset-ERP realm roles and supports session refresh on role assignments", async () => {
     const refreshMock = vi.fn(async () => null);
     mockAdminAuth(refreshMock);
+    vi.spyOn(rbacServiceClient, "listPermissions").mockResolvedValue([]);
+    vi.spyOn(rbacServiceClient, "searchRoles").mockResolvedValue({
+      content: APPLICATION_ROLES.map((role, idx) => ({
+        id: idx + 1,
+        name: role,
+        displayName: role,
+        actorCategory: role,
+        description: `${role} baseline role`,
+        systemRole: true,
+        active: true,
+        permissions: ["ASSET_READ"],
+        permissionDetails: [],
+        usersAssignedCount: 0,
+        createdAt: "2026-12-16T00:00:00Z",
+        updatedAt: null,
+      })),
+      page: 0,
+      size: 15,
+      totalElements: 7,
+      totalPages: 1,
+      first: true,
+      last: true,
+    });
     vi.spyOn(reportingServiceClient, "getUserAuditActivity").mockResolvedValue({
       success: true,
       message: "ok",
@@ -340,6 +364,7 @@ describe("P0 System Administration Workspace", () => {
       </AppProviders>,
     );
 
+    expect(await screen.findByText("STORE_OFFICER baseline role")).toBeInTheDocument();
     for (const role of APPLICATION_ROLES) {
       expect(screen.getAllByText(new RegExp(role)).length).toBeGreaterThan(0);
     }
