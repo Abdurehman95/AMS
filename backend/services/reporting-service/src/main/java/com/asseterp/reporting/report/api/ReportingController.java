@@ -32,7 +32,7 @@ public class ReportingController {
     }
 
     @GetMapping("/assets/inventory")
-    @PreAuthorize("hasAnyRole('ASSET_OFFICER','AUTHORIZED_MANAGER','AUDITOR','SYSTEM_ADMIN','STORE_OFFICER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'REPORTS_INVENTORY_VIEW')")
     public ApiResponse<PageResponse<Map<String, Object>>> assetInventory(
             @RequestParam(required = false) String status,
             @RequestParam(required = false) String condition,
@@ -51,7 +51,7 @@ public class ReportingController {
     }
 
     @GetMapping("/assets/assignments")
-    @PreAuthorize("hasAnyRole('ASSET_OFFICER','AUTHORIZED_MANAGER','AUDITOR','SYSTEM_ADMIN')")
+    @PreAuthorize("@authz.hasAnyPermission(authentication, 'REPORTS_MANAGEMENT_SUMMARY_VIEW','AUDIT_LOGS_VIEW')")
     public ApiResponse<PageResponse<Map<String, Object>>> assetAssignments(
             @RequestParam(required = false) Long departmentId,
             @RequestParam(required = false) String status,
@@ -65,7 +65,7 @@ public class ReportingController {
     }
 
     @GetMapping("/assets/transfers")
-    @PreAuthorize("hasAnyRole('ASSET_OFFICER','AUTHORIZED_MANAGER','AUDITOR','SYSTEM_ADMIN')")
+    @PreAuthorize("@authz.hasAnyPermission(authentication, 'REPORTS_MANAGEMENT_SUMMARY_VIEW','AUDIT_LOGS_VIEW')")
     public ApiResponse<PageResponse<Map<String, Object>>> assetTransfers(
             @RequestParam(required = false) String status,
             Pageable pageable,
@@ -78,7 +78,7 @@ public class ReportingController {
     }
 
     @GetMapping("/assets/conditions")
-    @PreAuthorize("hasAnyRole('ASSET_OFFICER','AUTHORIZED_MANAGER','AUDITOR','SYSTEM_ADMIN','WORKSHOP_TECHNICIAN')")
+    @PreAuthorize("@authz.hasAnyPermission(authentication, 'REPORTS_MANAGEMENT_SUMMARY_VIEW','AUDIT_LOGS_VIEW','MAINTENANCE_WORK')")
     public ApiResponse<PageResponse<Map<String, Object>>> assetConditions(
             @RequestParam(required = false) String condition,
             Pageable pageable,
@@ -91,7 +91,7 @@ public class ReportingController {
     }
 
     @GetMapping("/maintenance")
-    @PreAuthorize("hasAnyRole('ASSET_OFFICER','AUTHORIZED_MANAGER','AUDITOR','SYSTEM_ADMIN','WORKSHOP_TECHNICIAN')")
+    @PreAuthorize("@authz.hasAnyPermission(authentication, 'REPORTS_MANAGEMENT_SUMMARY_VIEW','AUDIT_LOGS_VIEW','MAINTENANCE_WORK')")
     public ApiResponse<PageResponse<Map<String, Object>>> maintenanceReport(
             @RequestParam(required = false) Long assetId,
             @RequestParam(required = false) String status,
@@ -106,7 +106,7 @@ public class ReportingController {
     }
 
     @GetMapping("/maintenance/history/{assetId}")
-    @PreAuthorize("hasAnyRole('ASSET_OFFICER','AUTHORIZED_MANAGER','AUDITOR','SYSTEM_ADMIN','WORKSHOP_TECHNICIAN')")
+    @PreAuthorize("@authz.hasAnyPermission(authentication, 'REPORTS_MANAGEMENT_SUMMARY_VIEW','AUDIT_LOGS_VIEW','MAINTENANCE_WORK')")
     public ApiResponse<List<Map<String, Object>>> maintenanceHistory(
             @PathVariable Long assetId,
             Authentication authentication) {
@@ -118,7 +118,7 @@ public class ReportingController {
     }
 
     @GetMapping("/disposals")
-    @PreAuthorize("hasAnyRole('ASSET_OFFICER','AUTHORIZED_MANAGER','AUDITOR','SYSTEM_ADMIN')")
+    @PreAuthorize("@authz.hasAnyPermission(authentication, 'REPORTS_MANAGEMENT_SUMMARY_VIEW','AUDIT_LOGS_VIEW')")
     public ApiResponse<PageResponse<Map<String, Object>>> disposalReport(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
@@ -132,7 +132,7 @@ public class ReportingController {
     }
 
     @GetMapping("/assets/lifecycle/{assetId}")
-    @PreAuthorize("hasAnyRole('ASSET_OFFICER','AUTHORIZED_MANAGER','AUDITOR','SYSTEM_ADMIN')")
+    @PreAuthorize("@authz.hasAnyPermission(authentication, 'REPORTS_MANAGEMENT_SUMMARY_VIEW','AUDIT_LOGS_VIEW')")
     public ApiResponse<AssetLifecycleReportResponse> lifecycleReport(
             @PathVariable Long assetId,
             Authentication authentication) {
@@ -144,7 +144,7 @@ public class ReportingController {
     }
 
     @GetMapping("/management/summary")
-    @PreAuthorize("hasAnyRole('AUTHORIZED_MANAGER','AUDITOR','SYSTEM_ADMIN')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'REPORTS_MANAGEMENT_SUMMARY_VIEW')")
     public ApiResponse<ManagementSummaryResponse> managementSummary(Authentication authentication) {
         String actor = SecuritySubjectUtils.requireSubject(authentication);
         return ApiResponse.ok(
@@ -154,7 +154,7 @@ public class ReportingController {
     }
 
     @GetMapping("/history")
-    @PreAuthorize("hasAnyRole('ASSET_OFFICER','AUTHORIZED_MANAGER','AUDITOR','SYSTEM_ADMIN')")
+    @PreAuthorize("@authz.hasAnyPermission(authentication, 'REPORTS_MANAGEMENT_SUMMARY_VIEW','AUDIT_LOGS_VIEW')")
     public ApiResponse<PageResponse<ReportRecordResponse>> history(
             @RequestParam(required = false) String reportType,
             @RequestParam(required = false) String generatedBy,

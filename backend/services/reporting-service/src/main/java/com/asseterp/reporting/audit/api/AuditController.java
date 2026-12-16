@@ -26,7 +26,7 @@ public class AuditController {
     }
 
     @GetMapping("/logs")
-    @PreAuthorize("hasAnyRole('AUDITOR','AUTHORIZED_MANAGER','SYSTEM_ADMIN','ASSET_OFFICER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'AUDIT_LOGS_VIEW')")
     public ApiResponse<PageResponse<AuditLogResponse>> listLogs(
             @RequestParam(required = false) String serviceName,
             @RequestParam(required = false) String entityType,
@@ -45,7 +45,7 @@ public class AuditController {
     }
 
     @GetMapping("/logs/{auditId}")
-    @PreAuthorize("hasAnyRole('AUDITOR','AUTHORIZED_MANAGER','SYSTEM_ADMIN','ASSET_OFFICER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'AUDIT_LOGS_VIEW')")
     public ApiResponse<AuditLogResponse> getLog(@PathVariable Long auditId) {
         return ApiResponse.ok(
                 "Audit log retrieved",
@@ -54,7 +54,7 @@ public class AuditController {
     }
 
     @GetMapping("/entities/{entityType}/{entityId}")
-    @PreAuthorize("hasAnyRole('AUDITOR','AUTHORIZED_MANAGER','SYSTEM_ADMIN','ASSET_OFFICER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'AUDIT_LOGS_VIEW')")
     public ApiResponse<PageResponse<AuditLogResponse>> entityHistory(
             @PathVariable String entityType,
             @PathVariable String entityId,
@@ -66,7 +66,7 @@ public class AuditController {
     }
 
     @GetMapping("/users/{userId}")
-    @PreAuthorize("hasAnyRole('AUDITOR','AUTHORIZED_MANAGER','SYSTEM_ADMIN')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'AUDIT_USER_TRAIL_VIEW')")
     public ApiResponse<PageResponse<AuditLogResponse>> userActivity(
             @PathVariable String userId,
             Pageable pageable) {

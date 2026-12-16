@@ -59,7 +59,7 @@ public class MaintenanceController {
 
     @PostMapping("/requests")
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasAnyRole('DEPARTMENT_CUSTODIAN','ASSET_OFFICER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'MAINTENANCE_CREATE')")
     public ApiResponse<MaintenanceRequestResponse> createRequest(
             @Valid @RequestBody CreateMaintenanceRequestDto dto,
             Authentication authentication) {
@@ -70,7 +70,7 @@ public class MaintenanceController {
     }
 
     @GetMapping("/requests")
-    @PreAuthorize("hasAnyRole('ASSET_OFFICER','WORKSHOP_TECHNICIAN','AUTHORIZED_MANAGER','AUDITOR','SYSTEM_ADMIN','DEPARTMENT_CUSTODIAN')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'MAINTENANCE_READ')")
     public ApiResponse<PageResponse<MaintenanceRequestResponse>> listRequests(
             @RequestParam(required = false) Long assetId,
             @RequestParam(required = false) MaintenanceStatus status,
@@ -84,7 +84,7 @@ public class MaintenanceController {
     }
 
     @GetMapping("/requests/{requestId}")
-    @PreAuthorize("hasAnyRole('ASSET_OFFICER','WORKSHOP_TECHNICIAN','AUTHORIZED_MANAGER','AUDITOR','SYSTEM_ADMIN','DEPARTMENT_CUSTODIAN')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'MAINTENANCE_READ')")
     public ApiResponse<MaintenanceRequestResponse> getRequest(@PathVariable Long requestId) {
         return ApiResponse.ok(
                 "Maintenance request retrieved",
@@ -93,7 +93,7 @@ public class MaintenanceController {
     }
 
     @PatchMapping("/requests/{requestId}/assign")
-    @PreAuthorize("hasRole('ASSET_OFFICER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'MAINTENANCE_ASSIGN')")
     public ApiResponse<MaintenanceRequestResponse> assignTechnician(
             @PathVariable Long requestId,
             @Valid @RequestBody AssignTechnicianDto dto) {
@@ -104,7 +104,7 @@ public class MaintenanceController {
     }
 
     @PatchMapping("/requests/{requestId}/status")
-    @PreAuthorize("hasAnyRole('ASSET_OFFICER','WORKSHOP_TECHNICIAN')")
+    @PreAuthorize("@authz.hasAnyPermission(authentication, 'MAINTENANCE_WORK','MAINTENANCE_ASSIGN')")
     public ApiResponse<MaintenanceRequestResponse> updateStatus(
             @PathVariable Long requestId,
             @Valid @RequestBody UpdateMaintenanceStatusDto dto) {
@@ -116,7 +116,7 @@ public class MaintenanceController {
 
     @PostMapping("/requests/{requestId}/inspections")
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasRole('WORKSHOP_TECHNICIAN')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'MAINTENANCE_WORK')")
     public ApiResponse<InspectionResponse> recordInspection(
             @PathVariable Long requestId,
             @Valid @RequestBody RecordInspectionDto dto,
@@ -129,7 +129,7 @@ public class MaintenanceController {
     }
 
     @GetMapping("/requests/{requestId}/inspections")
-    @PreAuthorize("hasAnyRole('ASSET_OFFICER','WORKSHOP_TECHNICIAN','AUTHORIZED_MANAGER','AUDITOR','SYSTEM_ADMIN')")
+    @PreAuthorize("@authz.hasAnyPermission(authentication, 'MAINTENANCE_WORK','MAINTENANCE_ASSIGN','MAINTENANCE_APPROVE','REPORTS_MANAGEMENT_SUMMARY_VIEW','AUDIT_LOGS_VIEW')")
     public ApiResponse<List<InspectionResponse>> listInspections(@PathVariable Long requestId) {
         return ApiResponse.ok(
                 "Inspections retrieved",
@@ -139,7 +139,7 @@ public class MaintenanceController {
 
     @PostMapping("/requests/{requestId}/diagnoses")
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasRole('WORKSHOP_TECHNICIAN')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'MAINTENANCE_WORK')")
     public ApiResponse<DiagnosisResponse> recordDiagnosis(
             @PathVariable Long requestId,
             @Valid @RequestBody RecordDiagnosisDto dto,
@@ -152,7 +152,7 @@ public class MaintenanceController {
     }
 
     @GetMapping("/requests/{requestId}/diagnoses")
-    @PreAuthorize("hasAnyRole('ASSET_OFFICER','WORKSHOP_TECHNICIAN','AUTHORIZED_MANAGER','AUDITOR','SYSTEM_ADMIN')")
+    @PreAuthorize("@authz.hasAnyPermission(authentication, 'MAINTENANCE_WORK','MAINTENANCE_ASSIGN','MAINTENANCE_APPROVE','REPORTS_MANAGEMENT_SUMMARY_VIEW','AUDIT_LOGS_VIEW')")
     public ApiResponse<List<DiagnosisResponse>> listDiagnoses(@PathVariable Long requestId) {
         return ApiResponse.ok(
                 "Diagnoses retrieved",
@@ -162,7 +162,7 @@ public class MaintenanceController {
 
     @PostMapping("/requests/{requestId}/submit-approval")
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasAnyRole('ASSET_OFFICER','WORKSHOP_TECHNICIAN')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'MAINTENANCE_SUBMIT_APPROVAL')")
     public ApiResponse<MaintenanceApprovalResponse> submitForApproval(
             @PathVariable Long requestId,
             @RequestBody(required = false) SubmitApprovalDto dto,
@@ -175,7 +175,7 @@ public class MaintenanceController {
     }
 
     @GetMapping("/approvals/pending")
-    @PreAuthorize("hasAnyRole('AUTHORIZED_MANAGER','AUDITOR','SYSTEM_ADMIN')")
+    @PreAuthorize("@authz.hasAnyPermission(authentication, 'MAINTENANCE_APPROVE','REPORTS_MANAGEMENT_SUMMARY_VIEW')")
     public ApiResponse<PageResponse<MaintenanceApprovalResponse>> listPendingApprovals(Pageable pageable) {
         return ApiResponse.ok(
                 "Pending maintenance approvals retrieved",
@@ -184,7 +184,7 @@ public class MaintenanceController {
     }
 
     @GetMapping("/requests/{requestId}/approvals")
-    @PreAuthorize("hasAnyRole('ASSET_OFFICER','WORKSHOP_TECHNICIAN','AUTHORIZED_MANAGER','AUDITOR','SYSTEM_ADMIN')")
+    @PreAuthorize("@authz.hasAnyPermission(authentication, 'MAINTENANCE_WORK','MAINTENANCE_ASSIGN','MAINTENANCE_APPROVE','REPORTS_MANAGEMENT_SUMMARY_VIEW','AUDIT_LOGS_VIEW')")
     public ApiResponse<List<MaintenanceApprovalResponse>> listApprovals(@PathVariable Long requestId) {
         return ApiResponse.ok(
                 "Maintenance approvals retrieved",
@@ -193,7 +193,7 @@ public class MaintenanceController {
     }
 
     @PatchMapping("/approvals/{approvalId}/approve")
-    @PreAuthorize("hasRole('AUTHORIZED_MANAGER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'MAINTENANCE_APPROVE')")
     public ApiResponse<MaintenanceApprovalResponse> approve(
             @PathVariable Long approvalId,
             @RequestBody(required = false) ApprovalDecisionDto dto,
@@ -206,7 +206,7 @@ public class MaintenanceController {
     }
 
     @PatchMapping("/approvals/{approvalId}/reject")
-    @PreAuthorize("hasRole('AUTHORIZED_MANAGER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'MAINTENANCE_APPROVE')")
     public ApiResponse<MaintenanceApprovalResponse> reject(
             @PathVariable Long approvalId,
             @Valid @RequestBody ApprovalDecisionDto dto,
@@ -220,7 +220,7 @@ public class MaintenanceController {
 
     @PostMapping("/requests/{requestId}/work-records")
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasRole('WORKSHOP_TECHNICIAN')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'MAINTENANCE_WORK')")
     public ApiResponse<WorkRecordResponse> recordWork(
             @PathVariable Long requestId,
             @Valid @RequestBody RecordWorkDto dto,
@@ -233,7 +233,7 @@ public class MaintenanceController {
     }
 
     @GetMapping("/requests/{requestId}/work-records")
-    @PreAuthorize("hasAnyRole('ASSET_OFFICER','WORKSHOP_TECHNICIAN','AUTHORIZED_MANAGER','AUDITOR','SYSTEM_ADMIN')")
+    @PreAuthorize("@authz.hasAnyPermission(authentication, 'MAINTENANCE_WORK','MAINTENANCE_ASSIGN','MAINTENANCE_APPROVE','REPORTS_MANAGEMENT_SUMMARY_VIEW','AUDIT_LOGS_VIEW')")
     public ApiResponse<List<WorkRecordResponse>> listWorkRecords(@PathVariable Long requestId) {
         return ApiResponse.ok(
                 "Work records retrieved",
@@ -242,7 +242,7 @@ public class MaintenanceController {
     }
 
     @PostMapping("/requests/{requestId}/complete")
-    @PreAuthorize("hasRole('WORKSHOP_TECHNICIAN')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'MAINTENANCE_WORK')")
     public ApiResponse<MaintenanceRequestResponse> complete(
             @PathVariable Long requestId,
             @Valid @RequestBody CompleteMaintenanceDto dto) {
@@ -253,7 +253,7 @@ public class MaintenanceController {
     }
 
     @GetMapping("/assets/{assetId}/history")
-    @PreAuthorize("hasAnyRole('ASSET_OFFICER','WORKSHOP_TECHNICIAN','AUTHORIZED_MANAGER','AUDITOR','SYSTEM_ADMIN','DEPARTMENT_CUSTODIAN')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'MAINTENANCE_READ')")
     public ApiResponse<List<MaintenanceRequestResponse>> assetHistory(@PathVariable Long assetId) {
         return ApiResponse.ok(
                 "Asset maintenance history retrieved",
@@ -263,7 +263,7 @@ public class MaintenanceController {
 
     @PostMapping("/spare-parts")
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasAnyRole('SYSTEM_ADMIN','STORE_OFFICER','WORKSHOP_TECHNICIAN')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'SPARE_PARTS_CREATE')")
     public ApiResponse<SparePartResponse> createSparePart(@Valid @RequestBody CreateSparePartDto dto) {
         return ApiResponse.ok(
                 "Spare part registered",
@@ -272,7 +272,7 @@ public class MaintenanceController {
     }
 
     @GetMapping("/spare-parts")
-    @PreAuthorize("hasAnyRole('SYSTEM_ADMIN','STORE_OFFICER','WORKSHOP_TECHNICIAN','ASSET_OFFICER','AUDITOR')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'SPARE_PARTS_READ')")
     public ApiResponse<PageResponse<SparePartResponse>> searchSpareParts(
             @RequestParam(required = false) SparePartStatus status,
             @RequestParam(required = false) String query,
@@ -284,7 +284,7 @@ public class MaintenanceController {
     }
 
     @GetMapping("/spare-parts/{partId}")
-    @PreAuthorize("hasAnyRole('SYSTEM_ADMIN','STORE_OFFICER','WORKSHOP_TECHNICIAN','ASSET_OFFICER','AUDITOR')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'SPARE_PARTS_READ')")
     public ApiResponse<SparePartResponse> getSparePart(@PathVariable Long partId) {
         return ApiResponse.ok(
                 "Spare part retrieved",
@@ -294,7 +294,7 @@ public class MaintenanceController {
 
     @PostMapping("/requests/{requestId}/materials")
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasRole('WORKSHOP_TECHNICIAN')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'MAINTENANCE_WORK')")
     public ApiResponse<MaterialUsageResponse> recordMaterialUsage(
             @PathVariable Long requestId,
             @Valid @RequestBody RecordMaterialUsageDto dto,
@@ -307,7 +307,7 @@ public class MaintenanceController {
     }
 
     @GetMapping("/requests/{requestId}/materials")
-    @PreAuthorize("hasAnyRole('ASSET_OFFICER','WORKSHOP_TECHNICIAN','AUTHORIZED_MANAGER','AUDITOR','SYSTEM_ADMIN')")
+    @PreAuthorize("@authz.hasAnyPermission(authentication, 'MAINTENANCE_WORK','MAINTENANCE_ASSIGN','MAINTENANCE_APPROVE','REPORTS_MANAGEMENT_SUMMARY_VIEW','AUDIT_LOGS_VIEW')")
     public ApiResponse<List<MaterialUsageResponse>> listMaterials(@PathVariable Long requestId) {
         return ApiResponse.ok(
                 "Material usage retrieved",
@@ -316,7 +316,7 @@ public class MaintenanceController {
     }
 
     @GetMapping("/assets/{assetId}/materials-history")
-    @PreAuthorize("hasAnyRole('ASSET_OFFICER','WORKSHOP_TECHNICIAN','AUTHORIZED_MANAGER','AUDITOR','SYSTEM_ADMIN')")
+    @PreAuthorize("@authz.hasAnyPermission(authentication, 'MAINTENANCE_WORK','MAINTENANCE_ASSIGN','MAINTENANCE_APPROVE','REPORTS_MANAGEMENT_SUMMARY_VIEW','AUDIT_LOGS_VIEW')")
     public ApiResponse<List<MaterialUsageResponse>> materialHistory(@PathVariable Long assetId) {
         return ApiResponse.ok(
                 "Asset material usage history retrieved",
