@@ -25,6 +25,16 @@ const MESSAGES_EN: Record<AuthErrorCode, Omit<AuthErrorMessage, "code">> = {
     description:
       "Sign-in was cancelled or Keycloak declined access for your account.",
   },
+  InvalidCredentials: {
+    title: "Invalid username or password",
+    description:
+      "The username or password could not be verified. Check your credentials and try again, or use Sign in with Keycloak.",
+  },
+  CredentialsSignin: {
+    title: "Invalid username or password",
+    description:
+      "The username or password could not be verified. Check your credentials and try again.",
+  },
   OAuthCallbackError: {
     title: "Invalid authentication callback",
     description:
@@ -82,6 +92,16 @@ const MESSAGES_AM: Record<AuthErrorCode, Omit<AuthErrorMessage, "code">> = {
     title: "መግቢያው ተሰርዟል ወይም ተከልክሏል",
     description:
       "የመግባት ሂደቱ ተሰርዟል ወይም Keycloak መዳረሻውን ከልክሏል።",
+  },
+  InvalidCredentials: {
+    title: "የተሳሳተ የተጠቃሚ ስም ወይም የይለፍ ቃል",
+    description:
+      "የተጠቃሚ ስምዎ ወይም የይለፍ ቃልዎ ሊረጋገጥ አልቻለም። እባክዎ ትክክለኛነቱን አረጋግጠው እንደገና ይሞክሩ።",
+  },
+  CredentialsSignin: {
+    title: "የተሳሳተ የተጠቃሚ ስም ወይም የይለፍ ቃል",
+    description:
+      "የተጠቃሚ ስምዎ ወይም የይለፍ ቃልዎ ሊረጋገጥ አልቻለም። እባክዎ እንደገና ይሞክሩ።",
   },
   OAuthCallbackError: {
     title: "ልክ ያልሆነ የማረጋገጫ ምላሽ",

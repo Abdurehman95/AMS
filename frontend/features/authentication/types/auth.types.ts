@@ -4,6 +4,8 @@ export type AuthErrorCode =
   | "SessionExpired"
   | "RefreshAccessTokenError"
   | "AccessDenied"
+  | "InvalidCredentials"
+  | "CredentialsSignin"
   | "OAuthSignin"
   | "OAuthCallbackError"
   | "CallbackRouteError"
@@ -19,6 +21,8 @@ export interface AuthenticatedUser {
   username: string | null;
   email: string | null;
   roles: readonly ApplicationRole[];
+  assignedRoles?: readonly string[];
+  permissions?: readonly string[];
 }
 
 export interface AppSession {
