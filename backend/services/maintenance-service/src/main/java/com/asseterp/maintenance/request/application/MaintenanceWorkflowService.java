@@ -34,13 +34,16 @@ import com.asseterp.maintenance.request.persistence.MaintenanceRequestRepository
 import com.asseterp.maintenance.work.domain.MaintenanceWorkRecord;
 import com.asseterp.maintenance.work.persistence.MaintenanceWorkRecordRepository;
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import jakarta.persistence.criteria.Predicate;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
@@ -128,8 +131,24 @@ public class MaintenanceWorkflowService {
             Pageable pageable) {
         Pageable validated = PageableValidator.validate(pageable, ALLOWED_SORT_FIELDS, DEFAULT_SORT);
         String cleanTech = technician != null && !technician.isBlank() ? technician.trim() : null;
+        Specification<MaintenanceRequest> spec = (root, cq, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            if (assetId != null) {
+                predicates.add(cb.equal(root.get("assetId"), assetId));
+            }
+            if (status != null) {
+                predicates.add(cb.equal(root.get("status"), status));
+            }
+            if (priority != null) {
+                predicates.add(cb.equal(root.get("priority"), priority));
+            }
+            if (cleanTech != null) {
+                predicates.add(cb.equal(root.get("assignedTechnicianSubjectId"), cleanTech));
+            }
+            return cb.and(predicates.toArray(Predicate[]::new));
+        };
         return PageResponse.from(requestRepository
-                .search(assetId, status, priority, cleanTech, validated)
+                .findAll(spec, validated)
                 .map(MaintenanceRequestResponse::from));
     }
 
