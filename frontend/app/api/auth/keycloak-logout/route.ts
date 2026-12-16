@@ -50,7 +50,7 @@ export async function POST(request: NextRequest) {
     keycloakLogoutRedirect: true,
   });
 
-  clearAuthSessionCookies(response);
+  clearAuthSessionCookies(response, request);
   return response;
 }
 
