@@ -10,11 +10,16 @@ import com.asseterp.common.error.ResourceConflictException;
 import com.asseterp.common.error.ResourceNotFoundException;
 import com.asseterp.common.pagination.PageResponse;
 import com.asseterp.common.pagination.PageableValidator;
+import jakarta.persistence.criteria.Predicate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -56,8 +61,21 @@ public class DepartmentService {
     @Transactional(readOnly = true)
     public PageResponse<DepartmentResponse> search(Boolean active, String query, Pageable pageable) {
         Pageable validated = PageableValidator.validate(pageable, ALLOWED_SORT_FIELDS, DEFAULT_SORT);
-        String cleanQuery = query != null && !query.isBlank() ? query.trim() : null;
-        return PageResponse.from(departmentRepository.search(active, cleanQuery, validated).map(DepartmentResponse::from));
+        String cleanQuery = query != null && !query.isBlank() ? query.trim().toLowerCase(Locale.ROOT) : null;
+        Specification<Department> spec = (root, cq, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            if (active != null) {
+                predicates.add(cb.equal(root.get("active"), active));
+            }
+            if (cleanQuery != null) {
+                String pattern = "%" + cleanQuery + "%";
+                predicates.add(cb.or(
+                        cb.like(cb.lower(root.get("name")), pattern),
+                        cb.like(cb.lower(root.get("code")), pattern)));
+            }
+            return cb.and(predicates.toArray(Predicate[]::new));
+        };
+        return PageResponse.from(departmentRepository.findAll(spec, validated).map(DepartmentResponse::from));
     }
 
     @Transactional(readOnly = true)
