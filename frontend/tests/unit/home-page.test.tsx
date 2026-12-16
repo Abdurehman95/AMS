@@ -41,7 +41,7 @@ describe("P3 LandingRedirector (/)", () => {
     ).rejects.toThrow("NEXT_REDIRECT:/login");
   });
 
-  it("redirects all seven roles to their respective workspaces", async () => {
+  it("redirects SYSTEM_ADMIN directly to /workspaces module launcher and other roles to their workspaces", async () => {
     for (const role of APPLICATION_ROLES) {
       vi.spyOn(sessionModule, "getServerSession").mockResolvedValue({
         user: {
@@ -54,8 +54,10 @@ describe("P3 LandingRedirector (/)", () => {
         expires: "2099-01-01T00:00:00.000Z",
       });
 
+      const expected =
+        role === "SYSTEM_ADMIN" ? "/workspaces" : ROLE_DASHBOARD_ROUTES[role];
       await expect(LandingRedirector({})).rejects.toThrow(
-        `NEXT_REDIRECT:${ROLE_DASHBOARD_ROUTES[role]}`,
+        `NEXT_REDIRECT:${expected}`,
       );
     }
   });

@@ -188,4 +188,29 @@ describe("P1 shared components and AppShell", () => {
     ).toHaveAttribute("href", "/custodian/requests");
     expect(refreshMock).toHaveBeenCalledTimes(1);
   });
+
+  it("moves focus to main#main-content when the Skip to main content link is activated", () => {
+    vi.mocked(nextNavigation.usePathname).mockReturnValue("/assets");
+    render(
+      <AppProviders>
+        <AppShell initialRoles={["ASSET_OFFICER"]}>
+          <PageContainer>
+            <PageHeader title="Fixed Asset Management Workspace" badge="ASSET_OFFICER" />
+          </PageContainer>
+        </AppShell>
+      </AppProviders>,
+    );
+
+    const skipLink = screen.getByRole("link", { name: "Skip to main content" });
+    const main = screen.getByRole("main");
+
+    expect(main).toHaveAttribute("id", "main-content");
+    expect(main).toHaveAttribute("tabindex", "-1");
+
+    skipLink.focus();
+    expect(skipLink).toHaveFocus();
+
+    fireEvent.click(skipLink);
+    expect(main).toHaveFocus();
+  });
 });
