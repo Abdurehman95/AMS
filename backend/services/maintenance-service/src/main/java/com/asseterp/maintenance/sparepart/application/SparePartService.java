@@ -19,13 +19,16 @@ import com.asseterp.maintenance.request.api.dto.MaintenanceWorkflowDtos.Material
 import com.asseterp.maintenance.request.api.dto.MaintenanceWorkflowDtos.RecordMaterialUsageDto;
 import com.asseterp.maintenance.request.api.dto.MaintenanceWorkflowDtos.SparePartResponse;
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import jakarta.persistence.criteria.Predicate;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -85,8 +88,21 @@ public class SparePartService {
     @Transactional(readOnly = true)
     public PageResponse<SparePartResponse> searchSpareParts(SparePartStatus status, String query, Pageable pageable) {
         Pageable validated = PageableValidator.validate(pageable, ALLOWED_SORT_FIELDS, DEFAULT_SORT);
-        String cleanQuery = query != null && !query.isBlank() ? query.trim() : null;
-        return PageResponse.from(sparePartRepository.search(status, cleanQuery, validated)
+        String cleanQuery = query != null && !query.isBlank() ? query.trim().toLowerCase(Locale.ROOT) : null;
+        Specification<SparePart> spec = (root, cq, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            if (status != null) {
+                predicates.add(cb.equal(root.get("status"), status));
+            }
+            if (cleanQuery != null) {
+                String pattern = "%" + cleanQuery + "%";
+                predicates.add(cb.or(
+                        cb.like(cb.lower(root.get("partName")), pattern),
+                        cb.like(cb.lower(root.get("partCode")), pattern)));
+            }
+            return cb.and(predicates.toArray(Predicate[]::new));
+        };
+        return PageResponse.from(sparePartRepository.findAll(spec, validated)
                 .map(this::toSparePartResponse));
     }
 
