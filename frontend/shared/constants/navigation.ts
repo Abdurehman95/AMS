@@ -190,7 +190,7 @@ export const WORKSPACE_NAVIGATIONS: readonly WorkspaceNavigation[] = [
           },
           {
             id: "admin-roles",
-            label: "Role Management",
+            label: "Roles & Permissions",
             href: "/admin/roles",
             icon: Shield,
             allowedRoles: ADMIN_ROLES,
