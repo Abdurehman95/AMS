@@ -1,27 +1,23 @@
+import { CustodianDashboard } from "@/features/dashboards/custodian/custodian-dashboard";
 import { requireAuthorizedRoles } from "@/services/auth-service/session";
-import { FeedbackBanner } from "@/shared/components/feedback/feedback-banner";
-import { EmptyState } from "@/shared/components/feedback/empty-state";
 import { PageContainer, PageHeader } from "@/shared/layouts";
 
 export default async function CustodianDashboardPage() {
-  await requireAuthorizedRoles(["DEPARTMENT_CUSTODIAN"], "/custodian");
+  const session = await requireAuthorizedRoles(
+    ["DEPARTMENT_CUSTODIAN"],
+    "/custodian",
+  );
+  const displayName =
+    session.user.name ?? session.user.username ?? "Custodian";
 
   return (
     <PageContainer>
       <PageHeader
         title="Department Custodian Workspace"
         badge="DEPARTMENT_CUSTODIAN"
-        description="Pending custody confirmations, transfer receipt confirmations, and maintenance requests."
+        description={`Welcome, ${displayName}. Review assets under your custody, pending assignment confirmations, and related maintenance activity.`}
       />
-      <FeedbackBanner
-        tone="info"
-        title="Authenticated Workspace Protected (P2)"
-        description="Keycloak OIDC session and DEPARTMENT_CUSTODIAN RBAC guard verified. Custody confirmations connect in P3."
-      />
-      <EmptyState
-        title="No pending confirmations loaded"
-        description="Authenticated session active. Assigned custody records load from /api/v1/assignments/my-pending in P3."
-      />
+      <CustodianDashboard custodianSubjectId={session.user.id} />
     </PageContainer>
   );
 }
