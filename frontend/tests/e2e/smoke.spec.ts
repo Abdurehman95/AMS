@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { expect, test, type BrowserContext } from "@playwright/test";
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { encode } from "next-auth/jwt";
 import {
   ROLE_DASHBOARD_ROUTES,
@@ -74,6 +74,153 @@ async function authenticateTestSession(
   ]);
 }
 
+async function mockOfflineDashboardApis(
+  page: Page,
+  options?: {
+    failAssetsFirst?: boolean;
+    capturedUrls?: string[];
+  },
+): Promise<void> {
+  let shouldFailAssets = options?.failAssetsFirst ?? false;
+
+  await page.route("**/api/admin/keycloak/**", async (route) => {
+    const url = route.request().url();
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(url.includes("/roles") ? { roles: [] } : { users: [] }),
+    });
+  });
+
+  await page.route("**/api/admin/system-info", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        checkedAt: "2026-12-16T00:00:00Z",
+        overallStatus: "UP",
+        services: [],
+      }),
+    });
+  });
+
+  await page.route("**/api/gateway/**", async (route) => {
+    const url = route.request().url();
+    options?.capturedUrls?.push(url);
+
+    if (url.includes("/api/v1/assets") && shouldFailAssets) {
+      shouldFailAssets = false;
+      await route.fulfill({
+        status: 503,
+        contentType: "application/problem+json",
+        body: JSON.stringify({
+          status: 503,
+          title: "Service unavailable",
+          detail: "Asset service temporarily unavailable.",
+          errorCode: "SERVICE_UNAVAILABLE",
+        }),
+      });
+      return;
+    }
+
+    if (url.includes("/management/summary")) {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          success: true,
+          message: "ok",
+          timestamp: "2026-12-15T00:00:00Z",
+          correlationId: "e2e",
+          data: {
+            totalAssets: 3,
+            totalAssignments: 2,
+            totalTransfers: 1,
+            totalMaintenanceRequests: 2,
+            totalDisposals: 0,
+            totalAuditEvents: 4,
+            generatedAt: "2026-12-15T00:00:00Z",
+          },
+        }),
+      });
+      return;
+    }
+
+    if (url.includes("/api/v1/assets")) {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          success: true,
+          message: "ok",
+          timestamp: "2026-12-15T00:00:00Z",
+          correlationId: "e2e",
+          data: {
+            content: [
+              {
+                id: 10,
+                assetTag: "AST-2026-10",
+                name: "ThinkPad X1",
+                description: null,
+                categoryId: 1,
+                categoryCode: "IT",
+                categoryName: "Laptops",
+                receivedItemId: 1,
+                serialNumber: "TP-1",
+                model: "X1",
+                manufacturer: "Lenovo",
+                acquisitionDate: "2026-12-01",
+                acquisitionCost: 1800,
+                currencyCode: "ETB",
+                status: "AVAILABLE",
+                currentCondition: "GOOD",
+                location: "Store A",
+                notes: null,
+                currentDepartmentId: 1,
+                currentDepartmentCode: "ICT",
+                currentCustodianSubjectId: null,
+                version: 1,
+                createdAt: "2026-12-01T09:00:00Z",
+                updatedAt: "2026-12-01T09:00:00Z",
+              },
+            ],
+            page: 0,
+            size: 20,
+            totalElements: 1,
+            totalPages: 1,
+            first: true,
+            last: true,
+          },
+        }),
+      });
+      return;
+    }
+
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        success: true,
+        message: "ok",
+        timestamp: "2026-12-15T00:00:00Z",
+        correlationId: "e2e",
+        data:
+          url.includes("/my-pending") || url.includes("/api/v1/permissions")
+            ? []
+            : {
+              content: [],
+              page: 0,
+              size: 20,
+              totalElements: 0,
+              totalPages: 0,
+              first: true,
+              last: true,
+            },
+      }),
+    });
+  });
+}
+
 test.describe("P3 landing, 7 role dashboards, navigation & responsive E2E", () => {
   test("redirects unauthenticated root and protected routes to /login", async ({
     page,
@@ -88,7 +235,7 @@ test.describe("P3 landing, 7 role dashboards, navigation & responsive E2E", () =
         new RegExp(`/login\\?callbackUrl=${encodeURIComponent(route)}`),
       );
       await expect(
-        page.getByRole("heading", { name: "Login to Asset-ERP" }),
+        page.getByRole("heading", { name: "Asset-ERP" }),
       ).toBeVisible();
     }
   });
@@ -103,11 +250,19 @@ test.describe("P3 landing, 7 role dashboards, navigation & responsive E2E", () =
       await page.setViewportSize({ width: vp.width, height: vp.height });
       await page.goto("/login?error=SessionExpired");
       await expect(
-        page.getByRole("heading", { name: "Login to Asset-ERP" }),
+        page.getByRole("heading", { name: "Asset-ERP" }),
+      ).toBeVisible();
+      await expect(page.getByLabel("Username", { exact: true })).toBeVisible();
+      await expect(page.getByLabel("Password", { exact: true })).toBeVisible();
+      await expect(
+        page.getByRole("button", { name: "Login", exact: true }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("button", { name: "Sign in with Keycloak", exact: true }),
       ).toBeVisible();
       await expect(
         page
-          .getByRole("region", { name: "Login to Asset-ERP" })
+          .getByRole("region", { name: "Asset-ERP" })
           .getByRole("alert"),
       ).toContainText("Session expired");
 
@@ -140,7 +295,8 @@ test.describe("P3 landing, 7 role dashboards, navigation & responsive E2E", () =
     }> = [
       {
         role: "SYSTEM_ADMIN",
-        expectedSection: "System Overview",
+        expectedSection: "Welcome to Asset-ERP",
+        expectedRouteOverride: "/workspaces",
         deniedRoute: "/custodian",
       },
       {
@@ -224,22 +380,19 @@ test.describe("P3 landing, 7 role dashboards, navigation & responsive E2E", () =
       const expectedRoute =
         testCase.expectedRouteOverride ?? ROLE_DASHBOARD_ROUTES[testCase.role];
       await expect(rolePage).toHaveURL(new RegExp(`${expectedRoute}$`));
-      await expect(rolePage.locator("h1")).toBeVisible();
+      await expect(rolePage.getByRole("heading", { level: 1 })).toBeVisible();
       await expect(
         rolePage.getByRole("heading", { name: new RegExp(testCase.expectedSection) }),
       ).toBeVisible();
       if (testCase.role === "SYSTEM_ADMIN") {
-        await rolePage
-          .getByRole("navigation", { name: "Primary navigation" })
-          .getByRole("link", { name: "All Workspaces" })
-          .click();
-        await expect(rolePage).toHaveURL(/\/workspaces$/);
         await expect(
           rolePage.getByTestId("module-launcher-grid"),
         ).toBeVisible();
         await expect(
           rolePage.getByTestId("module-card-custodian"),
         ).toBeVisible();
+        await rolePage.getByTestId("module-card-admin").click();
+        await expect(rolePage).toHaveURL(/\/admin$/);
       }
 
       await rolePage.goto(testCase.deniedRoute);
@@ -314,6 +467,8 @@ test.describe("P3 landing, 7 role dashboards, navigation & responsive E2E", () =
           drawer.getByRole("link", { name: "Asset Register" }),
         ).toBeVisible();
         await expect(drawer.getByText("Current Workspace")).toBeVisible();
+        await page.keyboard.press("Escape");
+        await expect(drawer).toBeHidden();
       } else {
         await expect(
           page.getByRole("button", { name: "Collapse sidebar" }),
@@ -322,12 +477,24 @@ test.describe("P3 landing, 7 role dashboards, navigation & responsive E2E", () =
     }
 
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto("/assets");
-    await expect(page.locator("h1")).toBeVisible();
-    await page.keyboard.press("Tab");
-    await expect(
-      page.getByRole("link", { name: "Skip to main content" }),
-    ).toBeFocused();
+    for (const accessibleRoute of ["/assets", "/assets/assignments"]) {
+      await page.goto(accessibleRoute);
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      await page.waitForLoadState("networkidle");
+
+      const skipLink = page.getByRole("link", { name: "Skip to main content" });
+      await expect(skipLink).toBeAttached();
+
+      await page.keyboard.press("Tab");
+      await expect(skipLink).toBeFocused();
+      const skipBox = await skipLink.boundingBox();
+      expect(skipBox).not.toBeNull();
+      expect(skipBox?.width ?? 0).toBeGreaterThan(20);
+      expect(skipBox?.height ?? 0).toBeGreaterThan(16);
+
+      await page.keyboard.press("Enter");
+      await expect(page.locator("#main-content")).toBeFocused();
+    }
 
     const themeBtn = page.getByRole("button", { name: /Change theme/i });
     await themeBtn.click();
@@ -336,148 +503,33 @@ test.describe("P3 landing, 7 role dashboards, navigation & responsive E2E", () =
     await officerContext.close();
   });
 
-  test("exercises interactive filters, tabs, error retry, multi-role navigation, and logout dialog", async ({
+  test("exercises launcher, error retry, and Store/Asset interactive filters", async ({
     browser,
   }) => {
-    test.setTimeout(90_000);
     const context = await browser.newContext();
     const page = await context.newPage();
 
     const capturedUrls: string[] = [];
-    let failAssetsFirst = true;
-
-    await page.route("**/api/gateway/**", async (route) => {
-      const url = route.request().url();
-      capturedUrls.push(url);
-
-      if (url.includes("/api/v1/assets") && failAssetsFirst) {
-        failAssetsFirst = false;
-        await route.fulfill({
-          status: 503,
-          contentType: "application/problem+json",
-          body: JSON.stringify({
-            status: 503,
-            title: "Service unavailable",
-            detail: "Asset service temporarily unavailable.",
-            errorCode: "SERVICE_UNAVAILABLE",
-          }),
-        });
-        return;
-      }
-
-      if (url.includes("/management/summary")) {
-        await route.fulfill({
-          status: 200,
-          contentType: "application/json",
-          body: JSON.stringify({
-            success: true,
-            message: "ok",
-            timestamp: "2026-12-15T00:00:00Z",
-            correlationId: "e2e",
-            data: {
-              totalAssets: 3,
-              totalAssignments: 2,
-              totalTransfers: 1,
-              totalMaintenanceRequests: 2,
-              totalDisposals: 0,
-              totalAuditEvents: 4,
-              generatedAt: "2026-12-15T00:00:00Z",
-            },
-          }),
-        });
-        return;
-      }
-
-      if (url.includes("/api/v1/assets")) {
-        await route.fulfill({
-          status: 200,
-          contentType: "application/json",
-          body: JSON.stringify({
-            success: true,
-            message: "ok",
-            timestamp: "2026-12-15T00:00:00Z",
-            correlationId: "e2e",
-            data: {
-              content: [
-                {
-                  id: 10,
-                  assetTag: "AST-2026-10",
-                  name: "ThinkPad X1",
-                  description: null,
-                  categoryId: 1,
-                  categoryCode: "IT",
-                  categoryName: "Laptops",
-                  receivedItemId: 1,
-                  serialNumber: "TP-1",
-                  model: "X1",
-                  manufacturer: "Lenovo",
-                  acquisitionDate: "2026-12-01",
-                  acquisitionCost: 1800,
-                  currencyCode: "ETB",
-                  status: "AVAILABLE",
-                  currentCondition: "GOOD",
-                  location: "Store A",
-                  notes: null,
-                  currentDepartmentId: 1,
-                  currentDepartmentCode: "ICT",
-                  currentCustodianSubjectId: null,
-                  version: 1,
-                  createdAt: "2026-12-01T09:00:00Z",
-                  updatedAt: "2026-12-01T09:00:00Z",
-                },
-              ],
-              page: 0,
-              size: 20,
-              totalElements: 1,
-              totalPages: 1,
-              first: true,
-              last: true,
-            },
-          }),
-        });
-        return;
-      }
-
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify({
-          success: true,
-          message: "ok",
-          timestamp: "2026-12-15T00:00:00Z",
-          correlationId: "e2e",
-          data: url.includes("/my-pending")
-            ? []
-            : {
-                content: [],
-                page: 0,
-                size: 20,
-                totalElements: 0,
-                totalPages: 0,
-                first: true,
-                last: true,
-              },
-        }),
-      });
+    await mockOfflineDashboardApis(page, {
+      failAssetsFirst: true,
+      capturedUrls,
     });
 
     await authenticateTestSession(
       context,
-      [
-        "SYSTEM_ADMIN",
-        "STORE_OFFICER",
-        "ASSET_OFFICER",
-        "WORKSHOP_TECHNICIAN",
-        "AUTHORIZED_MANAGER",
-        "AUDITOR",
-      ],
-      "multi.admin",
+      ["SYSTEM_ADMIN", "STORE_OFFICER", "ASSET_OFFICER"],
+      "multi.ops",
     );
 
-    // 1. Multi-role admin root redirect lands on /admin, verifies all 5 admin sidebar sections + sub-routes & error/retry recovery for assets
+    // 1. Multi-role admin root redirect lands directly on Module Launcher (/workspaces), then enters /admin
     await page.goto("/");
+    await expect(page).toHaveURL(/\/workspaces$/, { timeout: 15_000 });
+    await page.getByTestId("module-card-admin").click();
     await expect(page).toHaveURL(/\/admin$/, { timeout: 15_000 });
     const retryButtons = page.getByRole("button", { name: "Retry" });
+    await expect(
+      page.getByText("ThinkPad X1").or(retryButtons.first()),
+    ).toBeVisible({ timeout: 10_000 });
     if ((await retryButtons.count()) > 0) {
       await retryButtons.first().click();
     }
@@ -487,15 +539,11 @@ test.describe("P3 landing, 7 role dashboards, navigation & responsive E2E", () =
       name: "Primary navigation",
     });
 
-    // Workspace switching now goes through the Module Launcher via the
-    // per-workspace "All Workspaces" sidebar link — the sidebar never shows
-    // other actors' operational menus.
     const openWorkspaceViaLauncher = async (cardTestId: string, route: RegExp) => {
       await sidebarNav
         .getByRole("link", { name: "All Workspaces" })
         .click();
       await expect(page).toHaveURL(/\/workspaces$/, { timeout: 15_000 });
-      // The launcher renders outside the operational shell: no sidebar nav.
       await expect(sidebarNav).toHaveCount(0);
       await page.getByTestId(cardTestId).click();
       await expect(page).toHaveURL(route, { timeout: 15_000 });
@@ -536,8 +584,31 @@ test.describe("P3 landing, 7 role dashboards, navigation & responsive E2E", () =
       )
       .toBe(true);
 
-    // 4. Workshop Maintenance workspace: test "Assigned to Me" tab
-    await openWorkspaceViaLauncher("module-card-maintenance", /\/maintenance$/);
+    await context.close();
+  });
+
+  test("exercises Maintenance, Manager, and Auditor filters plus logout dialog", async ({
+    browser,
+  }) => {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+
+    const capturedUrls: string[] = [];
+    await mockOfflineDashboardApis(page, { capturedUrls });
+
+    await authenticateTestSession(
+      context,
+      ["SYSTEM_ADMIN", "WORKSHOP_TECHNICIAN", "AUTHORIZED_MANAGER", "AUDITOR"],
+      "multi.admin",
+    );
+
+    const sidebarNav = page.getByRole("navigation", {
+      name: "Primary navigation",
+    });
+
+    await page.goto("/workspaces");
+    await page.getByTestId("module-card-maintenance").click();
+    await expect(page).toHaveURL(/\/maintenance$/, { timeout: 15_000 });
     await page.getByRole("tab", { name: "Assigned to Me" }).click();
     await expect
       .poll(() =>
@@ -549,13 +620,17 @@ test.describe("P3 landing, 7 role dashboards, navigation & responsive E2E", () =
       )
       .toBe(true);
 
-    // 5. Manager Approvals workspace: switch tabs
-    await openWorkspaceViaLauncher("module-card-manager", /\/manager$/);
+    await sidebarNav.getByRole("link", { name: "All Workspaces" }).click();
+    await expect(page).toHaveURL(/\/workspaces$/, { timeout: 15_000 });
+    await page.getByTestId("module-card-manager").click();
+    await expect(page).toHaveURL(/\/manager$/, { timeout: 15_000 });
     await page.getByRole("tab", { name: "Disposals" }).click();
     await expect(page.getByText("Recent Disposal Requests")).toBeVisible();
 
-    // 6. Audit & Oversight workspace: filter logs, and visit focused workflow sub-routes
-    await openWorkspaceViaLauncher("module-card-auditor", /\/auditor$/);
+    await sidebarNav.getByRole("link", { name: "All Workspaces" }).click();
+    await expect(page).toHaveURL(/\/workspaces$/, { timeout: 15_000 });
+    await page.getByTestId("module-card-auditor").click();
+    await expect(page).toHaveURL(/\/auditor$/, { timeout: 15_000 });
     await page
       .getByLabel("Filter audit logs by action")
       .fill("REGISTER_ASSET");
@@ -569,6 +644,115 @@ test.describe("P3 landing, 7 role dashboards, navigation & responsive E2E", () =
       )
       .toBe(true);
 
+    await page.getByRole("button", { name: "Account menu" }).click();
+    await expect(page.getByText("@multi.admin")).toBeVisible();
+    await page.getByRole("button", { name: "Sign Out" }).click();
+    await expect(
+      page.getByRole("heading", { name: "Sign out of Asset-ERP?" }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Cancel" }).click();
+
+    await context.close();
+  });
+
+  test("verifies /assets/assignments independently without hangs or redirect loops", async ({
+    browser,
+  }) => {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    const pageErrors: string[] = [];
+    page.on("pageerror", (err) => pageErrors.push(err.message));
+
+    await mockOfflineDashboardApis(page);
+    await authenticateTestSession(
+      context,
+      ["ASSET_OFFICER", "SYSTEM_ADMIN"],
+      "assignments.check",
+    );
+
+    await page.goto("/assets/assignments", { waitUntil: "domcontentloaded" });
+    await expect(page).toHaveURL(/\/assets\/assignments$/);
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Asset Custody Assignments" }),
+    ).toBeVisible();
+    await expect(page.getByText("Asset Assignments Register")).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Issue Assignment" }),
+    ).toBeVisible();
+    await expect(page.getByText("No assignments found")).toBeVisible();
+
+    await page.waitForLoadState("networkidle");
+    await page.keyboard.press("Tab");
+    await expect(
+      page.getByRole("link", { name: "Skip to main content" }),
+    ).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#main-content")).toBeFocused();
+
+    expect(pageErrors).toEqual([]);
+    await context.close();
+  });
+
+  test("sweeps operational role sub-routes cleanly without unnecessary waits", async ({
+    browser,
+  }) => {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    const pageErrors: string[] = [];
+    page.on("pageerror", (err) => pageErrors.push(err.message));
+
+    await mockOfflineDashboardApis(page);
+    await authenticateTestSession(
+      context,
+      [
+        "STORE_OFFICER",
+        "ASSET_OFFICER",
+        "DEPARTMENT_CUSTODIAN",
+        "WORKSHOP_TECHNICIAN",
+        "AUTHORIZED_MANAGER",
+        "AUDITOR",
+      ],
+      "ops.sweep",
+    );
+
+    for (const subRoute of [
+      "/store/receiving",
+      "/store/verification",
+      "/assets/registration",
+      "/assets/transfers",
+      "/assets/disposals",
+      "/custodian",
+      "/maintenance/orders",
+      "/manager/transfers",
+      "/auditor/reports",
+    ]) {
+      await page.goto(subRoute, { waitUntil: "domcontentloaded" });
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    }
+
+    await page.waitForLoadState("networkidle");
+    await page.keyboard.press("Tab");
+    await expect(
+      page.getByRole("link", { name: "Skip to main content" }),
+    ).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#main-content")).toBeFocused();
+
+    expect(pageErrors).toEqual([]);
+    await context.close();
+  });
+
+  test("sweeps system administration configuration sub-routes cleanly", async ({
+    browser,
+  }) => {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    const pageErrors: string[] = [];
+    page.on("pageerror", (err) => pageErrors.push(err.message));
+
+    await mockOfflineDashboardApis(page);
+    await authenticateTestSession(context, ["SYSTEM_ADMIN"], "admin.sweep");
+
     for (const subRoute of [
       "/admin/departments",
       "/admin/employees",
@@ -579,28 +763,21 @@ test.describe("P3 landing, 7 role dashboards, navigation & responsive E2E", () =
       "/admin/master-data",
       "/admin/audit",
       "/admin/system-info",
-      "/store/receiving",
-      "/store/verification",
-      "/assets/registration",
-      "/assets/assignments",
-      "/assets/transfers",
-      "/assets/disposals",
-      "/maintenance/orders",
-      "/manager/transfers",
-      "/auditor/reports",
     ]) {
       await page.goto(subRoute);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      if (subRoute === "/admin/departments") {
+        await page.waitForLoadState("networkidle");
+        await page.keyboard.press("Tab");
+        await expect(
+          page.getByRole("link", { name: "Skip to main content" }),
+        ).toBeFocused();
+        await page.keyboard.press("Enter");
+        await expect(page.locator("#main-content")).toBeFocused();
+      }
     }
 
-    await page.getByRole("button", { name: "Account menu" }).click();
-    await expect(page.getByText("@multi.admin")).toBeVisible();
-    await page.getByRole("button", { name: "Sign Out" }).click();
-    await expect(
-      page.getByRole("heading", { name: "Sign out of Asset-ERP?" }),
-    ).toBeVisible();
-    await page.getByRole("button", { name: "Cancel" }).click();
-
+    expect(pageErrors).toEqual([]);
     await context.close();
   });
 });
