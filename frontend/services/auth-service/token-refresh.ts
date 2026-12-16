@@ -2,6 +2,7 @@ import type { JWT } from "next-auth/jwt";
 import { extractRealmRolesFromJwt } from "@/features/authentication/utils/roles";
 import { getServerAuthEnv } from "@/services/auth-service/env.server";
 import { buildKeycloakOidcConfig } from "@/services/auth-service/keycloak.config";
+import { resolveBackendAccessFromToken } from "@/services/auth-service/resolve-backend-access";
 
 const TOKEN_REFRESH_BUFFER_SECONDS = 60;
 
@@ -80,6 +81,7 @@ async function performKeycloakRefresh(token: JWT): Promise<JWT> {
         ? data.expires_in
         : 300;
     const updatedRoles = extractRealmRolesFromJwt(data.access_token);
+    const backendAccess = await resolveBackendAccessFromToken(data.access_token);
 
     return {
       ...token,
@@ -87,7 +89,13 @@ async function performKeycloakRefresh(token: JWT): Promise<JWT> {
       refreshToken: data.refresh_token ?? token.refreshToken,
       idToken: data.id_token ?? token.idToken,
       expiresAt: nowSeconds + expiresIn,
-      roles: updatedRoles.length > 0 ? updatedRoles : token.roles ?? [],
+      roles: backendAccess?.roles.length
+        ? backendAccess.roles
+        : updatedRoles.length > 0
+          ? updatedRoles
+          : token.roles ?? [],
+      assignedRoles: backendAccess?.assignedRoles ?? token.assignedRoles,
+      permissions: backendAccess?.permissions ?? token.permissions,
       error: undefined,
     };
   } catch {

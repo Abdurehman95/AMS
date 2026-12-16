@@ -30,6 +30,8 @@ export async function getServerSession(): Promise<AppSession | null> {
       username: session.user.username ?? null,
       email: session.user.email ?? null,
       roles: session.user.roles ?? [],
+      assignedRoles: session.user.assignedRoles,
+      permissions: session.user.permissions,
     },
     expires: session.expires,
     error: session.error,

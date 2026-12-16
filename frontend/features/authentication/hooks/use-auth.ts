@@ -32,6 +32,8 @@ export function useAuth() {
       username: session.user.username ?? null,
       email: session.user.email ?? null,
       roles: session.user.roles ?? [],
+      assignedRoles: session.user.assignedRoles,
+      permissions: session.user.permissions,
     };
   }, [isAuthenticated, session]);
 
@@ -48,15 +50,19 @@ export function useAuth() {
 }
 
 export function useAuthorization() {
-  const { roles } = useAuth();
+  const { user, roles } = useAuth();
 
   return {
     roles,
+    assignedRoles: user?.assignedRoles ?? roles,
+    permissions: user?.permissions,
     hasRole: (role: ApplicationRole) => hasRole(roles, role),
     hasAnyRole: (allowed: readonly ApplicationRole[]) =>
       hasAnyRole(roles, allowed),
     hasPermission: (permission: ApplicationPermission) =>
-      hasPermission(roles, permission),
+      user?.permissions
+        ? user.permissions.includes(permission)
+        : hasPermission(roles, permission),
     canAccessRoute: (pathname: string) => canAccessRoute(roles, pathname),
   };
 }
