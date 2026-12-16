@@ -175,7 +175,7 @@ async function handleGatewayProxy(
       errorCode: "UNAUTHENTICATED",
       instance: targetPath,
     });
-    clearAuthSessionCookies(unauth);
+    clearAuthSessionCookies(unauth, request);
     return unauth;
   }
 
@@ -211,7 +211,7 @@ async function handleGatewayProxy(
 
     const proxied = await toProxyResponse(upstream);
     if (upstream.status === 401) {
-      clearAuthSessionCookies(proxied);
+      clearAuthSessionCookies(proxied, request);
       return proxied;
     }
 

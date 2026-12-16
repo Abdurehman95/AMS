@@ -136,6 +136,18 @@ function attachInterceptors(instance: AxiosInstance): AxiosInstance {
         config.headers.set("X-Correlation-Id", createCorrelationId());
       }
 
+      if (
+        typeof FormData !== "undefined" &&
+        config.data instanceof FormData &&
+        config.headers
+      ) {
+        if (typeof config.headers.delete === "function") {
+          config.headers.delete("Content-Type");
+        } else {
+          delete config.headers["Content-Type"];
+        }
+      }
+
       // Only attach Bearer header when an explicit server-side provider is supplied;
       // browser requests rely on the HttpOnly BFF session cookie.
       if (
@@ -194,4 +206,24 @@ export function createServerApiClient(accessToken: string): AxiosInstance {
     },
   });
   return attachInterceptors(client);
+}
+
+/**
+ * Downloads a binary file through the authenticated same-origin BFF gateway proxy.
+ */
+export async function downloadGatewayDocument(
+  apiPath: string,
+  fallbackFileName: string,
+): Promise<void> {
+  const response = await apiClient.get<Blob>(apiPath, {
+    responseType: "blob",
+  });
+  const blobUrl = URL.createObjectURL(response.data);
+  const anchor = document.createElement("a");
+  anchor.href = blobUrl;
+  anchor.download = fallbackFileName;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  URL.revokeObjectURL(blobUrl);
 }
