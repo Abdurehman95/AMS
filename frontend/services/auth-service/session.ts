@@ -172,24 +172,40 @@ export async function persistRefreshedSessionCookie(
   }
 }
 
-export function clearAuthSessionCookies(response: NextResponse): void {
+export function clearAuthSessionCookies(
+  response: NextResponse,
+  request?: NextRequest,
+): void {
   const cookieCfg = getAuthCookieConfig();
-  const cookieNames = [
+  const cookieNames = new Set<string>([
     cookieCfg.sessionTokenName,
     "authjs.session-token",
     "__Secure-authjs.session-token",
     cookieCfg.callbackUrlName,
     cookieCfg.csrfTokenName,
-  ];
+  ]);
+
+  if (request) {
+    for (const cookie of request.cookies.getAll()) {
+      if (
+        cookie.name.startsWith("authjs.") ||
+        cookie.name.startsWith("__Secure-authjs.") ||
+        cookie.name.startsWith("__Host-authjs.")
+      ) {
+        cookieNames.add(cookie.name);
+      }
+    }
+  }
 
   for (const name of cookieNames) {
     response.cookies.set(name, "", {
       httpOnly: true,
       sameSite: "lax",
       path: "/",
-      secure: name.startsWith("__Secure-") || name.startsWith("__Host-")
-        ? true
-        : cookieCfg.useSecureCookies,
+      secure:
+        name.startsWith("__Secure-") || name.startsWith("__Host-")
+          ? true
+          : cookieCfg.useSecureCookies,
       maxAge: 0,
     });
   }

@@ -59,7 +59,7 @@ export function createNextAuthConfig(): NextAuthConfig {
       }),
     ],
     callbacks: {
-      async jwt({ token, account, profile }) {
+      async jwt({ token, account, profile, trigger }) {
         if (account) {
           const roles = extractRealmRolesFromJwt(
             account.access_token ?? account.id_token,
@@ -99,7 +99,7 @@ export function createNextAuthConfig(): NextAuthConfig {
           return token;
         }
 
-        if (!isAccessTokenExpiringSoon(token.expiresAt)) {
+        if (trigger !== "update" && !isAccessTokenExpiringSoon(token.expiresAt)) {
           return token;
         }
 
