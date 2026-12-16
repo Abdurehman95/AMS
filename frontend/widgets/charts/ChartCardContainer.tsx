@@ -7,13 +7,18 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { EmptyState } from "@/shared/components/feedback/empty-state";
+import { ErrorState } from "@/shared/components/feedback/error-state";
 import { LoadingState } from "@/shared/components/feedback/loading-state";
 
 interface ChartCardContainerProps {
   title: string;
   description?: string;
   loading?: boolean;
+  error?: string | null;
+  onRetry?: () => void;
   hasData?: boolean;
+  emptyTitle?: string;
+  emptyDescription?: string;
   children?: ReactNode;
 }
 
@@ -21,7 +26,11 @@ export function ChartCardContainer({
   title,
   description,
   loading = false,
+  error = null,
+  onRetry,
   hasData = false,
+  emptyTitle = "No chart data available",
+  emptyDescription = "No matching records were returned by the backend service.",
   children,
 }: ChartCardContainerProps) {
   return (
@@ -33,16 +42,18 @@ export function ChartCardContainer({
       <CardContent>
         {loading ? (
           <LoadingState rows={4} label={`Loading ${title}...`} />
-        ) : !hasData ? (
-          <EmptyState
-            title="Chart data unavailable"
-            description="Theme-ready chart container prepared for Recharts analytics in P3+."
+        ) : error ? (
+          <ErrorState
+            title={`Unable to load ${title}`}
+            message={error}
+            onRetry={onRetry}
           />
+        ) : !hasData ? (
+          <EmptyState title={emptyTitle} description={emptyDescription} />
         ) : (
-          <div className="h-64 w-full">{children}</div>
+          <div className="w-full">{children}</div>
         )}
       </CardContent>
     </Card>
   );
 }
-

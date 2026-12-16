@@ -6,6 +6,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { EmptyState } from "@/shared/components/feedback/empty-state";
+import { ErrorState } from "@/shared/components/feedback/error-state";
 import { LoadingState } from "@/shared/components/feedback/loading-state";
 import {
   StatusBadge,
@@ -19,30 +20,43 @@ export interface MaintenanceSummaryItem {
 }
 
 interface MaintenanceSummaryWidgetProps {
+  title?: string;
+  description?: string;
   items?: readonly MaintenanceSummaryItem[];
   loading?: boolean;
+  error?: string | null;
+  onRetry?: () => void;
+  emptyTitle?: string;
+  emptyDescription?: string;
 }
 
 export function MaintenanceSummaryWidget({
+  title = "Internal Workshop Summary",
+  description = "Internal workshop request and repair stage summary.",
   items = [],
   loading = false,
+  error = null,
+  onRetry,
+  emptyTitle = "No workshop records loaded",
+  emptyDescription = "No internal workshop requests returned from maintenance-service.",
 }: MaintenanceSummaryWidgetProps) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Internal Workshop Summary</CardTitle>
-        <CardDescription>
-          Workshop request and repair stage summary widget container.
-        </CardDescription>
+        <CardTitle>{title}</CardTitle>
+        <CardDescription>{description}</CardDescription>
       </CardHeader>
       <CardContent>
         {loading ? (
           <LoadingState rows={3} label="Loading workshop summary..." />
-        ) : items.length === 0 ? (
-          <EmptyState
-            title="No workshop records loaded"
-            description="Internal workshop request metrics will populate once connected."
+        ) : error ? (
+          <ErrorState
+            title="Unable to load workshop summary"
+            message={error}
+            onRetry={onRetry}
           />
+        ) : items.length === 0 ? (
+          <EmptyState title={emptyTitle} description={emptyDescription} />
         ) : (
           <ul className="space-y-2.5">
             {items.map((item) => (
@@ -60,4 +74,3 @@ export function MaintenanceSummaryWidget({
     </Card>
   );
 }
-

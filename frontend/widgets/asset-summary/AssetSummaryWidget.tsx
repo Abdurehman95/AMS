@@ -6,6 +6,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { EmptyState } from "@/shared/components/feedback/empty-state";
+import { ErrorState } from "@/shared/components/feedback/error-state";
 import { LoadingState } from "@/shared/components/feedback/loading-state";
 import {
   StatusBadge,
@@ -19,30 +20,43 @@ export interface AssetStatusSummaryItem {
 }
 
 interface AssetSummaryWidgetProps {
+  title?: string;
+  description?: string;
   items?: readonly AssetStatusSummaryItem[];
   loading?: boolean;
+  error?: string | null;
+  onRetry?: () => void;
+  emptyTitle?: string;
+  emptyDescription?: string;
 }
 
 export function AssetSummaryWidget({
+  title = "Asset Registry Summary",
+  description = "Live fixed asset breakdown by lifecycle status.",
   items = [],
   loading = false,
+  error = null,
+  onRetry,
+  emptyTitle = "No asset summary loaded",
+  emptyDescription = "No matching asset records were returned by asset-service.",
 }: AssetSummaryWidgetProps) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Asset Registry Summary</CardTitle>
-        <CardDescription>
-          Fixed asset status breakdown widget container (connects in P3+).
-        </CardDescription>
+        <CardTitle>{title}</CardTitle>
+        <CardDescription>{description}</CardDescription>
       </CardHeader>
       <CardContent>
         {loading ? (
           <LoadingState rows={3} label="Loading asset summary..." />
-        ) : items.length === 0 ? (
-          <EmptyState
-            title="No asset summary loaded"
-            description="Backend asset inventory counts will populate after P2/P3 API integration."
+        ) : error ? (
+          <ErrorState
+            title="Unable to load asset summary"
+            message={error}
+            onRetry={onRetry}
           />
+        ) : items.length === 0 ? (
+          <EmptyState title={emptyTitle} description={emptyDescription} />
         ) : (
           <ul className="space-y-2.5">
             {items.map((item) => (
@@ -60,4 +74,3 @@ export function AssetSummaryWidget({
     </Card>
   );
 }
-
