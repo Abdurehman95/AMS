@@ -1,0 +1,389 @@
+"use client";
+
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Eye, FileSearch, UserSearch } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import type { AuditLog } from "@/entities/reporting/model/reporting.types";
+import { useAuth } from "@/features/authentication/hooks/use-auth";
+import { hasPermission } from "@/features/authentication/utils/roles";
+import {
+  formatQueryError,
+  formatTimestamp,
+} from "@/features/dashboards/shared/format-error";
+import { reportingServiceClient } from "@/services/reporting-service";
+import {
+  DataTable,
+  type DataTableColumn,
+} from "@/shared/components/data-display/data-table";
+import { FormField } from "@/shared/components/forms/form-field";
+import { WorkflowStatusBadge } from "@/shared/components/workflow/status-helpers";
+import { useAuditLogsQuery } from "@/shared/hooks/use-dashboard-queries";
+
+export function AuditOversightExplorer() {
+  const { user } = useAuth();
+  const canQueryUserTrail = hasPermission(
+    user?.roles ?? [],
+    "AUDIT_USER_TRAIL_VIEW",
+  );
+
+  const [serviceName, setServiceName] = useState("");
+  const [entityType, setEntityType] = useState("");
+  const [entityId, setEntityId] = useState("");
+  const [action, setAction] = useState("");
+  const [performedBy, setPerformedBy] = useState("");
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
+  const [page, setPage] = useState(0);
+  const [selectedEvent, setSelectedEvent] = useState<AuditLog | null>(null);
+
+  const [userLookupInput, setUserLookupInput] = useState("");
+  const [activeUserTrailSubject, setActiveUserTrailSubject] = useState("");
+
+  const logsQuery = useAuditLogsQuery({
+    serviceName: serviceName.trim() || undefined,
+    entityType: entityType.trim() || undefined,
+    entityId: entityId.trim() || undefined,
+    action: action.trim() || undefined,
+    performedBy: performedBy.trim() || undefined,
+    fromTimestamp: fromDate ? `${fromDate}T00:00:00Z` : undefined,
+    toTimestamp: toDate ? `${toDate}T23:59:59Z` : undefined,
+    page,
+    size: 20,
+  });
+
+  const userTrailQuery = useQuery({
+    queryKey: ["dashboard", "audit", "user-trail", activeUserTrailSubject],
+    queryFn: async () =>
+      (
+        await reportingServiceClient.getUserAuditActivity(
+          activeUserTrailSubject,
+          { page: 0, size: 25 },
+        )
+      ).data,
+    enabled: canQueryUserTrail && activeUserTrailSubject.trim().length > 0,
+  });
+
+  const auditColumns: readonly DataTableColumn<AuditLog>[] = [
+    {
+      key: "time",
+      header: "Timestamp",
+      cell: (row) => (
+        <span className="font-mono text-xs text-muted-foreground">
+          {formatTimestamp(row.eventTimestamp)}
+        </span>
+      ),
+    },
+    {
+      key: "service",
+      header: "Service",
+      cell: (row) => (
+        <Badge variant="outline" className="font-mono text-[10px]">
+          {row.serviceName}
+        </Badge>
+      ),
+    },
+    {
+      key: "action",
+      header: "Action & Resource",
+      cell: (row) => (
+        <div>
+          <p className="font-mono text-xs font-semibold">{row.action}</p>
+          <p className="text-xs text-muted-foreground">
+            {row.entityType} #{row.entityId}
+          </p>
+        </div>
+      ),
+    },
+    {
+      key: "actor",
+      header: "Actor (`sub`)",
+      cell: (row) => (
+        <span className="font-mono text-xs">{row.performedBySubjectId}</span>
+      ),
+    },
+    {
+      key: "result",
+      header: "Outcome",
+      cell: (row) => <WorkflowStatusBadge status={row.result} />,
+    },
+    {
+      key: "inspect",
+      header: "Details",
+      cell: (row) => (
+        <Button
+          type="button"
+          size="xs"
+          variant={selectedEvent?.id === row.id ? "default" : "outline"}
+          onClick={() => setSelectedEvent(row)}
+        >
+          <Eye className="size-3.5" aria-hidden="true" />
+          <span>Inspect</span>
+        </Button>
+      ),
+    },
+  ];
+
+  const totalPages = logsQuery.data?.totalPages ?? 1;
+
+  return (
+    <div className="space-y-6">
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <FileSearch className="size-4 text-primary" aria-hidden="true" />
+            <span>Immutable Cross-Service Audit Logs (Read-Only)</span>
+          </CardTitle>
+          <CardDescription>
+            Filter immutable audit events from reporting-service (`GET /api/v1/audit/logs`). Audit logs cannot be modified or deleted.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <FormField htmlFor="audit-service" label="Service Name">
+              <Input
+                id="audit-service"
+                value={serviceName}
+                onChange={(e) => {
+                  setServiceName(e.target.value);
+                  setPage(0);
+                }}
+                placeholder="asset-service"
+              />
+            </FormField>
+            <FormField htmlFor="audit-entity-type" label="Entity Type">
+              <Input
+                id="audit-entity-type"
+                value={entityType}
+                onChange={(e) => {
+                  setEntityType(e.target.value);
+                  setPage(0);
+                }}
+                placeholder="ASSET, DEPARTMENT"
+              />
+            </FormField>
+            <FormField htmlFor="audit-entity-id" label="Entity ID">
+              <Input
+                id="audit-entity-id"
+                value={entityId}
+                onChange={(e) => {
+                  setEntityId(e.target.value);
+                  setPage(0);
+                }}
+                placeholder="101"
+              />
+            </FormField>
+            <FormField htmlFor="audit-action" label="Action">
+              <Input
+                id="audit-action"
+                value={action}
+                onChange={(e) => {
+                  setAction(e.target.value);
+                  setPage(0);
+                }}
+                placeholder="REGISTER_ASSET"
+              />
+            </FormField>
+            <FormField htmlFor="audit-actor" label="Performed By User">
+              <Input
+                id="audit-actor"
+                value={performedBy}
+                onChange={(e) => {
+                  setPerformedBy(e.target.value);
+                  setPage(0);
+                }}
+                placeholder="Filter by user reference..."
+              />
+            </FormField>
+            <FormField htmlFor="audit-from" label="From Date">
+              <Input
+                id="audit-from"
+                type="date"
+                value={fromDate}
+                onChange={(e) => {
+                  setFromDate(e.target.value);
+                  setPage(0);
+                }}
+              />
+            </FormField>
+            <FormField htmlFor="audit-to" label="To Date">
+              <Input
+                id="audit-to"
+                type="date"
+                value={toDate}
+                onChange={(e) => {
+                  setToDate(e.target.value);
+                  setPage(0);
+                }}
+              />
+            </FormField>
+          </div>
+
+          <DataTable
+            columns={auditColumns}
+            data={logsQuery.data?.content ?? []}
+            rowKey={(row) => String(row.id)}
+            loading={logsQuery.isLoading}
+            error={
+              logsQuery.isError ? formatQueryError(logsQuery.error) : null
+            }
+            onRetry={() => void logsQuery.refetch()}
+            emptyTitle="No matching audit events"
+            emptyDescription="Adjust filters or perform operations in Asset, Maintenance, or Reporting services."
+          />
+
+          {totalPages > 1 ? (
+            <div className="flex items-center justify-between text-xs text-muted-foreground">
+              <span>
+                Page {page + 1} of {totalPages} ({logsQuery.data?.totalElements ?? 0} total events)
+              </span>
+              <div className="flex gap-2">
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="outline"
+                  disabled={page === 0}
+                  onClick={() => setPage((p) => Math.max(0, p - 1))}
+                >
+                  Previous
+                </Button>
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="outline"
+                  disabled={page + 1 >= totalPages}
+                  onClick={() => setPage((p) => p + 1)}
+                >
+                  Next
+                </Button>
+              </div>
+            </div>
+          ) : null}
+        </CardContent>
+      </Card>
+
+      {selectedEvent ? (
+        <Card className="border-primary/40">
+          <CardHeader className="flex flex-row items-center justify-between gap-2">
+            <div>
+              <CardTitle className="text-base">
+                Audit Event #{selectedEvent.id} · {selectedEvent.action}
+              </CardTitle>
+              <CardDescription className="font-mono text-xs">
+                Event UUID: {selectedEvent.eventId} · Correlation: {selectedEvent.correlationId ?? "—"}
+              </CardDescription>
+            </div>
+            <Button
+              type="button"
+              size="xs"
+              variant="outline"
+              onClick={() => setSelectedEvent(null)}
+            >
+              Close
+            </Button>
+          </CardHeader>
+          <CardContent className="space-y-3 text-xs">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="rounded-lg border p-3">
+                <p className="text-muted-foreground">Service</p>
+                <p className="mt-1 font-mono font-semibold">{selectedEvent.serviceName}</p>
+              </div>
+              <div className="rounded-lg border p-3">
+                <p className="text-muted-foreground">Affected Resource</p>
+                <p className="mt-1 font-mono font-semibold">
+                  {selectedEvent.entityType} #{selectedEvent.entityId}
+                </p>
+              </div>
+              <div className="rounded-lg border p-3">
+                <p className="text-muted-foreground">Actor Subject</p>
+                <p className="mt-1 break-all font-mono font-semibold">
+                  {selectedEvent.performedBySubjectId}
+                </p>
+              </div>
+              <div className="rounded-lg border p-3">
+                <p className="text-muted-foreground">Outcome & Time</p>
+                <p className="mt-1 font-semibold">
+                  {selectedEvent.result} · {formatTimestamp(selectedEvent.eventTimestamp)}
+                </p>
+              </div>
+            </div>
+            <div className="rounded-lg border bg-muted/30 p-3">
+              <p className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Event Metadata Payload
+              </p>
+              <pre className="overflow-x-auto font-mono text-[11px]">
+                {JSON.stringify(selectedEvent.details ?? {}, null, 2)}
+              </pre>
+            </div>
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {canQueryUserTrail ? (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <UserSearch className="size-4 text-primary" aria-hidden="true" />
+              <span>User Activity Investigation</span>
+            </CardTitle>
+            <CardDescription>
+              Inspect actions executed by a specific Keycloak subject ID (`GET /api/v1/audit/users/&#123;userId&#125;`).
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="flex flex-wrap items-end gap-3">
+              <FormField
+                htmlFor="user-audit-id"
+                label="Keycloak Subject ID (`sub`)"
+                className="min-w-64 flex-1"
+              >
+                <Input
+                  id="user-audit-id"
+                  value={userLookupInput}
+                  onChange={(e) => setUserLookupInput(e.target.value)}
+                  placeholder="Enter user Keycloak subject ID"
+                  className="font-mono text-xs"
+                />
+              </FormField>
+              <Button
+                type="button"
+                disabled={!userLookupInput.trim()}
+                onClick={() =>
+                  setActiveUserTrailSubject(userLookupInput.trim())
+                }
+              >
+                Query User Activity
+              </Button>
+            </div>
+
+            {activeUserTrailSubject ? (
+              <DataTable
+                columns={auditColumns}
+                data={userTrailQuery.data?.content ?? []}
+                rowKey={(row) => `user-${row.id}`}
+                loading={userTrailQuery.isLoading}
+                error={
+                  userTrailQuery.isError
+                    ? formatQueryError(userTrailQuery.error)
+                    : null
+                }
+                onRetry={() => void userTrailQuery.refetch()}
+                emptyTitle="No activity recorded for user"
+                emptyDescription={`No audit entries found for subject ${activeUserTrailSubject}.`}
+              />
+            ) : null}
+          </CardContent>
+        </Card>
+      ) : null}
+    </div>
+  );
+}
