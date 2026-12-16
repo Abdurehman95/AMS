@@ -6,6 +6,7 @@ import { SessionProvider } from "next-auth/react";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryProvider } from "@/shared/providers/QueryProvider";
 import { ThemeProvider } from "@/shared/providers/ThemeProvider";
+import { ToastProvider } from "@/shared/providers/ToastProvider";
 
 interface AppProvidersProps {
   children: ReactNode;
@@ -29,7 +30,9 @@ export function AppProviders({ children, session }: AppProvidersProps) {
     >
       <ThemeProvider>
         <QueryProvider>
-          <TooltipProvider>{children}</TooltipProvider>
+          <ToastProvider>
+            <TooltipProvider>{children}</TooltipProvider>
+          </ToastProvider>
         </QueryProvider>
       </ThemeProvider>
     </SessionProvider>
