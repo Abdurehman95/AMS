@@ -1,0 +1,797 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import Link from "next/link";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  ArrowLeft,
+  Download,
+  FileText,
+  History,
+  Upload,
+  Wrench,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import type {
+  AssetCondition,
+  AssetDocument,
+} from "@/entities/asset/model/asset.types";
+import { useAuth } from "@/features/authentication/hooks/use-auth";
+import { hasRole } from "@/features/authentication/utils/roles";
+import { formatQueryError, resolveErrorMessage } from "@/features/dashboards/shared/format-error";
+import { assetServiceClient } from "@/services/asset-service";
+import { maintenanceServiceClient } from "@/services/maintenance-service";
+import { reportingServiceClient } from "@/services/reporting-service";
+import {
+  DataTable,
+  type DataTableColumn,
+} from "@/shared/components/data-display/data-table";
+import { EmptyState } from "@/shared/components/feedback/empty-state";
+import { ErrorState } from "@/shared/components/feedback/error-state";
+import { FeedbackBanner } from "@/shared/components/feedback/feedback-banner";
+import { LoadingState } from "@/shared/components/feedback/loading-state";
+import { FormField } from "@/shared/components/forms/form-field";
+import {
+  WorkflowStatusBadge,
+  describeAssetStatus,
+} from "@/shared/components/workflow/status-helpers";
+import {
+  dashboardQueryKeys,
+  useAssetQuery,
+} from "@/shared/hooks/use-dashboard-queries";
+import { useToast } from "@/shared/providers/ToastProvider";
+
+export type AssetDetailMode = "officer" | "custodian" | "auditor";
+
+interface AssetDetailViewProps {
+  assetId: number;
+  mode: AssetDetailMode;
+  backHref: string;
+}
+
+const CONDITIONS: readonly AssetCondition[] = [
+  "NEW",
+  "GOOD",
+  "FAIR",
+  "POOR",
+  "DAMAGED",
+];
+
+export function AssetDetailView({
+  assetId,
+  mode,
+  backHref,
+}: AssetDetailViewProps) {
+  const queryClient = useQueryClient();
+  const { user } = useAuth();
+  const { notify } = useToast();
+  const roles = user?.roles ?? [];
+
+  const canEditAsset = mode === "officer" && hasRole(roles, "ASSET_OFFICER");
+  const canChangeCondition =
+    mode === "officer" &&
+    (hasRole(roles, "ASSET_OFFICER") || hasRole(roles, "WORKSHOP_TECHNICIAN"));
+  const canViewLifecycle =
+    mode === "officer" || mode === "auditor"
+      ? hasRole(roles, "ASSET_OFFICER") ||
+        hasRole(roles, "AUDITOR") ||
+        hasRole(roles, "AUTHORIZED_MANAGER") ||
+        hasRole(roles, "SYSTEM_ADMIN")
+      : false;
+
+  const assetQuery = useAssetQuery(assetId);
+  const documentsQuery = useQuery({
+    queryKey: dashboardQueryKeys.assetDocuments(assetId),
+    queryFn: async () =>
+      (await assetServiceClient.listAssetDocuments(assetId)).data,
+    enabled: Number.isFinite(assetId) && assetId > 0,
+  });
+  const conditionQuery = useQuery({
+    queryKey: dashboardQueryKeys.assetConditionHistory(assetId, {
+      page: 0,
+      size: 20,
+    }),
+    queryFn: async () =>
+      (
+        await assetServiceClient.listConditionHistory(assetId, {
+          page: 0,
+          size: 20,
+        })
+      ).data,
+    enabled: Number.isFinite(assetId) && assetId > 0,
+  });
+  const assignmentsQuery = useQuery({
+    queryKey: dashboardQueryKeys.assetAssignments(assetId, {
+      page: 0,
+      size: 20,
+    }),
+    queryFn: async () =>
+      (
+        await assetServiceClient.listAssetAssignments(assetId, {
+          page: 0,
+          size: 20,
+        })
+      ).data,
+    enabled: Number.isFinite(assetId) && assetId > 0,
+  });
+  const maintenanceQuery = useQuery({
+    queryKey: dashboardQueryKeys.assetMaintenanceHistory(assetId),
+    queryFn: async () =>
+      (await maintenanceServiceClient.getAssetMaintenanceHistory(assetId)).data,
+    enabled: Number.isFinite(assetId) && assetId > 0,
+  });
+  const lifecycleQuery = useQuery({
+    queryKey: dashboardQueryKeys.assetLifecycleHistory(assetId),
+    queryFn: async () =>
+      (await assetServiceClient.getLifecycleHistory(assetId)).data,
+    enabled: canViewLifecycle && Number.isFinite(assetId) && assetId > 0,
+  });
+  const auditorReportQuery = useQuery({
+    queryKey: ["dashboard", "reports", "lifecycle", assetId],
+    queryFn: async () =>
+      (await reportingServiceClient.getAssetLifecycleReport(assetId)).data,
+    enabled: mode === "auditor" && Number.isFinite(assetId) && assetId > 0,
+  });
+
+  // Officer metadata edit state
+  const [metaName, setMetaName] = useState("");
+  const [metaLocation, setMetaLocation] = useState("");
+  const [metaDescription, setMetaDescription] = useState("");
+  const [metaNotes, setMetaNotes] = useState("");
+  const [metaInitializedFor, setMetaInitializedFor] = useState<number | null>(
+    null,
+  );
+  const [savingMeta, setSavingMeta] = useState(false);
+
+  // Condition change state
+  const [newCondition, setNewCondition] = useState<AssetCondition>("GOOD");
+  const [conditionRemarks, setConditionRemarks] = useState("");
+  const [savingCondition, setSavingCondition] = useState(false);
+
+  // Document upload state
+  const [documentType, setDocumentType] = useState("INVOICE");
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [uploadingDoc, setUploadingDoc] = useState(false);
+  const [downloadingDocId, setDownloadingDocId] = useState<number | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  if (assetQuery.isLoading) {
+    return <LoadingState label="Loading asset record and lifecycle history..." />;
+  }
+
+  if (assetQuery.isError || !assetQuery.data) {
+    return (
+      <div className="space-y-4">
+        <Link
+          href={backHref}
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline"
+        >
+          <ArrowLeft className="size-4" aria-hidden="true" />
+          <span>Back</span>
+        </Link>
+        <ErrorState
+          title="Unable to load asset record"
+          message={resolveErrorMessage(assetQuery.error)}
+          onRetry={() => void assetQuery.refetch()}
+        />
+      </div>
+    );
+  }
+
+  const asset = assetQuery.data;
+
+  if (metaInitializedFor !== asset.id) {
+    setMetaInitializedFor(asset.id);
+    setMetaName(asset.name);
+    setMetaLocation(asset.location ?? "");
+    setMetaDescription(asset.description ?? "");
+    setMetaNotes(asset.notes ?? "");
+    setNewCondition(asset.currentCondition);
+  }
+
+  const handleSaveMetadata = async (event: FormEvent) => {
+    event.preventDefault();
+    setActionError(null);
+    setSavingMeta(true);
+    try {
+      await assetServiceClient.updateAssetMetadata(asset.id, {
+        name: metaName.trim() || undefined,
+        location: metaLocation.trim() || undefined,
+        description: metaDescription.trim() || undefined,
+        notes: metaNotes.trim() || undefined,
+      });
+      notify({
+        tone: "success",
+        title: "Asset metadata updated",
+        description: `Updated ${asset.assetTag} (${metaName.trim()}).`,
+      });
+      await queryClient.invalidateQueries({
+        queryKey: dashboardQueryKeys.asset(asset.id),
+      });
+      await queryClient.invalidateQueries({
+        queryKey: ["dashboard", "assets"],
+      });
+    } catch (err) {
+      const msg = resolveErrorMessage(err);
+      setActionError(msg);
+      notify({ tone: "destructive", title: "Metadata update failed", description: msg });
+    } finally {
+      setSavingMeta(false);
+    }
+  };
+
+  const handleChangeCondition = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!conditionRemarks.trim()) {
+      setActionError("Remarks are required when updating asset condition.");
+      return;
+    }
+    setActionError(null);
+    setSavingCondition(true);
+    try {
+      await assetServiceClient.changeCondition(asset.id, {
+        newCondition,
+        remarks: conditionRemarks.trim(),
+        source: "MANUAL",
+      });
+      setConditionRemarks("");
+      notify({
+        tone: "success",
+        title: "Condition updated",
+        description: `Asset condition transitioned to ${newCondition}.`,
+      });
+      await queryClient.invalidateQueries({
+        queryKey: dashboardQueryKeys.asset(asset.id),
+      });
+      await queryClient.invalidateQueries({
+        queryKey: dashboardQueryKeys.assetConditionHistory(asset.id),
+      });
+      await queryClient.invalidateQueries({
+        queryKey: dashboardQueryKeys.assetLifecycleHistory(asset.id),
+      });
+    } catch (err) {
+      const msg = resolveErrorMessage(err);
+      setActionError(msg);
+      notify({ tone: "destructive", title: "Condition update failed", description: msg });
+    } finally {
+      setSavingCondition(false);
+    }
+  };
+
+  const handleUploadDocument = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!selectedFile || !documentType.trim()) {
+      setActionError("Provide both a document type and a valid file (max 10 MB).");
+      return;
+    }
+    setActionError(null);
+    setUploadingDoc(true);
+    try {
+      await assetServiceClient.uploadAssetDocument(
+        asset.id,
+        documentType.trim(),
+        selectedFile,
+      );
+      setSelectedFile(null);
+      notify({
+        tone: "success",
+        title: "Document uploaded",
+        description: `${selectedFile.name} attached to ${asset.assetTag}.`,
+      });
+      await queryClient.invalidateQueries({
+        queryKey: dashboardQueryKeys.assetDocuments(asset.id),
+      });
+    } catch (err) {
+      const msg = resolveErrorMessage(err);
+      setActionError(msg);
+      notify({ tone: "destructive", title: "Upload failed", description: msg });
+    } finally {
+      setUploadingDoc(false);
+    }
+  };
+
+  const handleDownloadDocument = async (doc: AssetDocument) => {
+    setActionError(null);
+    setDownloadingDocId(doc.id);
+    try {
+      await assetServiceClient.downloadAssetDocument(
+        asset.id,
+        doc.id,
+        doc.fileName,
+      );
+    } catch (err) {
+      const msg = resolveErrorMessage(err);
+      setActionError(msg);
+      notify({ tone: "destructive", title: "Download failed", description: msg });
+    } finally {
+      setDownloadingDocId(null);
+    }
+  };
+
+  const documentColumns: readonly DataTableColumn<AssetDocument>[] = [
+    {
+      key: "type",
+      header: "Type",
+      cell: (row) => <WorkflowStatusBadge status={row.documentType} />,
+    },
+    {
+      key: "name",
+      header: "File Name",
+      cell: (row) => (
+        <div>
+          <p className="font-medium">{row.fileName}</p>
+          <p className="font-mono text-[11px] text-muted-foreground">
+            {row.contentType} · {Math.max(1, Math.round(row.sizeBytes / 1024))} KB
+          </p>
+        </div>
+      ),
+    },
+    {
+      key: "uploadedBy",
+      header: "Uploaded By",
+      cell: (row) => <span className="font-mono text-xs">{row.uploadedBy}</span>,
+    },
+    {
+      key: "action",
+      header: "Download",
+      cell: (row) => (
+        <Button
+          type="button"
+          size="xs"
+          variant="outline"
+          disabled={downloadingDocId === row.id}
+          onClick={() => void handleDownloadDocument(row)}
+        >
+          <Download className="size-3.5" aria-hidden="true" />
+          <span>{downloadingDocId === row.id ? "Downloading..." : "Download"}</span>
+        </Button>
+      ),
+    },
+  ];
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Link
+          href={backHref}
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline"
+        >
+          <ArrowLeft className="size-4" aria-hidden="true" />
+          <span>Back to Asset List</span>
+        </Link>
+
+        {mode === "custodian" && asset.status !== "DISPOSED" ? (
+          <div className="flex flex-wrap gap-2">
+            {asset.status === "ASSIGNED" ? (
+              <Link
+                href={`/custodian/requests?assetId=${asset.id}&tab=transfer`}
+                className="inline-flex items-center gap-1.5 rounded-md border bg-background px-3 py-1.5 text-xs font-medium hover:bg-accent"
+              >
+                Request Transfer
+              </Link>
+            ) : null}
+            {["REGISTERED", "AVAILABLE", "ASSIGNED"].includes(asset.status) ? (
+              <Link
+                href={`/custodian/requests?assetId=${asset.id}&tab=issue`}
+                className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90"
+              >
+                <Wrench className="size-3.5" aria-hidden="true" />
+                <span>Report Maintenance Issue</span>
+              </Link>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+
+      {actionError ? (
+        <FeedbackBanner
+          tone="destructive"
+          title="Operation could not be completed"
+          description={actionError}
+        />
+      ) : null}
+
+      {/* Summary Identity Card */}
+      <Card>
+        <CardHeader>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="font-mono text-xs font-semibold text-primary">
+                {asset.assetTag}
+              </p>
+              <CardTitle className="mt-1 text-xl">{asset.name}</CardTitle>
+              <CardDescription>
+                {asset.categoryCode} · {asset.categoryName} ·{" "}
+                {describeAssetStatus(asset.status)}
+              </CardDescription>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <WorkflowStatusBadge status={asset.status} />
+              <WorkflowStatusBadge status={asset.currentCondition} />
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="rounded-lg border p-3 text-xs">
+            <p className="text-muted-foreground">Department</p>
+            <p className="mt-1 font-medium">
+              {asset.currentDepartmentCode ?? "Unassigned"}
+            </p>
+          </div>
+          <div className="rounded-lg border p-3 text-xs">
+            <p className="text-muted-foreground">Current Custodian (`sub`)</p>
+            <p className="mt-1 break-all font-mono font-medium">
+              {asset.currentCustodianSubjectId ?? "None"}
+            </p>
+          </div>
+          <div className="rounded-lg border p-3 text-xs">
+            <p className="text-muted-foreground">Location</p>
+            <p className="mt-1 font-medium">{asset.location ?? "Not specified"}</p>
+          </div>
+          <div className="rounded-lg border p-3 text-xs">
+            <p className="text-muted-foreground">Acquisition</p>
+            <p className="mt-1 font-medium">
+              {asset.acquisitionDate ?? "—"}
+              {asset.acquisitionCost !== null
+                ? ` · ${asset.acquisitionCost.toLocaleString()} ${asset.currencyCode ?? ""}`
+                : ""}
+            </p>
+          </div>
+          <div className="rounded-lg border p-3 text-xs sm:col-span-2">
+            <p className="text-muted-foreground">Serial / Model / Manufacturer</p>
+            <p className="mt-1 font-medium">
+              {[asset.serialNumber, asset.model, asset.manufacturer]
+                .filter(Boolean)
+                .join(" · ") || "Not specified"}
+            </p>
+          </div>
+          <div className="rounded-lg border p-3 text-xs sm:col-span-2">
+            <p className="text-muted-foreground">Description & Notes</p>
+            <p className="mt-1 text-foreground">
+              {asset.description || asset.notes || "No description recorded."}
+            </p>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Officer Edit & Condition Controls */}
+      {(canEditAsset || canChangeCondition) && asset.status !== "DISPOSED" ? (
+        <div className="grid gap-6 lg:grid-cols-2">
+          {canEditAsset ? (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">Update Asset Metadata</CardTitle>
+                <CardDescription>
+                  PATCH `/api/v1/assets/{asset.id}` (ASSET_OFFICER only)
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <form onSubmit={handleSaveMetadata} className="space-y-3">
+                  <FormField htmlFor="meta-name" label="Asset Name" required>
+                    <Input
+                      id="meta-name"
+                      value={metaName}
+                      onChange={(e) => setMetaName(e.target.value)}
+                      required
+                    />
+                  </FormField>
+                  <FormField htmlFor="meta-location" label="Physical Location">
+                    <Input
+                      id="meta-location"
+                      value={metaLocation}
+                      onChange={(e) => setMetaLocation(e.target.value)}
+                    />
+                  </FormField>
+                  <FormField htmlFor="meta-desc" label="Description">
+                    <Textarea
+                      id="meta-desc"
+                      value={metaDescription}
+                      onChange={(e) => setMetaDescription(e.target.value)}
+                      rows={2}
+                    />
+                  </FormField>
+                  <FormField htmlFor="meta-notes" label="Notes">
+                    <Textarea
+                      id="meta-notes"
+                      value={metaNotes}
+                      onChange={(e) => setMetaNotes(e.target.value)}
+                      rows={2}
+                    />
+                  </FormField>
+                  <Button type="submit" disabled={savingMeta}>
+                    {savingMeta ? "Saving..." : "Save Metadata"}
+                  </Button>
+                </form>
+              </CardContent>
+            </Card>
+          ) : null}
+
+          {canChangeCondition ? (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">Record Condition Change</CardTitle>
+                <CardDescription>
+                  POST `/api/v1/assets/{asset.id}/condition-history`
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <form onSubmit={handleChangeCondition} className="space-y-3">
+                  <FormField htmlFor="new-condition" label="New Condition" required>
+                    <Select
+                      value={newCondition}
+                      onValueChange={(val) =>
+                        setNewCondition(val as AssetCondition)
+                      }
+                    >
+                      <SelectTrigger id="new-condition">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {CONDITIONS.map((cond) => (
+                          <SelectItem key={cond} value={cond}>
+                            {cond}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </FormField>
+                  <FormField
+                    htmlFor="cond-remarks"
+                    label="Condition Assessment Remarks"
+                    required
+                  >
+                    <Textarea
+                      id="cond-remarks"
+                      value={conditionRemarks}
+                      onChange={(e) => setConditionRemarks(e.target.value)}
+                      placeholder="Describe observed physical condition..."
+                      required
+                      rows={3}
+                    />
+                  </FormField>
+                  <Button type="submit" disabled={savingCondition}>
+                    {savingCondition ? "Updating..." : "Record Condition Change"}
+                  </Button>
+                </form>
+              </CardContent>
+            </Card>
+          ) : null}
+        </div>
+      ) : null}
+
+      {/* Documents Section */}
+      <Card>
+        <CardHeader>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <FileText className="size-4 text-primary" aria-hidden="true" />
+                <span>Asset Documents</span>
+              </CardTitle>
+              <CardDescription>
+                Authorized supporting documents stored in asset-service (PDF, PNG, JPEG, TXT, DOCX, XLSX up to 10 MB).
+              </CardDescription>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {canEditAsset ? (
+            <form
+              onSubmit={handleUploadDocument}
+              className="grid gap-3 rounded-lg border bg-muted/20 p-4 md:grid-cols-3 md:items-end"
+            >
+              <FormField htmlFor="doc-type" label="Document Type" required>
+                <Input
+                  id="doc-type"
+                  value={documentType}
+                  onChange={(e) => setDocumentType(e.target.value)}
+                  maxLength={40}
+                  placeholder="INVOICE, WARRANTY, HANDOVER"
+                  required
+                />
+              </FormField>
+              <FormField htmlFor="doc-file" label="Document File" required>
+                <Input
+                  id="doc-file"
+                  type="file"
+                  accept=".pdf,.png,.jpg,.jpeg,.txt,.docx,.xlsx"
+                  onChange={(e) => setSelectedFile(e.target.files?.[0] ?? null)}
+                  required
+                />
+              </FormField>
+              <Button type="submit" disabled={uploadingDoc || !selectedFile}>
+                <Upload className="size-4" aria-hidden="true" />
+                <span>{uploadingDoc ? "Uploading..." : "Upload Document"}</span>
+              </Button>
+            </form>
+          ) : null}
+
+          <DataTable
+            columns={documentColumns}
+            data={documentsQuery.data ?? []}
+            rowKey={(row) => String(row.id)}
+            isLoading={documentsQuery.isLoading}
+            errorMessage={
+              documentsQuery.isError
+                ? formatQueryError(documentsQuery.error)
+                : null
+            }
+            onRetry={() => void documentsQuery.refetch()}
+            emptyTitle="No attached documents"
+            emptyDescription="No documents have been uploaded to this asset record yet."
+          />
+        </CardContent>
+      </Card>
+
+      {/* Condition & Assignment History */}
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Condition History</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {conditionQuery.isLoading ? (
+              <LoadingState label="Loading condition history..." />
+            ) : (conditionQuery.data?.content.length ?? 0) === 0 ? (
+              <EmptyState
+                title="No condition updates"
+                description="No condition history entries recorded yet."
+              />
+            ) : (
+              <ul className="space-y-2.5 text-xs">
+                {conditionQuery.data?.content.map((entry) => (
+                  <li key={entry.id} className="rounded-lg border p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-semibold">
+                        {entry.previousCondition ?? "INITIAL"} → {entry.newCondition}
+                      </span>
+                      <WorkflowStatusBadge status={entry.source} />
+                    </div>
+                    <p className="mt-1 text-foreground">{entry.remarks}</p>
+                    <p className="mt-1 font-mono text-[11px] text-muted-foreground">
+                      {new Date(entry.changedAt).toLocaleString()} · {entry.changedBySubjectId}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Assignment History</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {assignmentsQuery.isLoading ? (
+              <LoadingState label="Loading assignments..." />
+            ) : (assignmentsQuery.data?.content.length ?? 0) === 0 ? (
+              <EmptyState
+                title="No assignments recorded"
+                description="This asset has not been assigned to a department custodian."
+              />
+            ) : (
+              <ul className="space-y-2.5 text-xs">
+                {assignmentsQuery.data?.content.map((entry) => (
+                  <li key={entry.id} className="rounded-lg border p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-semibold">
+                        {entry.departmentCode} — {entry.departmentName}
+                      </span>
+                      <WorkflowStatusBadge status={entry.status} />
+                    </div>
+                    <p className="mt-1 font-mono text-[11px] text-muted-foreground">
+                      Custodian: {entry.custodianSubjectId}
+                    </p>
+                    <p className="mt-1 text-muted-foreground">
+                      Assigned {new Date(entry.assignedAt).toLocaleString()}
+                      {entry.endReason ? ` · Ended: ${entry.endReason}` : ""}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Maintenance History & Consolidated Lifecycle */}
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Internal Workshop History</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {maintenanceQuery.isLoading ? (
+              <LoadingState label="Loading workshop history..." />
+            ) : (maintenanceQuery.data?.length ?? 0) === 0 ? (
+              <EmptyState
+                title="No maintenance history"
+                description="No internal workshop requests have been filed for this asset."
+              />
+            ) : (
+              <ul className="space-y-2.5 text-xs">
+                {maintenanceQuery.data?.map((req) => (
+                  <li key={req.id} className="rounded-lg border p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-mono font-semibold">
+                        {req.requestReference}
+                      </span>
+                      <WorkflowStatusBadge status={req.status} />
+                    </div>
+                    <p className="mt-1 text-foreground">{req.problemDescription}</p>
+                    <p className="mt-1 text-muted-foreground">
+                      Priority: {req.priority}
+                      {req.totalMaterialCost !== null
+                        ? ` · Material Cost: ${req.totalMaterialCost}`
+                        : ""}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+
+        {canViewLifecycle ? (
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <History className="size-4 text-primary" aria-hidden="true" />
+                <span>Consolidated Lifecycle Timeline</span>
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              {lifecycleQuery.isLoading || (mode === "auditor" && auditorReportQuery.isLoading) ? (
+                <LoadingState label="Loading consolidated lifecycle timeline..." />
+              ) : (lifecycleQuery.data?.length ?? 0) === 0 ? (
+                <EmptyState
+                  title="No lifecycle events"
+                  description="Lifecycle timeline entries will appear as events are recorded."
+                />
+              ) : (
+                <ul className="space-y-2.5 text-xs">
+                  {lifecycleQuery.data?.map((ev, idx) => (
+                    <li
+                      key={`${ev.eventType}-${ev.timestamp}-${idx}`}
+                      className="rounded-lg border p-3"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <WorkflowStatusBadge status={ev.eventType} />
+                        <span className="font-mono text-[11px] text-muted-foreground">
+                          {new Date(ev.timestamp).toLocaleString()}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-foreground">{ev.summary}</p>
+                      {ev.actorSubjectId ? (
+                        <p className="mt-0.5 font-mono text-[11px] text-muted-foreground">
+                          Actor: {ev.actorSubjectId}
+                        </p>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </CardContent>
+          </Card>
+        ) : null}
+      </div>
+    </div>
+  );
+}

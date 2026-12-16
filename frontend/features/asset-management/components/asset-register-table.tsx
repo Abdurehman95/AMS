@@ -1,0 +1,301 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { ArrowRight } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import type {
+  Asset,
+  AssetCondition,
+  AssetStatus,
+} from "@/entities/asset/model/asset.types";
+import { useAuth } from "@/features/authentication/hooks/use-auth";
+import { formatQueryError } from "@/features/dashboards/shared/format-error";
+import {
+  DataTable,
+  type DataTableColumn,
+} from "@/shared/components/data-display/data-table";
+import { SearchInput } from "@/shared/components/forms/search-input";
+import { WorkflowStatusBadge } from "@/shared/components/workflow/status-helpers";
+import {
+  useAssetsQuery,
+  useCategoriesQuery,
+} from "@/shared/hooks/use-dashboard-queries";
+
+const STATUSES: readonly AssetStatus[] = [
+  "REGISTERED",
+  "AVAILABLE",
+  "ASSIGNED",
+  "UNDER_MAINTENANCE",
+  "UNAVAILABLE",
+  "PENDING_DISPOSAL",
+  "DISPOSED",
+];
+
+const CONDITIONS: readonly AssetCondition[] = [
+  "NEW",
+  "GOOD",
+  "FAIR",
+  "POOR",
+  "DAMAGED",
+];
+
+interface AssetRegisterTableProps {
+  title: string;
+  description: string;
+  detailBaseHref: string;
+  custodianScoped?: boolean;
+}
+
+export function AssetRegisterTable({
+  title,
+  description,
+  detailBaseHref,
+  custodianScoped = false,
+}: AssetRegisterTableProps) {
+  const { user } = useAuth();
+  const [nameQuery, setNameQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"ALL" | AssetStatus>("ALL");
+  const [conditionFilter, setConditionFilter] = useState<
+    "ALL" | AssetCondition
+  >("ALL");
+  const [categoryFilter, setCategoryFilter] = useState<string>("ALL");
+  const [page, setPage] = useState(0);
+
+  const assetsQuery = useAssetsQuery(
+    {
+      custodianSubjectId: custodianScoped ? user?.id : undefined,
+      name: nameQuery.trim() || undefined,
+      status: statusFilter === "ALL" ? undefined : statusFilter,
+      condition: conditionFilter === "ALL" ? undefined : conditionFilter,
+      categoryId: categoryFilter === "ALL" ? undefined : Number(categoryFilter),
+      page,
+      size: 20,
+    },
+    !custodianScoped || Boolean(user?.id),
+  );
+
+  const categoriesQuery = useCategoriesQuery({ page: 0, size: 100 });
+
+  const columns: readonly DataTableColumn<Asset>[] = [
+    {
+      key: "tag",
+      header: "Asset Tag",
+      cell: (row) => (
+        <div>
+          <p className="font-mono text-xs font-semibold">{row.assetTag}</p>
+          <p className="text-[11px] text-muted-foreground">{row.categoryCode}</p>
+        </div>
+      ),
+    },
+    {
+      key: "name",
+      header: "Asset & Spec",
+      cell: (row) => (
+        <div>
+          <p className="font-medium">{row.name}</p>
+          <p className="text-xs text-muted-foreground">
+            {row.location ?? "No location"}
+            {row.serialNumber ? ` · S/N ${row.serialNumber}` : ""}
+          </p>
+        </div>
+      ),
+    },
+    {
+      key: "custody",
+      header: "Current Custody",
+      cell: (row) => (
+        <div className="text-xs">
+          <p>{row.currentDepartmentCode ?? "Unassigned"}</p>
+          {row.currentCustodianSubjectId ? (
+            <p className="font-mono text-[11px] text-muted-foreground">
+              {row.currentCustodianSubjectId}
+            </p>
+          ) : null}
+        </div>
+      ),
+    },
+    {
+      key: "status",
+      header: "Status / Condition",
+      cell: (row) => (
+        <div className="flex flex-wrap gap-1">
+          <WorkflowStatusBadge status={row.status} />
+          <WorkflowStatusBadge status={row.currentCondition} />
+        </div>
+      ),
+    },
+    {
+      key: "action",
+      header: "Actions",
+      cell: (row) => (
+        <div className="flex flex-wrap gap-1.5">
+          <Link
+            href={`${detailBaseHref}/${row.id}`}
+            className="inline-flex items-center gap-1 rounded-md border bg-background px-2.5 py-1 text-xs font-medium hover:bg-accent"
+          >
+            <span>Open</span>
+            <ArrowRight className="size-3" aria-hidden="true" />
+          </Link>
+          {custodianScoped &&
+          ["REGISTERED", "AVAILABLE", "ASSIGNED"].includes(row.status) ? (
+            <Link
+              href={`/custodian/requests?assetId=${row.id}&tab=issue`}
+              className="inline-flex items-center rounded-md bg-primary px-2.5 py-1 text-xs font-medium text-primary-foreground hover:bg-primary/90"
+            >
+              Report Issue
+            </Link>
+          ) : null}
+        </div>
+      ),
+    },
+  ];
+
+  const totalPages = assetsQuery.data?.totalPages ?? 1;
+
+  return (
+    <Card>
+      <CardHeader className="gap-3">
+        <div>
+          <CardTitle className="text-base">{title}</CardTitle>
+          <CardDescription>{description}</CardDescription>
+        </div>
+
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          <SearchInput
+            value={nameQuery}
+            onChange={(val) => {
+              setNameQuery(val);
+              setPage(0);
+            }}
+            placeholder="Filter by asset name..."
+          />
+          <Select
+            value={statusFilter}
+            onValueChange={(val) => {
+              setStatusFilter(val as "ALL" | AssetStatus);
+              setPage(0);
+            }}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="Status" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ALL">All Statuses</SelectItem>
+              {STATUSES.map((st) => (
+                <SelectItem key={st} value={st}>
+                  {st.replaceAll("_", " ")}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select
+            value={conditionFilter}
+            onValueChange={(val) => {
+              setConditionFilter(val as "ALL" | AssetCondition);
+              setPage(0);
+            }}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="Condition" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ALL">All Conditions</SelectItem>
+              {CONDITIONS.map((cond) => (
+                <SelectItem key={cond} value={cond}>
+                  {cond}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select
+            value={categoryFilter}
+            onValueChange={(val) => {
+              if (val) {
+                setCategoryFilter(val);
+                setPage(0);
+              }
+            }}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="Category" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ALL">All Categories</SelectItem>
+              {(categoriesQuery.data?.content ?? []).map((cat) => (
+                <SelectItem key={cat.id} value={String(cat.id)}>
+                  {cat.code} — {cat.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </CardHeader>
+
+      <CardContent className="space-y-4">
+        <DataTable
+          columns={columns}
+          data={assetsQuery.data?.content ?? []}
+          rowKey={(row) => String(row.id)}
+          isLoading={assetsQuery.isLoading}
+          errorMessage={
+            assetsQuery.isError ? formatQueryError(assetsQuery.error) : null
+          }
+          onRetry={() => void assetsQuery.refetch()}
+          emptyTitle={
+            custodianScoped
+              ? "No assets currently assigned to you"
+              : "No matching assets"
+          }
+          emptyDescription={
+            custodianScoped
+              ? "Pending or active assets assigned to your Keycloak subject will appear here."
+              : "Adjust your search or status filter."
+          }
+        />
+
+        {totalPages > 1 ? (
+          <div className="flex items-center justify-between text-xs text-muted-foreground">
+            <span>
+              Page {page + 1} of {totalPages} ({assetsQuery.data?.totalElements ?? 0} total)
+            </span>
+            <div className="flex gap-2">
+              <Button
+                type="button"
+                size="xs"
+                variant="outline"
+                disabled={page === 0}
+                onClick={() => setPage((p) => Math.max(0, p - 1))}
+              >
+                Previous
+              </Button>
+              <Button
+                type="button"
+                size="xs"
+                variant="outline"
+                disabled={page + 1 >= totalPages}
+                onClick={() => setPage((p) => p + 1)}
+              >
+                Next
+              </Button>
+            </div>
+          </div>
+        ) : null}
+      </CardContent>
+    </Card>
+  );
+}
