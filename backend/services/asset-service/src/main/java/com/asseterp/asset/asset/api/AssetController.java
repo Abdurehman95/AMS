@@ -50,7 +50,7 @@ public class AssetController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasRole('ASSET_OFFICER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'ASSET_REGISTER_UPDATE')")
     public ApiResponse<AssetResponse> register(
             @Valid @RequestBody RegisterAssetRequest request,
             Authentication authentication) {
@@ -95,7 +95,7 @@ public class AssetController {
     }
 
     @PatchMapping("/{id}")
-    @PreAuthorize("hasRole('ASSET_OFFICER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'ASSET_REGISTER_UPDATE')")
     public ApiResponse<AssetResponse> updateMetadata(
             @PathVariable Long id,
             @Valid @RequestBody UpdateAssetMetadataRequest request) {
@@ -107,7 +107,7 @@ public class AssetController {
 
     @PostMapping(value = "/{id}/documents", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasRole('ASSET_OFFICER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'ASSET_REGISTER_UPDATE')")
     public ApiResponse<AssetDocumentResponse> uploadDocument(
             @PathVariable Long id,
             @RequestParam("documentType") String documentType,

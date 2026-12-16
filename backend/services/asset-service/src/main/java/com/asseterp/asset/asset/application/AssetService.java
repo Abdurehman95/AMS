@@ -225,15 +225,27 @@ public class AssetService {
         if (authentication == null) {
             return false;
         }
-        boolean isCustodian = SecuritySubjectUtils.hasRole(authentication, CommonRoles.DEPARTMENT_CUSTODIAN);
+        boolean isCustodian = SecuritySubjectUtils.hasRole(authentication, CommonRoles.DEPARTMENT_CUSTODIAN)
+                || hasAuthority(authentication, "ACTOR_DEPARTMENT_CUSTODIAN");
         boolean hasPrivilegedRead = SecuritySubjectUtils.hasRole(authentication, CommonRoles.SYSTEM_ADMIN)
                 || SecuritySubjectUtils.hasRole(authentication, CommonRoles.ASSET_OFFICER)
                 || SecuritySubjectUtils.hasRole(authentication, CommonRoles.AUTHORIZED_MANAGER)
                 || SecuritySubjectUtils.hasRole(authentication, CommonRoles.AUDITOR)
                 || SecuritySubjectUtils.hasRole(authentication, CommonRoles.WORKSHOP_TECHNICIAN)
                 || SecuritySubjectUtils.hasRole(authentication, CommonRoles.STORE_OFFICER)
-                || SecuritySubjectUtils.hasRole(authentication, CommonRoles.INTERNAL_SERVICE);
+                || SecuritySubjectUtils.hasRole(authentication, CommonRoles.INTERNAL_SERVICE)
+                || hasAuthority(authentication, "ACTOR_SYSTEM_ADMIN")
+                || hasAuthority(authentication, "ACTOR_ASSET_OFFICER")
+                || hasAuthority(authentication, "ACTOR_AUTHORIZED_MANAGER")
+                || hasAuthority(authentication, "ACTOR_AUDITOR")
+                || hasAuthority(authentication, "ACTOR_WORKSHOP_TECHNICIAN")
+                || hasAuthority(authentication, "ACTOR_STORE_OFFICER");
         return isCustodian && !hasPrivilegedRead;
+    }
+
+    private static boolean hasAuthority(Authentication authentication, String authority) {
+        return authentication.getAuthorities().stream()
+                .anyMatch(ga -> authority.equals(ga.getAuthority()));
     }
 }
 

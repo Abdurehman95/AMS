@@ -35,7 +35,7 @@ public class AssetTransferController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasAnyRole('DEPARTMENT_CUSTODIAN','ASSET_OFFICER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'TRANSFER_SUBMIT')")
     public ApiResponse<AssetTransferResponse> submit(
             @Valid @RequestBody SubmitTransferRequest request,
             Authentication authentication) {
@@ -46,7 +46,7 @@ public class AssetTransferController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('ASSET_OFFICER','AUTHORIZED_MANAGER','AUDITOR','SYSTEM_ADMIN','DEPARTMENT_CUSTODIAN')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'TRANSFER_READ')")
     public ApiResponse<PageResponse<AssetTransferResponse>> search(
             @RequestParam(required = false) Long assetId,
             @RequestParam(required = false) TransferStatus status,
@@ -59,7 +59,7 @@ public class AssetTransferController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ASSET_OFFICER','AUTHORIZED_MANAGER','AUDITOR','SYSTEM_ADMIN','DEPARTMENT_CUSTODIAN')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'TRANSFER_READ')")
     public ApiResponse<AssetTransferResponse> getById(
             @PathVariable Long id,
             Authentication authentication) {
@@ -70,7 +70,7 @@ public class AssetTransferController {
     }
 
     @PostMapping("/{id}/approval")
-    @PreAuthorize("hasRole('AUTHORIZED_MANAGER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'TRANSFER_APPROVE')")
     public ApiResponse<AssetTransferResponse> decide(
             @PathVariable Long id,
             @Valid @RequestBody TransferDecisionRequest request,
@@ -83,7 +83,7 @@ public class AssetTransferController {
     }
 
     @PostMapping("/{id}/processing")
-    @PreAuthorize("hasRole('ASSET_OFFICER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'TRANSFER_PROCESS')")
     public ApiResponse<AssetTransferResponse> process(
             @PathVariable Long id,
             Authentication authentication) {
@@ -95,7 +95,7 @@ public class AssetTransferController {
     }
 
     @PostMapping("/{id}/receipt-confirmation")
-    @PreAuthorize("hasRole('DEPARTMENT_CUSTODIAN')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'TRANSFER_RECEIPT_CONFIRM')")
     public ApiResponse<AssetTransferResponse> confirmReceipt(
             @PathVariable Long id,
             Authentication authentication) {

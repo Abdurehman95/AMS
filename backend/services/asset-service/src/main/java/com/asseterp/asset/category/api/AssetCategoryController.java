@@ -33,7 +33,7 @@ public class AssetCategoryController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasAnyRole('SYSTEM_ADMIN','ASSET_OFFICER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'DEPARTMENT_CATEGORY_MANAGE')")
     public ApiResponse<AssetCategoryResponse> create(@Valid @RequestBody CreateAssetCategoryRequest request) {
         return ApiResponse.ok(
                 "Asset category created",
@@ -63,7 +63,7 @@ public class AssetCategoryController {
     }
 
     @PatchMapping("/{id}")
-    @PreAuthorize("hasAnyRole('SYSTEM_ADMIN','ASSET_OFFICER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'DEPARTMENT_CATEGORY_MANAGE')")
     public ApiResponse<AssetCategoryResponse> update(
             @PathVariable Long id,
             @Valid @RequestBody UpdateAssetCategoryRequest request) {
@@ -75,7 +75,7 @@ public class AssetCategoryController {
 
     @PatchMapping("/{id}/deactivation")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @PreAuthorize("hasRole('SYSTEM_ADMIN')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'DEPARTMENT_CATEGORY_DEACTIVATE')")
     public void deactivate(@PathVariable Long id) {
         categoryService.deactivate(id);
     }

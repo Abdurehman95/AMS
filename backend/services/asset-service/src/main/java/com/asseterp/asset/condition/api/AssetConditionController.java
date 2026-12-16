@@ -34,7 +34,7 @@ public class AssetConditionController {
 
     @PostMapping("/condition-history")
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasAnyRole('ASSET_OFFICER','WORKSHOP_TECHNICIAN')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'CONDITION_UPDATE')")
     public ApiResponse<AssetConditionHistoryResponse> changeCondition(
             @PathVariable Long assetId,
             @Valid @RequestBody ChangeConditionRequest request,
@@ -59,7 +59,7 @@ public class AssetConditionController {
     }
 
     @GetMapping("/lifecycle-history")
-    @PreAuthorize("hasAnyRole('ASSET_OFFICER','AUDITOR','SYSTEM_ADMIN','AUTHORIZED_MANAGER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'ASSIGNMENT_READ')")
     public ApiResponse<List<LifecycleEventResponse>> getLifecycleHistory(@PathVariable Long assetId) {
         return ApiResponse.ok(
                 "Lifecycle history retrieved",

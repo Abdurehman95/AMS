@@ -34,7 +34,7 @@ public class ReceivingRecordController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasRole('STORE_OFFICER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'RECEIVING_CREATE')")
     public ApiResponse<ReceivingRecordResponse> create(
             @Valid @RequestBody CreateReceivingRecordRequest request,
             Authentication authentication) {
@@ -46,7 +46,7 @@ public class ReceivingRecordController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('STORE_OFFICER','ASSET_OFFICER','AUDITOR','AUTHORIZED_MANAGER','SYSTEM_ADMIN')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'RECEIVING_READ')")
     public ApiResponse<PageResponse<ReceivingRecordResponse>> list(
             @RequestParam(required = false) ReceivingType receivingType,
             @RequestParam(required = false) String query,
@@ -58,7 +58,7 @@ public class ReceivingRecordController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('STORE_OFFICER','ASSET_OFFICER','AUDITOR','AUTHORIZED_MANAGER','SYSTEM_ADMIN')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'RECEIVING_READ')")
     public ApiResponse<ReceivingRecordResponse> get(@PathVariable Long id) {
         return ApiResponse.ok(
                 "Receiving record retrieved",

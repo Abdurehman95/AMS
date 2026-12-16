@@ -33,7 +33,7 @@ public class DepartmentController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasAnyRole('SYSTEM_ADMIN','ASSET_OFFICER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'DEPARTMENT_CATEGORY_MANAGE')")
     public ApiResponse<DepartmentResponse> create(@Valid @RequestBody CreateDepartmentRequest request) {
         return ApiResponse.ok(
                 "Department created",
@@ -63,7 +63,7 @@ public class DepartmentController {
     }
 
     @PatchMapping("/{id}")
-    @PreAuthorize("hasAnyRole('SYSTEM_ADMIN','ASSET_OFFICER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'DEPARTMENT_CATEGORY_MANAGE')")
     public ApiResponse<DepartmentResponse> update(
             @PathVariable Long id,
             @Valid @RequestBody UpdateDepartmentRequest request) {
@@ -75,7 +75,7 @@ public class DepartmentController {
 
     @PatchMapping("/{id}/deactivation")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @PreAuthorize("hasRole('SYSTEM_ADMIN')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'DEPARTMENT_CATEGORY_DEACTIVATE')")
     public void deactivate(@PathVariable Long id) {
         departmentService.deactivate(id);
     }

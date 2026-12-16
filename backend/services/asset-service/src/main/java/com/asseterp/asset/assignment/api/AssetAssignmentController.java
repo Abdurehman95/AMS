@@ -34,7 +34,7 @@ public class AssetAssignmentController {
 
     @PostMapping("/api/v1/assignments")
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasRole('ASSET_OFFICER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'ASSIGNMENT_MANAGE')")
     public ApiResponse<AssetAssignmentResponse> create(
             @Valid @RequestBody CreateAssignmentRequest request,
             Authentication authentication) {
@@ -46,7 +46,7 @@ public class AssetAssignmentController {
     }
 
     @GetMapping("/api/v1/assignments")
-    @PreAuthorize("hasAnyRole('ASSET_OFFICER','AUDITOR','SYSTEM_ADMIN','AUTHORIZED_MANAGER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'ASSIGNMENT_READ')")
     public ApiResponse<PageResponse<AssetAssignmentResponse>> search(
             @RequestParam(required = false) Long assetId,
             @RequestParam(required = false) Long departmentId,
@@ -60,7 +60,7 @@ public class AssetAssignmentController {
     }
 
     @GetMapping("/api/v1/assignments/my-pending")
-    @PreAuthorize("hasRole('DEPARTMENT_CUSTODIAN')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'CUSTODY_CONFIRM')")
     public ApiResponse<List<AssetAssignmentResponse>> myPending(Authentication authentication) {
         return ApiResponse.ok(
                 "Pending assignments retrieved",
@@ -69,7 +69,7 @@ public class AssetAssignmentController {
     }
 
     @PostMapping("/api/v1/assignments/{id}/confirmation")
-    @PreAuthorize("hasRole('DEPARTMENT_CUSTODIAN')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'CUSTODY_CONFIRM')")
     public ApiResponse<AssetAssignmentResponse> confirm(
             @PathVariable Long id,
             Authentication authentication) {
@@ -80,7 +80,7 @@ public class AssetAssignmentController {
     }
 
     @PostMapping("/api/v1/assignments/{id}/end")
-    @PreAuthorize("hasRole('ASSET_OFFICER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'ASSIGNMENT_MANAGE')")
     public ApiResponse<AssetAssignmentResponse> end(
             @PathVariable Long id,
             @Valid @RequestBody EndAssignmentRequest request) {

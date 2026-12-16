@@ -33,7 +33,7 @@ public class EmployeeController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasAnyRole('SYSTEM_ADMIN','ASSET_OFFICER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'EMPLOYEE_MANAGE')")
     public ApiResponse<EmployeeResponse> create(@Valid @RequestBody CreateEmployeeRequest request) {
         return ApiResponse.ok(
                 "Employee created",
@@ -64,7 +64,7 @@ public class EmployeeController {
     }
 
     @PatchMapping("/{id}")
-    @PreAuthorize("hasAnyRole('SYSTEM_ADMIN','ASSET_OFFICER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'EMPLOYEE_MANAGE')")
     public ApiResponse<EmployeeResponse> update(
             @PathVariable Long id,
             @Valid @RequestBody UpdateEmployeeRequest request) {
@@ -76,13 +76,13 @@ public class EmployeeController {
 
     @PatchMapping("/{id}/deactivation")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @PreAuthorize("hasRole('SYSTEM_ADMIN')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'EMPLOYEE_DEACTIVATE')")
     public void deactivate(@PathVariable Long id) {
         employeeService.deactivate(id);
     }
 
     @PatchMapping("/{id}/activation")
-    @PreAuthorize("hasRole('SYSTEM_ADMIN')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'EMPLOYEE_DEACTIVATE')")
     public ApiResponse<EmployeeResponse> activate(@PathVariable Long id) {
         return ApiResponse.ok(
                 "Employee activated",

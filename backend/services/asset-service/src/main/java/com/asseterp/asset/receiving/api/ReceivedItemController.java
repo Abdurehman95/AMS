@@ -37,7 +37,7 @@ public class ReceivedItemController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasRole('STORE_OFFICER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'RECEIVING_CREATE')")
     public ApiResponse<ReceivedItemResponse> addItem(@Valid @RequestBody AddReceivedItemRequest request) {
         return ApiResponse.ok(
                 "Received item recorded",
@@ -46,7 +46,7 @@ public class ReceivedItemController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('STORE_OFFICER','ASSET_OFFICER','AUDITOR','AUTHORIZED_MANAGER','SYSTEM_ADMIN')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'RECEIVING_READ')")
     public ApiResponse<PageResponse<ReceivedItemResponse>> list(
             @RequestParam(required = false) Long receivingRecordId,
             @RequestParam(required = false) VerificationStatus verificationStatus,
@@ -60,7 +60,7 @@ public class ReceivedItemController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('STORE_OFFICER','ASSET_OFFICER','AUDITOR','AUTHORIZED_MANAGER','SYSTEM_ADMIN')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'RECEIVING_READ')")
     public ApiResponse<ReceivedItemResponse> get(@PathVariable Long id) {
         return ApiResponse.ok(
                 "Received item retrieved",
@@ -69,7 +69,7 @@ public class ReceivedItemController {
     }
 
     @PostMapping("/{id}/verification")
-    @PreAuthorize("hasAnyRole('STORE_OFFICER','ASSET_OFFICER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'RECEIVING_VERIFY')")
     public ApiResponse<ReceivedItemResponse> verify(
             @PathVariable Long id,
             @Valid @RequestBody VerifyReceivedItemRequest request,
@@ -82,7 +82,7 @@ public class ReceivedItemController {
     }
 
     @PostMapping("/{id}/qualification")
-    @PreAuthorize("hasRole('ASSET_OFFICER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'ITEM_QUALIFY')")
     public ApiResponse<ReceivedItemResponse> qualify(
             @PathVariable Long id,
             @Valid @RequestBody QualifyReceivedItemRequest request,

@@ -39,7 +39,7 @@ public class AssetDisposalController {
 
     @PostMapping("/requests")
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasRole('ASSET_OFFICER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'DISPOSAL_MANAGE')")
     public ApiResponse<DisposalRequestResponse> create(
             @Valid @RequestBody CreateDisposalRequestDto request,
             Authentication authentication) {
@@ -51,7 +51,7 @@ public class AssetDisposalController {
     }
 
     @GetMapping("/requests")
-    @PreAuthorize("hasAnyRole('ASSET_OFFICER','AUTHORIZED_MANAGER','AUDITOR','SYSTEM_ADMIN')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'DISPOSAL_READ')")
     public ApiResponse<PageResponse<DisposalRequestResponse>> list(
             @RequestParam(required = false) Long assetId,
             @RequestParam(required = false) DisposalRequestStatus status,
@@ -63,7 +63,7 @@ public class AssetDisposalController {
     }
 
     @GetMapping("/requests/{requestId}")
-    @PreAuthorize("hasAnyRole('ASSET_OFFICER','AUTHORIZED_MANAGER','AUDITOR','SYSTEM_ADMIN')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'DISPOSAL_READ')")
     public ApiResponse<DisposalRequestResponse> get(@PathVariable Long requestId) {
         return ApiResponse.ok(
                 "Disposal request retrieved",
@@ -72,7 +72,7 @@ public class AssetDisposalController {
     }
 
     @PatchMapping("/requests/{requestId}/submit")
-    @PreAuthorize("hasRole('ASSET_OFFICER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'DISPOSAL_MANAGE')")
     public ApiResponse<DisposalRequestResponse> submit(@PathVariable Long requestId) {
         return ApiResponse.ok(
                 "Disposal request submitted for approval",
@@ -81,7 +81,7 @@ public class AssetDisposalController {
     }
 
     @GetMapping("/approvals/pending")
-    @PreAuthorize("hasAnyRole('AUTHORIZED_MANAGER','AUDITOR','SYSTEM_ADMIN')")
+    @PreAuthorize("@authz.hasAnyPermission(authentication, 'DISPOSAL_APPROVE','REPORTS_MANAGEMENT_SUMMARY_VIEW')")
     public ApiResponse<PageResponse<DisposalRequestResponse>> pendingApprovals(Pageable pageable) {
         return ApiResponse.ok(
                 "Pending disposal approvals retrieved",
@@ -90,7 +90,7 @@ public class AssetDisposalController {
     }
 
     @PatchMapping("/approvals/{requestId}/approve")
-    @PreAuthorize("hasRole('AUTHORIZED_MANAGER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'DISPOSAL_APPROVE')")
     public ApiResponse<DisposalRequestResponse> approve(
             @PathVariable Long requestId,
             @RequestBody(required = false) DisposalDecisionDto body,
@@ -103,7 +103,7 @@ public class AssetDisposalController {
     }
 
     @PatchMapping("/approvals/{requestId}/reject")
-    @PreAuthorize("hasRole('AUTHORIZED_MANAGER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'DISPOSAL_APPROVE')")
     public ApiResponse<DisposalRequestResponse> reject(
             @PathVariable Long requestId,
             @Valid @RequestBody DisposalDecisionDto body,
@@ -116,7 +116,7 @@ public class AssetDisposalController {
     }
 
     @PostMapping("/requests/{requestId}/complete")
-    @PreAuthorize("hasRole('ASSET_OFFICER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'DISPOSAL_MANAGE')")
     public ApiResponse<DisposalRecordResponse> complete(
             @PathVariable Long requestId,
             @Valid @RequestBody CompleteDisposalDto dto,
@@ -129,7 +129,7 @@ public class AssetDisposalController {
     }
 
     @GetMapping("/assets/{assetId}/history")
-    @PreAuthorize("hasAnyRole('ASSET_OFFICER','AUTHORIZED_MANAGER','AUDITOR','SYSTEM_ADMIN')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'DISPOSAL_READ')")
     public ApiResponse<List<DisposalRequestResponse>> history(@PathVariable Long assetId) {
         return ApiResponse.ok(
                 "Asset disposal history retrieved",
