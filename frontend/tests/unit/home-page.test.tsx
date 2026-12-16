@@ -1,31 +1,92 @@
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
-import HomePage from "@/app/page";
-import { AppProviders } from "@/shared/providers/AppProviders";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { LandingRedirector } from "@/app/page";
+import * as sessionModule from "@/services/auth-service/session";
+import {
+  APPLICATION_ROLES,
+  ROLE_DASHBOARD_ROUTES,
+} from "@/shared/constants/roles";
 
-describe("HomePage", () => {
-  it("renders Asset-ERP title and links for all 7 role placeholders", () => {
-    render(
-      <AppProviders>
-        <HomePage />
-      </AppProviders>,
-    );
+const redirectMock = vi.fn((url: string) => {
+  throw new Error(`NEXT_REDIRECT:${url}`);
+});
 
-    expect(
-      screen.getByRole("heading", {
-        name: /Asset-ERP — Fixed Asset & Workshop Management/i,
+vi.mock("next/navigation", () => ({
+  redirect: (url: string) => redirectMock(url),
+}));
+
+describe("P3 LandingRedirector (/)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("redirects unauthenticated visitors from / to /login", async () => {
+    vi.spyOn(sessionModule, "getServerSession").mockResolvedValue(null);
+
+    await expect(LandingRedirector({})).rejects.toThrow("NEXT_REDIRECT:/login");
+  });
+
+  it("preserves safe callbackUrl and blocks unsafe external callbackUrl", async () => {
+    vi.spyOn(sessionModule, "getServerSession").mockResolvedValue(null);
+
+    await expect(
+      LandingRedirector({
+        searchParams: Promise.resolve({ callbackUrl: "/assets" }),
       }),
-    ).toBeInTheDocument();
+    ).rejects.toThrow("NEXT_REDIRECT:/login?callbackUrl=%2Fassets");
 
-    expect(
-      screen.getByRole("link", { name: /System Administrator/i }),
-    ).toHaveAttribute("href", "/admin");
-    expect(
-      screen.getByRole("link", { name: /Fixed Asset Officer/i }),
-    ).toHaveAttribute("href", "/assets");
-    expect(screen.getByRole("link", { name: /Auditor/i })).toHaveAttribute(
-      "href",
-      "/auditor",
+    await expect(
+      LandingRedirector({
+        searchParams: Promise.resolve({ callbackUrl: "https://evil.example" }),
+      }),
+    ).rejects.toThrow("NEXT_REDIRECT:/login");
+  });
+
+  it("redirects all seven roles to their respective workspaces", async () => {
+    for (const role of APPLICATION_ROLES) {
+      vi.spyOn(sessionModule, "getServerSession").mockResolvedValue({
+        user: {
+          id: `user-${role}`,
+          name: role,
+          username: role.toLowerCase(),
+          email: null,
+          roles: [role],
+        },
+        expires: "2099-01-01T00:00:00.000Z",
+      });
+
+      await expect(LandingRedirector({})).rejects.toThrow(
+        `NEXT_REDIRECT:${ROLE_DASHBOARD_ROUTES[role]}`,
+      );
+    }
+  });
+
+  it("redirects multi-role users using priority order and denies zero-role users", async () => {
+    vi.spyOn(sessionModule, "getServerSession").mockResolvedValue({
+      user: {
+        id: "multi-1",
+        name: "Multi Role User",
+        username: "multi",
+        email: null,
+        roles: ["AUDITOR", "WORKSHOP_TECHNICIAN", "ASSET_OFFICER"],
+      },
+      expires: "2099-01-01T00:00:00.000Z",
+    });
+
+    await expect(LandingRedirector({})).rejects.toThrow("NEXT_REDIRECT:/assets");
+
+    vi.spyOn(sessionModule, "getServerSession").mockResolvedValue({
+      user: {
+        id: "norole-1",
+        name: "No Role User",
+        username: "norole",
+        email: null,
+        roles: [],
+      },
+      expires: "2099-01-01T00:00:00.000Z",
+    });
+
+    await expect(LandingRedirector({})).rejects.toThrow(
+      "NEXT_REDIRECT:/unauthorized?reason=no_role",
     );
   });
 });

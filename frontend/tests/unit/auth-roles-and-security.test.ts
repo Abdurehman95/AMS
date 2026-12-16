@@ -55,7 +55,7 @@ describe("Keycloak role extraction, RBAC matrix, and security guards", () => {
     expect(getDefaultDashboardRoute([])).toBeNull();
   });
 
-  it("maps every role to its exact dashboard route and resolves multi-role priority", () => {
+  it("maps all seven roles (including SYSTEM_ADMIN -> /admin) and resolves multi-role priority", () => {
     for (const role of APPLICATION_ROLES) {
       expect(getDefaultDashboardRoute([role])).toBe(
         ROLE_DASHBOARD_ROUTES[role],

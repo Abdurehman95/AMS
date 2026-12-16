@@ -1,6 +1,8 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
+import * as nextNavigation from "next/navigation";
 import { describe, expect, it, vi } from "vitest";
+import * as authHook from "@/features/authentication/hooks/use-auth";
 import { DataTable, PaginationControls } from "@/shared/components/data-display/data-table";
 import { StatCard } from "@/shared/components/data-display/stat-card";
 import { StatusBadge } from "@/shared/components/data-display/status-badge";
@@ -11,7 +13,7 @@ import { AppShell, PageContainer, PageHeader } from "@/shared/layouts";
 import { AppProviders } from "@/shared/providers/AppProviders";
 
 vi.mock("next/navigation", () => ({
-  usePathname: () => "/assets",
+  usePathname: vi.fn(() => "/assets"),
 }));
 
 function SearchHarness() {
@@ -122,14 +124,68 @@ describe("P1 shared components and AppShell", () => {
     );
 
     expect(screen.getByRole("heading", { name: "Assets Workspace" })).toBeInTheDocument();
+    expect(screen.getByText("Current Workspace")).toBeInTheDocument();
+    expect(
+      screen.getAllByText("Asset Management").length,
+    ).toBeGreaterThan(0);
     const sidebarNav = screen.getByRole("navigation", { name: "Primary navigation" });
-    expect(within(sidebarNav).getByRole("link", { name: "Fixed Assets" })).toHaveAttribute(
+    expect(within(sidebarNav).getByRole("link", { name: "Dashboard" })).toHaveAttribute(
       "aria-current",
       "page",
     );
+    expect(
+      within(sidebarNav).getByRole("link", { name: "All Workspaces" }),
+    ).toHaveAttribute("href", "/workspaces");
 
     const collapseBtn = screen.getByRole("button", { name: "Collapse sidebar" });
     fireEvent.click(collapseBtn);
     expect(screen.getByRole("button", { name: "Expand sidebar" })).toBeInTheDocument();
+  });
+
+  it("renders Custodian sidebar core navigation from server initialRoles even when client session roles are stale", () => {
+    vi.mocked(nextNavigation.usePathname).mockReturnValue("/custodian");
+    const refreshMock = vi.fn(async () => null);
+    vi.spyOn(authHook, "useAuth").mockReturnValue({
+      user: {
+        id: "admin-1",
+        name: "Admin User",
+        username: "abdurehman",
+        email: "admin@asseterp.local",
+        roles: ["SYSTEM_ADMIN"],
+      },
+      roles: ["SYSTEM_ADMIN"],
+      status: "authenticated",
+      isAuthenticated: true,
+      isLoading: false,
+      isSessionExpired: false,
+      refreshSession: refreshMock,
+      defaultDashboardRoute: "/admin",
+    });
+
+    render(
+      <AppProviders>
+        <AppShell initialRoles={["SYSTEM_ADMIN", "DEPARTMENT_CUSTODIAN"]}>
+          <PageContainer>
+            <PageHeader title="Department Custodian Workspace" badge="DEPARTMENT_CUSTODIAN" />
+          </PageContainer>
+        </AppShell>
+      </AppProviders>,
+    );
+
+    const sidebarNav = screen.getByRole("navigation", { name: "Primary navigation" });
+    expect(within(sidebarNav).getByRole("link", { name: "Dashboard" })).toHaveAttribute(
+      "href",
+      "/custodian",
+    );
+    expect(
+      within(sidebarNav).getByRole("link", { name: "My Assigned Assets" }),
+    ).toHaveAttribute("href", "/custodian/assets");
+    expect(
+      within(sidebarNav).getByRole("link", { name: "Confirm Receipts" }),
+    ).toHaveAttribute("href", "/custodian/receipts");
+    expect(
+      within(sidebarNav).getByRole("link", { name: "Requests & Issues" }),
+    ).toHaveAttribute("href", "/custodian/requests");
+    expect(refreshMock).toHaveBeenCalledTimes(1);
   });
 });
