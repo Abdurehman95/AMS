@@ -1,162 +1,495 @@
 "use client";
 
+import { useMemo, useState } from "react";
 import Link from "next/link";
-import { useQuery } from "@tanstack/react-query";
-import { Shield, Users } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Eye, Lock, Pencil, Plus, Shield, Trash2, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import type {
+  ActorCategory,
+  CreateRolePayload,
+  RoleSummary,
+  UpdateRolePayload,
+} from "@/entities/rbac/model/rbac.types";
+import { PermissionBadgeList } from "@/features/admin-reference/components/permission-badge";
+import { RoleDetailDialog } from "@/features/admin-reference/components/role-detail-dialog";
+import { RoleFormDialog } from "@/features/admin-reference/components/role-form-dialog";
 import { useAuth } from "@/features/authentication/hooks/use-auth";
-import type { KeycloakActorUser } from "@/services/keycloak-admin/client";
-import { FeedbackBanner } from "@/shared/components/feedback/feedback-banner";
-import { ROLE_PERMISSIONS } from "@/shared/constants/permissions";
+import { resolveErrorMessage } from "@/features/dashboards/shared/format-error";
 import {
-  APPLICATION_ROLES,
-  ROLE_DASHBOARD_ROUTES,
-  ROLE_LABELS,
-  type ApplicationRole,
-} from "@/shared/constants/roles";
-
-const ROLE_DESCRIPTIONS: Record<ApplicationRole, string> = {
-  SYSTEM_ADMIN:
-    "System administrator responsible for departments, employees, users, roles, asset classifications, master data, audit oversight, and service health monitoring.",
-  STORE_OFFICER:
-    "Store officer responsible for recording purchase and donation intake, verifying received items, and registering spare parts stock.",
-  ASSET_OFFICER:
-    "Fixed asset officer responsible for qualifying store items, registering fixed assets, issuing custody assignments, processing transfers, and finalizing disposals.",
-  DEPARTMENT_CUSTODIAN:
-    "Department or asset custodian responsible for confirming assigned asset receipts, inspecting custody items, requesting transfers, and reporting maintenance defects.",
-  WORKSHOP_TECHNICIAN:
-    "Internal workshop technician responsible for inspecting defective assets, recording diagnoses, logging repair work and parts usage, and completing maintenance orders.",
-  AUTHORIZED_MANAGER:
-    "Authorized manager responsible for approving or rejecting asset transfers, disposal requests, and major workshop maintenance repairs.",
-  AUDITOR:
-    "Auditor responsible for read-only accountability oversight across the asset register, lifecycle histories, operational reports, and immutable audit logs.",
-};
-
-async function fetchKeycloakUsers(): Promise<KeycloakActorUser[]> {
-  const res = await fetch("/api/admin/keycloak/users", { cache: "no-store" });
-  if (!res.ok) return [];
-  const body = (await res.json()) as { users?: KeycloakActorUser[] };
-  return body.users ?? [];
-}
+  fetchKeycloakDirectoryUsers,
+  rbacServiceClient,
+  syncCreateKeycloakRole,
+  syncDeleteKeycloakRole,
+} from "@/services/rbac-service";
+import {
+  DataTable,
+  PaginationControls,
+  type DataTableColumn,
+} from "@/shared/components/data-display/data-table";
+import { StatusBadge } from "@/shared/components/data-display/status-badge";
+import { FeedbackBanner } from "@/shared/components/feedback/feedback-banner";
+import { SearchInput } from "@/shared/components/forms/search-input";
+import { ConfirmationDialog } from "@/shared/components/overlays/confirmation-dialog";
+import { APPLICATION_ROLES, ROLE_LABELS } from "@/shared/constants/roles";
+import { useToast } from "@/shared/providers/ToastProvider";
 
 export function RoleManagementWorkspace() {
+  const queryClient = useQueryClient();
   const { roles: currentUserRoles } = useAuth();
-  const usersQuery = useQuery({
-    queryKey: ["admin", "keycloak", "users"],
-    queryFn: fetchKeycloakUsers,
+  const { notify } = useToast();
+
+  const [searchQuery, setSearchQuery] = useState("");
+  const [actorFilter, setActorFilter] = useState<ActorCategory | "ALL">("ALL");
+  const [permissionFilter, setPermissionFilter] = useState<string>("ALL");
+  const [page, setPage] = useState(0);
+  const pageSize = 15;
+
+  const [createOpen, setCreateOpen] = useState(false);
+  const [editingRole, setEditingRole] = useState<RoleSummary | null>(null);
+  const [viewingRoleId, setViewingRoleId] = useState<number | null>(null);
+  const [deleteCandidate, setDeleteCandidate] = useState<RoleSummary | null>(
+    null,
+  );
+  const [deleting, setDeleting] = useState(false);
+
+  const permissionsQuery = useQuery({
+    queryKey: ["admin", "rbac", "permissions"],
+    queryFn: () => rbacServiceClient.listPermissions(),
   });
 
-  const users = usersQuery.data ?? [];
+  const rolesQuery = useQuery({
+    queryKey: [
+      "admin",
+      "rbac",
+      "roles",
+      searchQuery,
+      actorFilter,
+      permissionFilter,
+      page,
+    ],
+    queryFn: () =>
+      rbacServiceClient.searchRoles({
+        query: searchQuery.trim() || undefined,
+        actorCategory: actorFilter === "ALL" ? undefined : actorFilter,
+        permissionCode:
+          permissionFilter === "ALL" ? undefined : permissionFilter,
+        page,
+        size: pageSize,
+      }),
+  });
+
+  const roleDetailQuery = useQuery({
+    queryKey: ["admin", "rbac", "role-detail", viewingRoleId],
+    queryFn: () => rbacServiceClient.getRole(viewingRoleId as number),
+    enabled: viewingRoleId !== null,
+  });
+
+  const keycloakUsersQuery = useQuery({
+    queryKey: ["admin", "keycloak", "users"],
+    queryFn: () => fetchKeycloakDirectoryUsers(),
+  });
+
+  const keycloakCountByRoleName = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const u of keycloakUsersQuery.data ?? []) {
+      for (const roleName of u.roles) {
+        counts.set(roleName, (counts.get(roleName) ?? 0) + 1);
+      }
+    }
+    return counts;
+  }, [keycloakUsersQuery.data]);
+
+  const permissionCatalog = permissionsQuery.data ?? [];
+  const rolePage = rolesQuery.data;
+  const rows = rolePage?.content ?? [];
+
+  const handleCreateRole = async (payload: CreateRolePayload) => {
+    const created = await rbacServiceClient.createRole(payload);
+    const kcSync = await syncCreateKeycloakRole(
+      created.name,
+      created.description,
+    );
+    await queryClient.invalidateQueries({ queryKey: ["admin", "rbac"] });
+    notify({
+      tone: kcSync.synced ? "success" : "warning",
+      title: `Role ${created.name} created`,
+      description: kcSync.synced
+        ? `Saved with ${created.permissions.length} permission grants and synced to Keycloak.`
+        : `Saved in backend with ${created.permissions.length} permissions. ${kcSync.message ?? ""}`,
+    });
+  };
+
+  const handleUpdateRole = async (
+    roleId: number,
+    payload: UpdateRolePayload,
+  ) => {
+    const updated = await rbacServiceClient.updateRole(roleId, payload);
+    await queryClient.invalidateQueries({ queryKey: ["admin", "rbac"] });
+    notify({
+      tone: "success",
+      title: `Updated ${updated.name}`,
+      description: `${updated.permissions.length} permission grants persisted to backend authorization.`,
+    });
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deleteCandidate) return;
+    setDeleting(true);
+    try {
+      await rbacServiceClient.deleteRole(deleteCandidate.id);
+      const kcDelete = await syncDeleteKeycloakRole(deleteCandidate.name);
+      await queryClient.invalidateQueries({ queryKey: ["admin", "rbac"] });
+      notify({
+        tone: kcDelete.synced ? "success" : "warning",
+        title: `Deleted role ${deleteCandidate.name}`,
+        description: kcDelete.synced
+          ? "Removed from backend and Keycloak realm."
+          : `Removed from backend. ${kcDelete.message ?? ""}`,
+      });
+      setDeleteCandidate(null);
+    } catch (err) {
+      notify({
+        tone: "destructive",
+        title: "Cannot delete role",
+        description: resolveErrorMessage(err),
+      });
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const columns: readonly DataTableColumn<RoleSummary>[] = [
+    {
+      key: "name",
+      header: "Role Name",
+      className: "min-w-44 align-top",
+      cell: (row) => {
+        const holdsRole = currentUserRoles.includes(row.actorCategory);
+        return (
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="font-mono text-xs font-semibold text-foreground">
+                {row.name}
+              </span>
+              {row.systemRole ? (
+                <Badge
+                  variant="outline"
+                  className="gap-0.5 text-[10px] font-medium"
+                  title="Protected Asset-ERP system role"
+                >
+                  <Lock className="size-2.5" aria-hidden="true" />
+                  System
+                </Badge>
+              ) : null}
+              {!row.active ? (
+                <StatusBadge label="INACTIVE" tone="neutral" />
+              ) : null}
+            </div>
+            <p className="text-xs text-muted-foreground">{row.displayName}</p>
+            {holdsRole && row.systemRole ? (
+              <Badge variant="secondary" className="text-[10px]">
+                Assigned Actor Scope
+              </Badge>
+            ) : null}
+          </div>
+        );
+      },
+    },
+    {
+      key: "actor",
+      header: "Actor Category",
+      className: "min-w-40 align-top",
+      cell: (row) => (
+        <div className="space-y-1">
+          <Badge variant="outline" className="text-[11px] font-medium">
+            {ROLE_LABELS[row.actorCategory]}
+          </Badge>
+          <p className="font-mono text-[10px] text-muted-foreground">
+            {row.actorCategory}
+          </p>
+        </div>
+      ),
+    },
+    {
+      key: "description",
+      header: "Description",
+      className: "min-w-52 max-w-xs align-top",
+      cell: (row) => (
+        <p className="whitespace-normal text-xs leading-relaxed text-muted-foreground">
+          {row.description || "—"}
+        </p>
+      ),
+    },
+    {
+      key: "permissions",
+      header: "Permission Grants",
+      className: "min-w-64 max-w-md align-top",
+      cell: (row) => (
+        <PermissionBadgeList
+          permissions={row.permissions}
+          permissionDetails={row.permissionDetails}
+          initialLimit={6}
+        />
+      ),
+    },
+    {
+      key: "usersAssigned",
+      header: "Users Assigned",
+      className: "w-32 align-top",
+      cell: (row) => {
+        const effectiveCount = Math.max(
+          row.usersAssignedCount,
+          keycloakCountByRoleName.get(row.name) ?? 0,
+        );
+        return (
+          <Link
+            href={`/admin/role-assignments?roleId=${row.id}&actor=${row.actorCategory}`}
+            className="inline-flex items-center gap-1.5 rounded-md border border-border/70 bg-muted/30 px-2 py-1 text-xs font-medium text-foreground transition-colors hover:border-primary/50 hover:text-primary"
+            title="Manage user assignments for this role"
+          >
+            <Users className="size-3.5 text-muted-foreground" aria-hidden="true" />
+            <span>{effectiveCount}</span>
+          </Link>
+        );
+      },
+    },
+    {
+      key: "actions",
+      header: "Actions",
+      className: "w-36 text-right align-top",
+      cell: (row) => {
+        const effectiveCount = Math.max(
+          row.usersAssignedCount,
+          keycloakCountByRoleName.get(row.name) ?? 0,
+        );
+        const deleteBlockedReason = row.systemRole
+          ? "Protected system roles cannot be deleted."
+          : effectiveCount > 0
+            ? `Unassign all ${effectiveCount} user(s) before deleting this role.`
+            : null;
+
+        return (
+          <div className="flex items-center justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setViewingRoleId(row.id)}
+              className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground"
+              aria-label={`View ${row.name}`}
+            >
+              <Eye className="size-3.5" aria-hidden="true" />
+              <span>View</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setEditingRole(row)}
+              className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+              aria-label={`Edit ${row.name}`}
+            >
+              <Pencil className="size-3.5" aria-hidden="true" />
+              <span>Edit</span>
+            </button>
+            <button
+              type="button"
+              disabled={Boolean(deleteBlockedReason)}
+              title={deleteBlockedReason ?? `Delete role ${row.name}`}
+              onClick={() => setDeleteCandidate(row)}
+              className={`inline-flex items-center gap-1 text-xs font-medium ${
+                deleteBlockedReason
+                  ? "cursor-not-allowed text-muted-foreground/50"
+                  : "text-destructive hover:underline"
+              }`}
+              aria-label={`Delete ${row.name}`}
+            >
+              <Trash2 className="size-3.5" aria-hidden="true" />
+              <span>Delete</span>
+            </button>
+          </div>
+        );
+      },
+    },
+  ];
 
   return (
-    <div className="space-y-6">
-      <FeedbackBanner
-        tone="info"
-        title="Keycloak Authoritative Realm Roles (`asset-erp`)"
-        description="These seven roles match `asset-erp-realm.json` and Spring Security `@PreAuthorize` rules verbatim. Use User Role Assignments to assign or remove these roles for any actor account."
+    <div className="space-y-5">
+      {/* Clean Page Header Banner matching visual reference */}
+      <div className="flex flex-col gap-3 border-b pb-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2">
+            <Shield className="size-5 text-primary" aria-hidden="true" />
+            <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+              Roles &amp; Permissions
+            </h1>
+          </div>
+          <p className="text-sm text-muted-foreground">
+            Manage system roles, actor access, and permission grants.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Link href="/admin/role-assignments">
+            <Button type="button" variant="outline">
+              <Users className="size-4" aria-hidden="true" />
+              <span>Assign Roles to Users</span>
+            </Button>
+          </Link>
+          <Button type="button" onClick={() => setCreateOpen(true)}>
+            <Plus className="size-4" aria-hidden="true" />
+            <span>Create Role</span>
+          </Button>
+        </div>
+      </div>
+
+      {/* Filters Toolbar */}
+      <div className="flex flex-col gap-3 rounded-lg border border-border/70 bg-card p-3 sm:flex-row sm:items-center">
+        <SearchInput
+          value={searchQuery}
+          onChange={(val) => {
+            setSearchQuery(val);
+            setPage(0);
+          }}
+          placeholder="Search by role name or description..."
+          className="flex-1"
+        />
+
+        <Select
+          value={actorFilter}
+          onValueChange={(val) => {
+            if (val) {
+              setActorFilter(val as ActorCategory | "ALL");
+              setPage(0);
+            }
+          }}
+        >
+          <SelectTrigger
+            aria-label="Filter by Actor Category"
+            className="w-full sm:w-56"
+          >
+            <SelectValue placeholder="All Actor Categories" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="ALL">All 7 Actor Categories</SelectItem>
+            {APPLICATION_ROLES.map((actor) => (
+              <SelectItem key={actor} value={actor}>
+                {ROLE_LABELS[actor]}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <Select
+          value={permissionFilter}
+          onValueChange={(val) => {
+            if (val) {
+              setPermissionFilter(val);
+              setPage(0);
+            }
+          }}
+        >
+          <SelectTrigger
+            aria-label="Filter by Permission"
+            className="w-full sm:w-64"
+          >
+            <SelectValue placeholder="All Permissions" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="ALL">All Permission Grants</SelectItem>
+            {permissionCatalog.map((perm) => (
+              <SelectItem key={perm.code} value={perm.code}>
+                {perm.code} — {perm.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      {rolesQuery.isError ? (
+        <FeedbackBanner
+          tone="destructive"
+          title="Unable to load Roles & Permissions"
+          description={resolveErrorMessage(rolesQuery.error)}
+        />
+      ) : null}
+
+      <DataTable
+        columns={columns}
+        data={rows}
+        rowKey={(row) => row.id}
+        loading={rolesQuery.isLoading}
+        error={rolesQuery.isError ? resolveErrorMessage(rolesQuery.error) : null}
+        onRetry={() => void rolesQuery.refetch()}
+        emptyTitle="No matching roles found"
+        emptyDescription="Adjust your role name, actor category, or permission filter, or create a new custom role."
+        caption="Asset-ERP Roles and Permission Grants"
       />
 
-      <div className="grid gap-4 md:grid-cols-2">
-        {APPLICATION_ROLES.map((role) => {
-          const holdsRole = currentUserRoles.includes(role);
-          const permissions = ROLE_PERMISSIONS[role];
-          const members = users.filter((u) => u.roles.includes(role));
+      {rolePage && rolePage.totalPages > 1 ? (
+        <PaginationControls
+          page={rolePage.page}
+          totalPages={rolePage.totalPages}
+          totalElements={rolePage.totalElements}
+          onPageChange={setPage}
+        />
+      ) : null}
 
-          return (
-            <Card
-              key={role}
-              className={holdsRole ? "border-primary/50" : undefined}
-            >
-              <CardHeader className="pb-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <CardTitle className="flex items-center gap-2 text-base">
-                    <Shield className="size-4 text-primary" aria-hidden="true" />
-                    <span>{ROLE_LABELS[role]}</span>
-                  </CardTitle>
-                  <div className="flex flex-wrap gap-1.5">
-                    <Badge variant="outline" className="font-mono text-[10px]">
-                      {role}
-                    </Badge>
-                    {holdsRole ? (
-                      <Badge variant="default" className="text-[10px]">
-                        Assigned to You
-                      </Badge>
-                    ) : null}
-                  </div>
-                </div>
-                <CardDescription className="text-xs leading-relaxed">
-                  {ROLE_DESCRIPTIONS[role]}
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-3 text-xs">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-muted-foreground">
-                    <span className="font-medium text-foreground">
-                      Default Workspace Route:
-                    </span>{" "}
-                    <span className="font-mono">{ROLE_DASHBOARD_ROUTES[role]}</span>
-                  </p>
-                  <Link
-                    href="/admin/role-assignments"
-                    className="font-medium text-primary hover:underline"
-                  >
-                    Assign / Remove Users →
-                  </Link>
-                </div>
+      {/* Create Role Dialog */}
+      <RoleFormDialog
+        open={createOpen}
+        onOpenChange={setCreateOpen}
+        mode="create"
+        initialRole={null}
+        permissionCatalog={permissionCatalog}
+        onCreate={handleCreateRole}
+        onUpdate={handleUpdateRole}
+      />
 
-                <div>
-                  <p className="mb-1.5 flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-                    <Users className="size-3" aria-hidden="true" />
-                    <span>Assigned Users ({members.length})</span>
-                  </p>
-                  {members.length === 0 ? (
-                    <p className="text-muted-foreground">
-                      No users currently assigned to this role.
-                    </p>
-                  ) : (
-                    <div className="flex flex-wrap gap-1">
-                      {members.map((m) => (
-                        <Link
-                          key={m.id}
-                          href={`/admin/role-assignments?userId=${encodeURIComponent(m.id)}`}
-                        >
-                          <Badge variant="outline" className="font-mono text-[10px]">
-                            @{m.username}
-                          </Badge>
-                        </Link>
-                      ))}
-                    </div>
-                  )}
-                </div>
+      {/* Edit Role Dialog */}
+      <RoleFormDialog
+        open={editingRole !== null}
+        onOpenChange={(open) => {
+          if (!open) setEditingRole(null);
+        }}
+        mode="edit"
+        initialRole={editingRole}
+        permissionCatalog={permissionCatalog}
+        onCreate={handleCreateRole}
+        onUpdate={handleUpdateRole}
+      />
 
-                <div>
-                  <p className="mb-1.5 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-                    Permitted Capabilities ({permissions.length})
-                  </p>
-                  <div className="flex flex-wrap gap-1">
-                    {permissions.map((perm) => (
-                      <Badge
-                        key={perm}
-                        variant="secondary"
-                        className="font-mono text-[10px]"
-                      >
-                        {perm}
-                      </Badge>
-                    ))}
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          );
-        })}
-      </div>
+      {/* View Role Details Dialog */}
+      <RoleDetailDialog
+        open={viewingRoleId !== null}
+        onOpenChange={(open) => {
+          if (!open) setViewingRoleId(null);
+        }}
+        roleDetail={roleDetailQuery.data ?? null}
+        loading={roleDetailQuery.isLoading}
+        onEditRequested={() => {
+          const found = rows.find((r) => r.id === viewingRoleId);
+          if (found) setEditingRole(found);
+        }}
+      />
+
+      {/* Delete Confirmation Dialog */}
+      <ConfirmationDialog
+        open={deleteCandidate !== null}
+        onOpenChange={(open) => {
+          if (!open && !deleting) setDeleteCandidate(null);
+        }}
+        title={`Delete custom role ${deleteCandidate?.name ?? ""}?`}
+        description="This permanently deletes the custom role from Asset-ERP and removes the unassigned Keycloak realm role. Users with this role assigned must be unassigned first."
+        confirmLabel={deleting ? "Deleting..." : "Delete Role"}
+        destructive
+        onConfirm={() => void handleConfirmDelete()}
+      />
     </div>
   );
 }

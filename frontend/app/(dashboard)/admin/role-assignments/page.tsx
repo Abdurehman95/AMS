@@ -5,7 +5,7 @@ import { PageContainer, PageHeader } from "@/shared/layouts";
 export default async function AdminRoleAssignmentsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ userId?: string }>;
+  searchParams: Promise<{ userId?: string; actor?: string; roleId?: string }>;
 }) {
   await requireAuthorizedRoles(["SYSTEM_ADMIN"], "/admin/role-assignments");
   const params = await searchParams;
@@ -15,9 +15,13 @@ export default async function AdminRoleAssignmentsPage({
       <PageHeader
         title="User Role Assignments"
         badge="SYSTEM_ADMIN"
-        description="Verify effective authorization claims, refresh OIDC session tokens, and query per-subject audit activity."
+        description="Assign roles across the seven Asset-ERP actor categories, preview permission grants, refresh OIDC claims, and inspect audit trails."
       />
-      <RoleAssignmentsWorkspace initialUserId={params.userId ?? ""} />
+      <RoleAssignmentsWorkspace
+        initialUserId={params.userId ?? ""}
+        initialActor={params.actor ?? ""}
+        initialRoleId={params.roleId ?? ""}
+      />
     </PageContainer>
   );
 }
