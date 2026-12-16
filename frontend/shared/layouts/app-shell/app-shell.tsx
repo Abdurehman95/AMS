@@ -26,8 +26,24 @@ export function AppShell({
   const pathname = usePathname() ?? "/";
   const { user: sessionUser, refreshSession } = useAuth();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [mobileOpen, setMobileOpen] = useState(false);
+  const [mobileNavRoute, setMobileNavRoute] = useState<string | null>(null);
+  const mobileOpen = mobileNavRoute === pathname;
   const syncedRolesSigRef = useRef<string | null>(null);
+  const mainContentRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+      return;
+    }
+    const mq = window.matchMedia("(min-width: 768px)");
+    const onChange = (event: MediaQueryListEvent) => {
+      if (event.matches) {
+        setMobileNavRoute(null);
+      }
+    };
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
 
   const effectiveUser = initialUser ?? sessionUser ?? null;
   const effectiveRoles: readonly ApplicationRole[] = useMemo(() => {
@@ -68,7 +84,15 @@ export function AppShell({
     <div className="flex min-h-screen w-full overflow-x-hidden bg-background text-foreground">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-primary focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-primary-foreground"
+        onClick={(event) => {
+          event.preventDefault();
+          const mainEl =
+            mainContentRef.current ?? document.getElementById("main-content");
+          if (mainEl instanceof HTMLElement) {
+            mainEl.focus({ preventScroll: false });
+          }
+        }}
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-primary focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-primary-foreground focus:shadow-lg focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
       >
         Skip to main content
       </a>
@@ -78,7 +102,7 @@ export function AppShell({
         pathname={pathname}
         collapsed={sidebarCollapsed}
         mobileOpen={mobileOpen}
-        onMobileOpenChange={setMobileOpen}
+        onMobileOpenChange={(open) => setMobileNavRoute(open ? pathname : null)}
         workspaceTitle={workspace?.title}
         workspaceDescription={workspace?.description}
       />
@@ -88,12 +112,17 @@ export function AppShell({
           pathname={pathname}
           sidebarCollapsed={sidebarCollapsed}
           onToggleSidebar={() => setSidebarCollapsed((prev) => !prev)}
-          onOpenMobileNav={() => setMobileOpen(true)}
+          onOpenMobileNav={() => setMobileNavRoute(pathname)}
           user={effectiveUser}
           roles={effectiveRoles}
         />
 
-        <main id="main-content" className="min-w-0 flex-1">
+        <main
+          ref={mainContentRef}
+          id="main-content"
+          tabIndex={-1}
+          className="min-w-0 flex-1 focus:outline-none"
+        >
           {children}
         </main>
       </div>
