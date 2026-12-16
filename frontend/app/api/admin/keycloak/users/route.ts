@@ -7,7 +7,6 @@ import {
   createKeycloakActorUser,
   listKeycloakActorUsers,
 } from "@/services/keycloak-admin/client";
-import type { ApplicationRole } from "@/shared/constants/roles";
 
 export async function GET(request: NextRequest) {
   const auth = await requireSystemAdminApi(request);
@@ -38,7 +37,7 @@ export async function POST(request: NextRequest) {
       email?: string;
       password?: string;
       enabled?: boolean;
-      roles?: ApplicationRole[];
+      roles?: string[];
     };
 
     const created = await createKeycloakActorUser({

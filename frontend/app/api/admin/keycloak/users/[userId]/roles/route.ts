@@ -4,7 +4,6 @@ import {
   requireSystemAdminApi,
 } from "@/app/api/admin/keycloak/guard";
 import { updateKeycloakUserRoles } from "@/services/keycloak-admin/client";
-import type { ApplicationRole } from "@/shared/constants/roles";
 
 export async function PUT(
   request: NextRequest,
@@ -17,7 +16,7 @@ export async function PUT(
 
   try {
     const { userId } = await context.params;
-    const body = (await request.json()) as { roles?: ApplicationRole[] };
+    const body = (await request.json()) as { roles?: string[] };
     if (!Array.isArray(body.roles)) {
       return NextResponse.json(
         { detail: "`roles` array is required." },

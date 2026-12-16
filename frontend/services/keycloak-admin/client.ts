@@ -1,8 +1,5 @@
 import { getServerAuthEnv } from "@/services/auth-service/env.server";
-import {
-  APPLICATION_ROLES,
-  type ApplicationRole,
-} from "@/shared/constants/roles";
+import { APPLICATION_ROLES } from "@/shared/constants/roles";
 
 export interface KeycloakActorUser {
   id: string;
@@ -12,7 +9,7 @@ export interface KeycloakActorUser {
   email: string | null;
   enabled: boolean;
   createdTimestamp: number | null;
-  roles: ApplicationRole[];
+  roles: string[];
 }
 
 export class KeycloakAdminError extends Error {
@@ -44,6 +41,19 @@ interface RawKeycloakRole {
 }
 
 const VALID_ROLE_SET = new Set<string>(APPLICATION_ROLES);
+const KEYCLOAK_RESERVED_ROLES = new Set<string>([
+  "offline_access",
+  "uma_authorization",
+  "INTERNAL_SERVICE",
+]);
+
+function isManagedAppRoleName(name: string): boolean {
+  const trimmed = name.trim();
+  if (!trimmed) return false;
+  if (KEYCLOAK_RESERVED_ROLES.has(trimmed)) return false;
+  if (trimmed.startsWith("default-roles-")) return false;
+  return true;
+}
 
 function assertServerOnly() {
   if (typeof window !== "undefined") {
@@ -164,25 +174,25 @@ async function kcJson<T>(
   return (text ? JSON.parse(text) : undefined) as T;
 }
 
-function toAppRoles(raw: RawKeycloakRole[]): ApplicationRole[] {
+function toAppRoles(raw: RawKeycloakRole[]): string[] {
   return raw
     .map((r) => r.name)
-    .filter((name): name is ApplicationRole => VALID_ROLE_SET.has(name));
+    .filter((name) => isManagedAppRoleName(name));
 }
 
 async function resolveRealmRoleMap(
   keycloakUrl: string,
   realm: string,
   token: string,
-): Promise<Map<ApplicationRole, RawKeycloakRole>> {
+): Promise<Map<string, RawKeycloakRole>> {
   const allRoles = await kcJson<RawKeycloakRole[]>(
     `${keycloakUrl}/admin/realms/${encodeURIComponent(realm)}/roles`,
     token,
   );
-  const byName = new Map<ApplicationRole, RawKeycloakRole>();
+  const byName = new Map<string, RawKeycloakRole>();
   for (const role of allRoles) {
-    if (VALID_ROLE_SET.has(role.name)) {
-      byName.set(role.name as ApplicationRole, role);
+    if (isManagedAppRoleName(role.name)) {
+      byName.set(role.name, role);
     }
   }
   return byName;
@@ -237,10 +247,14 @@ export async function listKeycloakActorUsers(
 
 export async function updateKeycloakUserRoles(
   userId: string,
-  desiredRoles: ApplicationRole[],
+  desiredRoles: string[],
 ): Promise<KeycloakActorUser> {
   const filteredRoles = Array.from(
-    new Set(desiredRoles.filter((r) => VALID_ROLE_SET.has(r))),
+    new Set(
+      desiredRoles
+        .map((r) => r.trim())
+        .filter((r) => isManagedAppRoleName(r)),
+    ),
   );
   const { token, keycloakUrl, realm } = await fetchAdminToken();
 
@@ -309,7 +323,7 @@ export async function createKeycloakActorUser(input: {
   email?: string;
   password: string;
   enabled?: boolean;
-  roles: ApplicationRole[];
+  roles: string[];
 }): Promise<KeycloakActorUser> {
   const { token, keycloakUrl, realm } = await fetchAdminToken();
   const username = input.username.trim();
@@ -384,7 +398,7 @@ export async function createKeycloakActorUser(input: {
     );
   }
 
-  const validRoles = input.roles.filter((r) => VALID_ROLE_SET.has(r));
+  const validRoles = input.roles.filter((r) => isManagedAppRoleName(r));
   if (validRoles.length > 0) {
     return updateKeycloakUserRoles(createdId, validRoles);
   }
@@ -438,5 +452,59 @@ export async function setKeycloakUserEnabled(
     ...currentUser,
     enabled,
   };
+}
+
+export async function ensureKeycloakRealmRole(
+  name: string,
+  description?: string,
+): Promise<void> {
+  const cleanName = name.trim();
+  if (!isManagedAppRoleName(cleanName)) {
+    throw new KeycloakAdminError(
+      400,
+      "INVALID_ROLE_NAME",
+      "Cannot create a reserved Keycloak role name.",
+    );
+  }
+  const { token, keycloakUrl, realm } = await fetchAdminToken();
+  const realmRoleMap = await resolveRealmRoleMap(keycloakUrl, realm, token);
+  if (realmRoleMap.has(cleanName)) {
+    return;
+  }
+
+  await kcJson<void>(
+    `${keycloakUrl}/admin/realms/${encodeURIComponent(realm)}/roles`,
+    token,
+    {
+      method: "POST",
+      body: JSON.stringify({
+        name: cleanName,
+        description: description?.trim() || undefined,
+      }),
+    },
+  );
+}
+
+export async function deleteKeycloakRealmRole(name: string): Promise<void> {
+  const cleanName = name.trim();
+  if (!cleanName || VALID_ROLE_SET.has(cleanName) || KEYCLOAK_RESERVED_ROLES.has(cleanName)) {
+    throw new KeycloakAdminError(
+      409,
+      "SYSTEM_ROLE_PROTECTED",
+      `Protected role '${cleanName}' cannot be deleted from Keycloak.`,
+    );
+  }
+
+  const { token, keycloakUrl, realm } = await fetchAdminToken();
+  const realmRoleMap = await resolveRealmRoleMap(keycloakUrl, realm, token);
+  if (!realmRoleMap.has(cleanName)) {
+    return;
+  }
+
+  await kcJson<void>(
+    `${keycloakUrl}/admin/realms/${encodeURIComponent(realm)}/roles/${encodeURIComponent(cleanName)}`,
+    token,
+    { method: "DELETE" },
+  );
 }
 
