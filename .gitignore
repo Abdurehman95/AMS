@@ -27,7 +27,10 @@ local-storage/
 .DS_Store
 Thumbs.db
 
-# Temporary files
+# Temporary files and local documentation
 *.tmp
 *.bak
 .docs
+docs/
+
+docs/
