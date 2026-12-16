@@ -1,5 +1,6 @@
 package com.asseterp.common.security;
 
+import java.util.List;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -34,6 +35,18 @@ public final class SecuritySubjectUtils {
         return authentication.getAuthorities().stream()
                 .map(GrantedAuthority::getAuthority)
                 .anyMatch(expected::equals);
+    }
+
+    public static List<String> extractRoleNames(Authentication authentication) {
+        if (authentication == null) {
+            return List.of();
+        }
+        return authentication.getAuthorities().stream()
+                .map(GrantedAuthority::getAuthority)
+                .filter(auth -> auth != null && auth.startsWith("ROLE_"))
+                .map(auth -> auth.substring("ROLE_".length()))
+                .distinct()
+                .toList();
     }
 
     public static String extractTokenValue(Authentication authentication) {
