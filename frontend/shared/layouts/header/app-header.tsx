@@ -2,11 +2,10 @@
 
 import Link from "next/link";
 import {
-  Bell,
+  LayoutGrid,
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
-  Search,
   ShieldCheck,
 } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -114,43 +113,15 @@ export function AppHeader({
       </div>
 
       <div className="flex items-center gap-2">
-        {/* Global search reserved for P3+ */}
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled
-          aria-label="Global search available in P3+"
-          className="hidden lg:inline-flex"
-        >
-          <Search className="size-3.5" aria-hidden="true" />
-          <span className="text-xs text-muted-foreground">Search...</span>
-        </Button>
-
-        {/* Notifications entry point without fabricated counts */}
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            render={
-              <Button
-                type="button"
-                variant="outline"
-                size="icon-sm"
-                aria-label="Notifications"
-              />
-            }
+        {roles.includes("SYSTEM_ADMIN") || roles.length > 1 ? (
+          <Link
+            href="/workspaces"
+            className="hidden items-center gap-1.5 rounded-md border bg-background px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:inline-flex"
           >
-            <Bell className="size-4" aria-hidden="true" />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-64">
-            <DropdownMenuGroup>
-              <DropdownMenuLabel>Notifications</DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              <div className="px-2 py-4 text-center text-xs text-muted-foreground">
-                No notifications available. Activity alerts connect in P3+.
-              </div>
-            </DropdownMenuGroup>
-          </DropdownMenuContent>
-        </DropdownMenu>
+            <LayoutGrid className="size-3.5" aria-hidden="true" />
+            <span>Workspaces</span>
+          </Link>
+        ) : null}
 
         <ThemeToggle />
 

@@ -1,10 +1,13 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/features/authentication/hooks/use-auth";
 import type { AuthenticatedUser } from "@/features/authentication/types/auth.types";
-import { getNavigationForRoles } from "@/shared/constants/navigation";
+import {
+  getNavigationForPath,
+  getWorkspaceForPath,
+} from "@/shared/constants/navigation";
 import { type ApplicationRole } from "@/shared/constants/roles";
 import { AppHeader } from "@/shared/layouts/header";
 import { AppSidebar } from "@/shared/layouts/sidebar";
@@ -21,24 +24,44 @@ export function AppShell({
   initialRoles,
 }: AppShellProps) {
   const pathname = usePathname() ?? "/";
-  const { user: sessionUser } = useAuth();
+  const { user: sessionUser, refreshSession } = useAuth();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const syncedRolesSigRef = useRef<string | null>(null);
 
-  const effectiveUser = sessionUser ?? initialUser ?? null;
+  const effectiveUser = initialUser ?? sessionUser ?? null;
   const effectiveRoles: readonly ApplicationRole[] = useMemo(() => {
-    if (effectiveUser?.roles && effectiveUser.roles.length > 0) {
-      return effectiveUser.roles;
-    }
     if (initialRoles && initialRoles.length > 0) {
       return initialRoles;
     }
+    if (sessionUser?.roles && sessionUser.roles.length > 0) {
+      return sessionUser.roles;
+    }
+    if (initialUser?.roles && initialUser.roles.length > 0) {
+      return initialUser.roles;
+    }
     return [];
-  }, [effectiveUser, initialRoles]);
+  }, [initialRoles, initialUser, sessionUser]);
+
+  // Keep client SessionProvider synchronized when Server Component session
+  // carries newly granted/refreshed roles not yet reflected in client cache.
+  useEffect(() => {
+    if (!initialRoles || initialRoles.length === 0 || !sessionUser?.roles) {
+      return;
+    }
+    const serverSig = [...initialRoles].sort().join(",");
+    const clientSig = [...sessionUser.roles].sort().join(",");
+    if (serverSig !== clientSig && syncedRolesSigRef.current !== serverSig) {
+      syncedRolesSigRef.current = serverSig;
+      void refreshSession();
+    }
+  }, [initialRoles, refreshSession, sessionUser]);
+
+  const workspace = useMemo(() => getWorkspaceForPath(pathname), [pathname]);
 
   const navGroups = useMemo(
-    () => getNavigationForRoles(effectiveRoles),
-    [effectiveRoles],
+    () => getNavigationForPath(pathname, effectiveRoles),
+    [pathname, effectiveRoles],
   );
 
   return (
@@ -56,6 +79,8 @@ export function AppShell({
         collapsed={sidebarCollapsed}
         mobileOpen={mobileOpen}
         onMobileOpenChange={setMobileOpen}
+        workspaceTitle={workspace?.title}
+        workspaceDescription={workspace?.description}
       />
 
       <div className="flex min-w-0 flex-1 flex-col">

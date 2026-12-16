@@ -15,12 +15,20 @@ interface AppSidebarProps {
   collapsed: boolean;
   mobileOpen: boolean;
   onMobileOpenChange: (open: boolean) => void;
+  workspaceTitle?: string;
+  workspaceDescription?: string;
 }
 
-function SidebarBrand({ collapsed }: { collapsed: boolean }) {
+function SidebarBrand({
+  collapsed,
+  workspaceTitle,
+}: {
+  collapsed: boolean;
+  workspaceTitle?: string;
+}) {
   return (
     <Link
-      href="/"
+      href={workspaceTitle ? "/workspaces" : "/"}
       className={cn(
         "flex h-15 items-center gap-2.5 px-3 font-semibold tracking-tight text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         collapsed && "justify-center px-2",
@@ -30,14 +38,48 @@ function SidebarBrand({ collapsed }: { collapsed: boolean }) {
         <Building2 className="size-4" aria-hidden="true" />
       </span>
       {!collapsed ? (
-        <div className="flex flex-col leading-tight">
-          <span className="text-sm font-semibold">Asset-ERP</span>
-          <span className="text-[11px] font-normal text-muted-foreground">
-            Enterprise Platform
+        <div className="flex min-w-0 flex-col leading-tight">
+          <span className="truncate text-sm font-semibold">Asset-ERP</span>
+          <span className="truncate text-[11px] font-normal text-muted-foreground">
+            {workspaceTitle ?? "Enterprise Platform"}
           </span>
         </div>
       ) : null}
     </Link>
+  );
+}
+
+function SidebarWorkspaceHeader({
+  title,
+  description,
+  collapsed,
+}: {
+  title: string;
+  description?: string;
+  collapsed: boolean;
+}) {
+  if (collapsed) {
+    return (
+      <div className="px-2 py-2 text-center">
+        <span className="mx-auto block h-px w-6 bg-sidebar-border" aria-hidden="true" />
+        <span className="sr-only">{title}</span>
+      </div>
+    );
+  }
+  return (
+    <div className="border-b border-sidebar-border px-4 py-3">
+      <p className="text-[11px] font-semibold uppercase tracking-wider text-sidebar-foreground/70">
+        Current Workspace
+      </p>
+      <p className="mt-0.5 truncate text-sm font-semibold text-sidebar-foreground">
+        {title}
+      </p>
+      {description ? (
+        <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-muted-foreground">
+          {description}
+        </p>
+      ) : null}
+    </div>
   );
 }
 
@@ -47,6 +89,8 @@ export function AppSidebar({
   collapsed,
   mobileOpen,
   onMobileOpenChange,
+  workspaceTitle,
+  workspaceDescription,
 }: AppSidebarProps) {
   return (
     <>
@@ -60,8 +104,16 @@ export function AppSidebar({
             : "w-(--sidebar-width)",
         )}
       >
-        <SidebarBrand collapsed={collapsed} />
-        <Separator />
+        <SidebarBrand collapsed={collapsed} workspaceTitle={workspaceTitle} />
+        {workspaceTitle ? (
+          <SidebarWorkspaceHeader
+            title={workspaceTitle}
+            description={workspaceDescription}
+            collapsed={collapsed}
+          />
+        ) : (
+          <Separator />
+        )}
         <ScrollArea className="flex-1">
           <SidebarNavigation
             groups={groups}
@@ -82,6 +134,13 @@ export function AppSidebar({
               <span>Asset-ERP</span>
             </SheetTitle>
           </SheetHeader>
+          {workspaceTitle ? (
+            <SidebarWorkspaceHeader
+              title={workspaceTitle}
+              description={workspaceDescription}
+              collapsed={false}
+            />
+          ) : null}
           <ScrollArea className="flex-1">
             <SidebarNavigation
               groups={groups}

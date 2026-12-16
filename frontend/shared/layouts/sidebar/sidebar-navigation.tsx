@@ -39,6 +39,22 @@ export function SidebarNavigation({
     }));
   };
 
+  // Resolve a single active item by longest matching href so a workspace
+  // dashboard item (e.g. "/assets") does not stay highlighted on deeper
+  // pages (e.g. "/assets/register") that have their own nav entry.
+  let activeItemId: string | null = null;
+  let activeHrefLength = -1;
+  for (const group of groups) {
+    for (const item of group.items) {
+      const matches =
+        pathname === item.href || pathname.startsWith(`${item.href}/`);
+      if (matches && item.href.length > activeHrefLength) {
+        activeHrefLength = item.href.length;
+        activeItemId = item.id;
+      }
+    }
+  }
+
   return (
     <nav aria-label="Primary navigation" className="space-y-4 px-2 py-3">
       {groups.map((group) => {
@@ -66,9 +82,7 @@ export function SidebarNavigation({
               <ul className="space-y-1">
                 {group.items.map((item) => {
                   const Icon = item.icon;
-                  const isActive =
-                    pathname === item.href ||
-                    pathname.startsWith(`${item.href}/`);
+                  const isActive = item.id === activeItemId;
 
                   const linkNode = (
                     <Link
@@ -102,7 +116,39 @@ export function SidebarNavigation({
                           </TooltipContent>
                         </Tooltip>
                       ) : (
-                        linkNode
+                        <>
+                          {linkNode}
+                          {isActive &&
+                          item.children &&
+                          item.children.length > 0 ? (
+                            <ul className="mt-1 ml-6 space-y-0.5 border-l pl-2.5">
+                              {item.children.map((sub) => {
+                                const childActive =
+                                  sub.href === item.href
+                                    ? pathname === sub.href
+                                    : pathname === sub.href ||
+                                      pathname.startsWith(`${sub.href}/`);
+                                return (
+                                  <li key={sub.id}>
+                                    <Link
+                                      href={sub.href}
+                                      onClick={onNavigate}
+                                      aria-current={childActive ? "page" : undefined}
+                                      className={cn(
+                                        "block rounded-md px-2 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                                        childActive
+                                          ? "bg-sidebar-accent text-sidebar-accent-foreground font-semibold"
+                                          : "text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+                                      )}
+                                    >
+                                      {sub.label}
+                                    </Link>
+                                  </li>
+                                );
+                              })}
+                            </ul>
+                          ) : null}
+                        </>
                       )}
                     </li>
                   );
