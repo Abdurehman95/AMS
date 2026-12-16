@@ -1,0 +1,699 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { PackageCheck, Plus, Trash2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import type {
+  ReceivedItem,
+  ReceivingRecord,
+  ReceivingType,
+} from "@/entities/receiving/model/receiving.types";
+import { useAuth } from "@/features/authentication/hooks/use-auth";
+import { hasPermission } from "@/features/authentication/utils/roles";
+import { formatQueryError, resolveErrorMessage } from "@/features/dashboards/shared/format-error";
+import { assetServiceClient } from "@/services/asset-service";
+import {
+  DataTable,
+  type DataTableColumn,
+} from "@/shared/components/data-display/data-table";
+import { EmptyState } from "@/shared/components/feedback/empty-state";
+import { FeedbackBanner } from "@/shared/components/feedback/feedback-banner";
+import { LoadingState } from "@/shared/components/feedback/loading-state";
+import { FormField } from "@/shared/components/forms/form-field";
+import { SearchInput } from "@/shared/components/forms/search-input";
+import { WorkflowStatusBadge } from "@/shared/components/workflow/status-helpers";
+import { WorkflowStepper } from "@/shared/components/workflow/workflow-stepper";
+import {
+  useReceivingRecordQuery,
+  useReceivingRecordsQuery,
+} from "@/shared/hooks/use-dashboard-queries";
+import { useToast } from "@/shared/providers/ToastProvider";
+
+interface ItemDraft {
+  itemName: string;
+  description: string;
+  quantity: string;
+  unitCost: string;
+}
+
+const INITIAL_ITEM_DRAFT: ItemDraft = {
+  itemName: "",
+  description: "",
+  quantity: "1",
+  unitCost: "",
+};
+
+export function ReceivingWorkspace() {
+  const queryClient = useQueryClient();
+  const { user } = useAuth();
+  const { notify } = useToast();
+  const canCreate = hasPermission(user?.roles ?? [], "RECEIVING_CREATE");
+
+  const [typeFilter, setTypeFilter] = useState<"ALL" | ReceivingType>("ALL");
+  const [search, setSearch] = useState("");
+  const [selectedRecordId, setSelectedRecordId] = useState<number | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  // Create receiving record form
+  const [receivingReference, setReceivingReference] = useState("");
+  const [receivingType, setReceivingType] = useState<ReceivingType>("PURCHASE");
+  const [sourceReference, setSourceReference] = useState("");
+  const [receivedDate, setReceivedDate] = useState(() =>
+    new Date().toISOString().slice(0, 10),
+  );
+  const [sourceName, setSourceName] = useState("");
+  const [description, setDescription] = useState("");
+  const [draftItems, setDraftItems] = useState<ItemDraft[]>([
+    { ...INITIAL_ITEM_DRAFT },
+  ]);
+  const [creatingRecord, setCreatingRecord] = useState(false);
+
+  // Add item to existing record form
+  const [extraItem, setExtraItem] = useState<ItemDraft>({
+    ...INITIAL_ITEM_DRAFT,
+  });
+  const [addingItem, setAddingItem] = useState(false);
+
+  const recordsQuery = useReceivingRecordsQuery({
+    receivingType: typeFilter === "ALL" ? undefined : typeFilter,
+    query: search.trim() || undefined,
+    page: 0,
+    size: 25,
+  });
+
+  const detailQuery = useReceivingRecordQuery(selectedRecordId ?? 0, Boolean(selectedRecordId));
+
+  const handleDraftItemChange = (
+    index: number,
+    field: keyof ItemDraft,
+    val: string,
+  ) => {
+    setDraftItems((prev) =>
+      prev.map((row, idx) => (idx === index ? { ...row, [field]: val } : row)),
+    );
+  };
+
+  const handleCreateRecord = async (event: FormEvent) => {
+    event.preventDefault();
+    setErrorMsg(null);
+    const validItems = draftItems
+      .filter((row) => row.itemName.trim().length > 0)
+      .map((row) => ({
+        itemName: row.itemName.trim(),
+        description: row.description.trim() || undefined,
+        quantity: Math.max(1, Number.parseInt(row.quantity || "1", 10) || 1),
+        unitCost:
+          row.unitCost.trim() !== ""
+            ? Number.parseFloat(row.unitCost)
+            : undefined,
+      }));
+
+    setCreatingRecord(true);
+    try {
+      const res = await assetServiceClient.createReceivingRecord({
+        receivingReference: receivingReference.trim(),
+        receivingType,
+        sourceReference: sourceReference.trim() || undefined,
+        receivedDate,
+        sourceName: sourceName.trim() || undefined,
+        description: description.trim() || undefined,
+        items: validItems,
+      });
+      setReceivingReference("");
+      setSourceReference("");
+      setSourceName("");
+      setDescription("");
+      setDraftItems([{ ...INITIAL_ITEM_DRAFT }]);
+      setSelectedRecordId(res.data.id);
+      notify({
+        tone: "success",
+        title: "Receiving record persisted",
+        description: `${res.data.receivingReference} created (${res.data.items.length} item line(s)). Next step: verify items.`,
+      });
+      await queryClient.invalidateQueries({
+        queryKey: ["dashboard", "receiving-records"],
+      });
+      await queryClient.invalidateQueries({
+        queryKey: ["dashboard", "received-items"],
+      });
+    } catch (err) {
+      const msg = resolveErrorMessage(err);
+      setErrorMsg(msg);
+      notify({
+        tone: "destructive",
+        title: "Failed to create receiving record",
+        description: msg,
+      });
+    } finally {
+      setCreatingRecord(false);
+    }
+  };
+
+  const handleAddItem = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!selectedRecordId || !extraItem.itemName.trim()) {
+      return;
+    }
+    setErrorMsg(null);
+    setAddingItem(true);
+    try {
+      await assetServiceClient.addReceivedItem({
+        receivingRecordId: selectedRecordId,
+        itemName: extraItem.itemName.trim(),
+        description: extraItem.description.trim() || undefined,
+        quantity: Math.max(1, Number.parseInt(extraItem.quantity || "1", 10) || 1),
+        unitCost:
+          extraItem.unitCost.trim() !== ""
+            ? Number.parseFloat(extraItem.unitCost)
+            : undefined,
+      });
+      setExtraItem({ ...INITIAL_ITEM_DRAFT });
+      notify({
+        tone: "success",
+        title: "Item added to receipt",
+        description: "Item entered verification queue as PENDING.",
+      });
+      await queryClient.invalidateQueries({
+        queryKey: ["dashboard", "receiving-record", selectedRecordId],
+      });
+      await queryClient.invalidateQueries({
+        queryKey: ["dashboard", "received-items"],
+      });
+    } catch (err) {
+      const msg = resolveErrorMessage(err);
+      setErrorMsg(msg);
+      notify({ tone: "destructive", title: "Unable to add item", description: msg });
+    } finally {
+      setAddingItem(false);
+    }
+  };
+
+  const recordColumns: readonly DataTableColumn<ReceivingRecord>[] = [
+    {
+      key: "ref",
+      header: "Reference",
+      cell: (row) => (
+        <span className="font-mono text-xs font-semibold">
+          {row.receivingReference}
+        </span>
+      ),
+    },
+    {
+      key: "type",
+      header: "Type",
+      cell: (row) => <WorkflowStatusBadge status={row.receivingType} />,
+    },
+    {
+      key: "source",
+      header: "Source / Vendor / Donor",
+      cell: (row) => (
+        <div>
+          <p className="font-medium">{row.sourceName}</p>
+          {row.sourceReference ? (
+            <p className="font-mono text-[11px] text-muted-foreground">
+              PO/Doc: {row.sourceReference}
+            </p>
+          ) : null}
+        </div>
+      ),
+    },
+    {
+      key: "date",
+      header: "Received Date",
+      cell: (row) => <span className="text-xs">{row.receivedDate}</span>,
+    },
+    {
+      key: "status",
+      header: "Status",
+      cell: (row) => <WorkflowStatusBadge status={row.status} />,
+    },
+    {
+      key: "action",
+      header: "Inspect",
+      cell: (row) => (
+        <Button
+          type="button"
+          size="xs"
+          variant={selectedRecordId === row.id ? "default" : "outline"}
+          onClick={() => setSelectedRecordId(row.id)}
+        >
+          View Items
+        </Button>
+      ),
+    },
+  ];
+
+  const itemColumns: readonly DataTableColumn<ReceivedItem>[] = [
+    {
+      key: "name",
+      header: "Item Name",
+      cell: (row) => (
+        <div>
+          <p className="font-medium">{row.itemName}</p>
+          {row.description ? (
+            <p className="text-xs text-muted-foreground">{row.description}</p>
+          ) : null}
+        </div>
+      ),
+    },
+    {
+      key: "qty",
+      header: "Qty / Cost",
+      cell: (row) => (
+        <span className="font-mono text-xs">
+          {row.quantity}
+          {row.unitCost !== null ? ` @ ${row.unitCost.toLocaleString()}` : ""}
+        </span>
+      ),
+    },
+    {
+      key: "verify",
+      header: "Verification",
+      cell: (row) => <WorkflowStatusBadge status={row.verificationStatus} />,
+    },
+    {
+      key: "qualify",
+      header: "Qualification",
+      cell: (row) => <WorkflowStatusBadge status={row.qualificationStatus} />,
+    },
+  ];
+
+  return (
+    <div className="space-y-6">
+      {errorMsg ? (
+        <FeedbackBanner
+          tone="destructive"
+          title="Receiving action failed"
+          description={errorMsg}
+        />
+      ) : null}
+
+      {!canCreate ? (
+        <FeedbackBanner
+          tone="info"
+          title="Read-Only Oversight View"
+          description="Your account can view store intake records, while recording new receipts and items requires the STORE_OFFICER role."
+        />
+      ) : null}
+
+      {canCreate ? (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <PackageCheck className="size-4 text-primary" aria-hidden="true" />
+              <span>Record Purchase or Donation Intake</span>
+            </CardTitle>
+            <CardDescription>
+              Persists a receiving header (`POST /api/v1/receiving-records`) and initial items into the Store verification queue.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleCreateRecord} className="space-y-4">
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <FormField htmlFor="rec-ref" label="Receiving Reference" required>
+                  <Input
+                    id="rec-ref"
+                    value={receivingReference}
+                    onChange={(e) => setReceivingReference(e.target.value)}
+                    placeholder="GRN-2026-001"
+                    maxLength={50}
+                    required
+                  />
+                </FormField>
+                <FormField htmlFor="rec-type" label="Intake Type" required>
+                  <Select
+                    value={receivingType}
+                    onValueChange={(v) => setReceivingType(v as ReceivingType)}
+                  >
+                    <SelectTrigger id="rec-type">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="PURCHASE">PURCHASE</SelectItem>
+                      <SelectItem value="DONATION">DONATION</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </FormField>
+                <FormField htmlFor="rec-date" label="Received Date" required>
+                  <Input
+                    id="rec-date"
+                    type="date"
+                    value={receivedDate}
+                    onChange={(e) => setReceivedDate(e.target.value)}
+                    required
+                  />
+                </FormField>
+                <FormField htmlFor="rec-source-name" label="Vendor / Donor Name">
+                  <Input
+                    id="rec-source-name"
+                    value={sourceName}
+                    onChange={(e) => setSourceName(e.target.value)}
+                    placeholder="Supplier or donor organization"
+                    maxLength={180}
+                  />
+                </FormField>
+                <FormField htmlFor="rec-source-ref" label="PO / Donation Ref">
+                  <Input
+                    id="rec-source-ref"
+                    value={sourceReference}
+                    onChange={(e) => setSourceReference(e.target.value)}
+                    placeholder="PO-8841"
+                    maxLength={100}
+                  />
+                </FormField>
+                <FormField htmlFor="rec-desc" label="Receiving Notes">
+                  <Textarea
+                    id="rec-desc"
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    rows={1}
+                    placeholder="Delivery condition or batch notes"
+                  />
+                </FormField>
+              </div>
+
+              <div className="space-y-2 rounded-lg border bg-muted/20 p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    Received Line Items
+                  </p>
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="outline"
+                    onClick={() =>
+                      setDraftItems((prev) => [...prev, { ...INITIAL_ITEM_DRAFT }])
+                    }
+                  >
+                    <Plus className="size-3" aria-hidden="true" />
+                    <span>Add Line</span>
+                  </Button>
+                </div>
+
+                {draftItems.map((item, idx) => (
+                  <div
+                    key={idx}
+                    className="grid gap-2 sm:grid-cols-12 sm:items-end"
+                  >
+                    <div className="sm:col-span-4">
+                      <FormField
+                        htmlFor={`item-name-${idx}`}
+                        label={idx === 0 ? "Item Name" : ""}
+                      >
+                        <Input
+                          id={`item-name-${idx}`}
+                          value={item.itemName}
+                          onChange={(e) =>
+                            handleDraftItemChange(idx, "itemName", e.target.value)
+                          }
+                          placeholder="ThinkPad T14 Gen 5"
+                          required={idx === 0}
+                        />
+                      </FormField>
+                    </div>
+                    <div className="sm:col-span-4">
+                      <FormField
+                        htmlFor={`item-desc-${idx}`}
+                        label={idx === 0 ? "Description" : ""}
+                      >
+                        <Input
+                          id={`item-desc-${idx}`}
+                          value={item.description}
+                          onChange={(e) =>
+                            handleDraftItemChange(idx, "description", e.target.value)
+                          }
+                          placeholder="Spec or packaging note"
+                        />
+                      </FormField>
+                    </div>
+                    <div className="sm:col-span-2">
+                      <FormField
+                        htmlFor={`item-qty-${idx}`}
+                        label={idx === 0 ? "Qty" : ""}
+                      >
+                        <Input
+                          id={`item-qty-${idx}`}
+                          type="number"
+                          min={1}
+                          value={item.quantity}
+                          onChange={(e) =>
+                            handleDraftItemChange(idx, "quantity", e.target.value)
+                          }
+                          required
+                        />
+                      </FormField>
+                    </div>
+                    <div className="flex gap-1.5 sm:col-span-2">
+                      <FormField
+                        htmlFor={`item-cost-${idx}`}
+                        label={idx === 0 ? "Unit Cost" : ""}
+                        className="flex-1"
+                      >
+                        <Input
+                          id={`item-cost-${idx}`}
+                          type="number"
+                          min={0}
+                          step="0.01"
+                          value={item.unitCost}
+                          onChange={(e) =>
+                            handleDraftItemChange(idx, "unitCost", e.target.value)
+                          }
+                          placeholder="0.00"
+                        />
+                      </FormField>
+                      {draftItems.length > 1 ? (
+                        <Button
+                          type="button"
+                          size="icon-sm"
+                          variant="ghost"
+                          className="self-end text-destructive"
+                          aria-label="Remove item row"
+                          onClick={() =>
+                            setDraftItems((prev) =>
+                              prev.filter((_, i) => i !== idx),
+                            )
+                          }
+                        >
+                          <Trash2 className="size-3.5" aria-hidden="true" />
+                        </Button>
+                      ) : null}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <Button type="submit" disabled={creatingRecord}>
+                {creatingRecord ? "Submitting..." : "Create Receiving Record"}
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+      ) : null}
+
+      <Card>
+        <CardHeader className="gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <CardTitle className="text-base">Receiving Records Directory</CardTitle>
+            <CardDescription>
+              Select any record to inspect its received items or append new lines.
+            </CardDescription>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Select
+              value={typeFilter}
+              onValueChange={(v) => setTypeFilter(v as "ALL" | ReceivingType)}
+            >
+              <SelectTrigger className="w-36">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">All Types</SelectItem>
+                <SelectItem value="PURCHASE">PURCHASE</SelectItem>
+                <SelectItem value="DONATION">DONATION</SelectItem>
+              </SelectContent>
+            </Select>
+            <SearchInput
+              value={search}
+              onChange={setSearch}
+              placeholder="Search reference or source..."
+              className="w-56"
+            />
+          </div>
+        </CardHeader>
+        <CardContent>
+          <DataTable
+            columns={recordColumns}
+            data={recordsQuery.data?.content ?? []}
+            rowKey={(row) => String(row.id)}
+            isLoading={recordsQuery.isLoading}
+            errorMessage={
+              recordsQuery.isError ? formatQueryError(recordsQuery.error) : null
+            }
+            onRetry={() => void recordsQuery.refetch()}
+            emptyTitle="No receiving records found"
+            emptyDescription="Record a purchase or donation intake above to begin asset onboarding."
+          />
+        </CardContent>
+      </Card>
+
+      {selectedRecordId ? (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">
+              Selected Receipt Details (#{selectedRecordId})
+            </CardTitle>
+            <CardDescription>
+              Line items belonging to this receiving record and next verification handoff.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {detailQuery.isLoading ? (
+              <LoadingState label="Loading receipt items..." />
+            ) : detailQuery.data ? (
+              <>
+                <WorkflowStepper
+                  title={`Intake Reference: ${detailQuery.data.receivingReference}`}
+                  reference={`${detailQuery.data.receivingType} · Received ${detailQuery.data.receivedDate}`}
+                  currentStatusLabel={detailQuery.data.status}
+                  nextStepSummary="Verify pending received items in Pending Verification; verified items proceed to Asset Officer for Fixed Asset qualification and registration."
+                  steps={[
+                    {
+                      key: "intake",
+                      label: "Store Intake Recorded",
+                      actor: "STORE_OFFICER",
+                      state: "completed",
+                      timestamp: detailQuery.data.createdAt,
+                      detail: detailQuery.data.sourceName,
+                    },
+                    {
+                      key: "verify",
+                      label: "Item Verification",
+                      actor: "STORE_OFFICER / ASSET_OFFICER",
+                      state: detailQuery.data.items.some(
+                        (i) => i.verificationStatus === "PENDING",
+                      )
+                        ? "current"
+                        : "completed",
+                      detail: `${detailQuery.data.items.filter((i) => i.verificationStatus === "VERIFIED").length}/${detailQuery.data.items.length} verified`,
+                    },
+                    {
+                      key: "qualify",
+                      label: "Fixed Asset Qualification",
+                      actor: "ASSET_OFFICER",
+                      state: detailQuery.data.items.some(
+                        (i) => i.qualificationStatus === "FIXED_ASSET",
+                      )
+                        ? "completed"
+                        : "upcoming",
+                    },
+                    {
+                      key: "register",
+                      label: "Asset Registration",
+                      actor: "ASSET_OFFICER",
+                      state: detailQuery.data.items.some(
+                        (i) => i.qualifiedAssetId !== null,
+                      )
+                        ? "completed"
+                        : "upcoming",
+                    },
+                  ]}
+                />
+
+                <DataTable
+                  columns={itemColumns}
+                  data={detailQuery.data.items}
+                  rowKey={(row) => String(row.id)}
+                  emptyTitle="No line items in record"
+                  emptyDescription="Add an item line below."
+                />
+
+                {canCreate ? (
+                  <form
+                    onSubmit={handleAddItem}
+                    className="grid gap-3 rounded-lg border bg-muted/20 p-3 sm:grid-cols-12 sm:items-end"
+                  >
+                    <div className="sm:col-span-4">
+                      <FormField htmlFor="extra-name" label="Add Item to Receipt" required>
+                        <Input
+                          id="extra-name"
+                          value={extraItem.itemName}
+                          onChange={(e) =>
+                            setExtraItem((p) => ({
+                              ...p,
+                              itemName: e.target.value,
+                            }))
+                          }
+                          placeholder="Item name"
+                          required
+                        />
+                      </FormField>
+                    </div>
+                    <div className="sm:col-span-3">
+                      <FormField htmlFor="extra-desc" label="Description">
+                        <Input
+                          id="extra-desc"
+                          value={extraItem.description}
+                          onChange={(e) =>
+                            setExtraItem((p) => ({
+                              ...p,
+                              description: e.target.value,
+                            }))
+                          }
+                        />
+                      </FormField>
+                    </div>
+                    <div className="sm:col-span-2">
+                      <FormField htmlFor="extra-qty" label="Qty" required>
+                        <Input
+                          id="extra-qty"
+                          type="number"
+                          min={1}
+                          value={extraItem.quantity}
+                          onChange={(e) =>
+                            setExtraItem((p) => ({
+                              ...p,
+                              quantity: e.target.value,
+                            }))
+                          }
+                          required
+                        />
+                      </FormField>
+                    </div>
+                    <div className="sm:col-span-3">
+                      <Button type="submit" disabled={addingItem} className="w-full">
+                        <Plus className="size-4" aria-hidden="true" />
+                        <span>{addingItem ? "Adding..." : "Add Item"}</span>
+                      </Button>
+                    </div>
+                  </form>
+                ) : null}
+              </>
+            ) : (
+              <EmptyState
+                title="Receipt not found"
+                description="Unable to load receipt details."
+              />
+            )}
+          </CardContent>
+        </Card>
+      ) : null}
+    </div>
+  );
+}
