@@ -1,0 +1,424 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { ArrowLeftRight, PlayCircle } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import type {
+  AssetTransfer,
+  TransferStatus,
+} from "@/entities/transfer/model/transfer.types";
+import { useAuth } from "@/features/authentication/hooks/use-auth";
+import { hasPermission } from "@/features/authentication/utils/roles";
+import { formatQueryError, resolveErrorMessage } from "@/features/dashboards/shared/format-error";
+import { assetServiceClient } from "@/services/asset-service";
+import {
+  DataTable,
+  type DataTableColumn,
+} from "@/shared/components/data-display/data-table";
+import { FeedbackBanner } from "@/shared/components/feedback/feedback-banner";
+import { FormField } from "@/shared/components/forms/form-field";
+import { SubjectIdInput } from "@/shared/components/forms/subject-id-input";
+import { WorkflowStatusBadge } from "@/shared/components/workflow/status-helpers";
+import { WorkflowStepper } from "@/shared/components/workflow/workflow-stepper";
+import {
+  useAssetsQuery,
+  useDepartmentsQuery,
+  useTransfersQuery,
+} from "@/shared/hooks/use-dashboard-queries";
+import { useToast } from "@/shared/providers/ToastProvider";
+
+export function TransfersWorkspace() {
+  const queryClient = useQueryClient();
+  const { user } = useAuth();
+  const { notify } = useToast();
+  const roles = user?.roles ?? [];
+
+  const canSubmit = hasPermission(roles, "TRANSFER_SUBMIT");
+  const canProcess = hasPermission(roles, "TRANSFER_PROCESS");
+
+  const [statusFilter, setStatusFilter] = useState<"ALL" | TransferStatus>(
+    "ALL",
+  );
+  const [selectedAssetId, setSelectedAssetId] = useState("");
+  const [toDepartmentId, setToDepartmentId] = useState("");
+  const [toCustodianSubjectId, setToCustodianSubjectId] = useState("");
+  const [reason, setReason] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [processingId, setProcessingId] = useState<number | null>(null);
+  const [inspectedTransfer, setInspectedTransfer] =
+    useState<AssetTransfer | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const transfersQuery = useTransfersQuery({
+    status: statusFilter === "ALL" ? undefined : statusFilter,
+    page: 0,
+    size: 40,
+  });
+  const assignedAssetsQuery = useAssetsQuery({
+    status: "ASSIGNED",
+    page: 0,
+    size: 60,
+  });
+  const departmentsQuery = useDepartmentsQuery({
+    active: true,
+    page: 0,
+    size: 100,
+  });
+
+  const assignedAssets = assignedAssetsQuery.data?.content ?? [];
+  const activeDepartments = (departmentsQuery.data?.content ?? []).filter(
+    (d) => d.active,
+  );
+  const observedCustodians = [
+    ...assignedAssets.map((a) => a.currentCustodianSubjectId),
+    ...(transfersQuery.data?.content ?? []).map((t) => t.toCustodianSubjectId),
+  ].filter((x): x is string => Boolean(x));
+
+  const handleSubmit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!selectedAssetId || !toDepartmentId || !toCustodianSubjectId.trim() || !reason.trim()) {
+      setErrorMsg("All transfer fields are required.");
+      return;
+    }
+    setErrorMsg(null);
+    setSubmitting(true);
+    try {
+      const res = await assetServiceClient.submitTransfer({
+        assetId: Number(selectedAssetId),
+        toDepartmentId: Number(toDepartmentId),
+        toCustodianSubjectId: toCustodianSubjectId.trim(),
+        reason: reason.trim(),
+      });
+      setInspectedTransfer(res.data);
+      setSelectedAssetId("");
+      setToCustodianSubjectId("");
+      setReason("");
+      notify({
+        tone: "success",
+        title: "Transfer request submitted",
+        description: `Transfer #${res.data.id} for ${res.data.assetTag} sent to Authorized Manager for approval.`,
+      });
+      await queryClient.invalidateQueries({ queryKey: ["dashboard", "transfers"] });
+    } catch (err) {
+      const msg = resolveErrorMessage(err);
+      setErrorMsg(msg);
+      notify({
+        tone: "destructive",
+        title: "Transfer submission failed",
+        description: msg,
+      });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleProcess = async (transfer: AssetTransfer) => {
+    setErrorMsg(null);
+    setProcessingId(transfer.id);
+    try {
+      const res = await assetServiceClient.processTransfer(transfer.id);
+      setInspectedTransfer(res.data);
+      notify({
+        tone: "success",
+        title: "Transfer processed",
+        description: `Transfer #${res.data.id} moved to PROCESSED. Next step: destination custodian receipt confirmation.`,
+      });
+      await queryClient.invalidateQueries({ queryKey: ["dashboard", "transfers"] });
+      await queryClient.invalidateQueries({ queryKey: ["dashboard", "assets"] });
+      await queryClient.invalidateQueries({ queryKey: ["dashboard", "assignments"] });
+    } catch (err) {
+      const msg = resolveErrorMessage(err);
+      setErrorMsg(msg);
+      notify({
+        tone: "destructive",
+        title: "Transfer processing failed",
+        description: msg,
+      });
+    } finally {
+      setProcessingId(null);
+    }
+  };
+
+  const columns: readonly DataTableColumn<AssetTransfer>[] = [
+    {
+      key: "asset",
+      header: "Asset & Route",
+      cell: (row) => (
+        <div>
+          <p className="font-mono text-xs font-semibold">
+            #{row.id} · {row.assetTag}
+          </p>
+          <p className="text-xs text-muted-foreground">
+            {row.fromDepartmentCode} → {row.toDepartmentCode} (to {row.toCustodianSubjectId})
+          </p>
+        </div>
+      ),
+    },
+    {
+      key: "reason",
+      header: "Reason",
+      cell: (row) => <p className="text-xs max-w-xs truncate">{row.reason}</p>,
+    },
+    {
+      key: "status",
+      header: "Status & Next Step",
+      cell: (row) => (
+        <div className="space-y-1 text-xs">
+          <WorkflowStatusBadge status={row.status} />
+          <p className="text-muted-foreground">
+            {row.status === "PENDING_APPROVAL"
+              ? "Next: Authorized Manager approval"
+              : row.status === "APPROVED"
+                ? "Next: Asset Officer processing"
+                : row.status === "PROCESSED"
+                  ? "Next: Destination custodian receipt confirmation"
+                  : row.decisionNotes ?? "Finalized"}
+          </p>
+        </div>
+      ),
+    },
+    {
+      key: "actions",
+      header: "Actions",
+      cell: (row) => (
+        <div className="flex flex-wrap gap-1.5">
+          {canProcess && row.status === "APPROVED" ? (
+            <Button
+              type="button"
+              size="xs"
+              disabled={processingId === row.id}
+              onClick={() => void handleProcess(row)}
+            >
+              <PlayCircle className="size-3.5" aria-hidden="true" />
+              <span>
+                {processingId === row.id ? "Processing..." : "Process Transfer"}
+              </span>
+            </Button>
+          ) : null}
+          <Button
+            type="button"
+            size="xs"
+            variant="outline"
+            onClick={() => setInspectedTransfer(row)}
+          >
+            Timeline
+          </Button>
+        </div>
+      ),
+    },
+  ];
+
+  return (
+    <div className="space-y-6">
+      {errorMsg ? (
+        <FeedbackBanner
+          tone="destructive"
+          title="Transfer workflow error"
+          description={errorMsg}
+        />
+      ) : null}
+
+      {inspectedTransfer ? (
+        <WorkflowStepper
+          title={`Transfer #${inspectedTransfer.id} · ${inspectedTransfer.assetTag}`}
+          reference={`${inspectedTransfer.fromDepartmentCode} → ${inspectedTransfer.toDepartmentCode}`}
+          currentStatusLabel={inspectedTransfer.status}
+          nextStepSummary={
+            inspectedTransfer.status === "PENDING_APPROVAL"
+              ? "Authorized Manager must approve or reject in Manager Approvals."
+              : inspectedTransfer.status === "APPROVED"
+                ? "Asset Officer executes Process Transfer to update department location and issue pending assignment."
+                : inspectedTransfer.status === "PROCESSED"
+                  ? `Destination Custodian (${inspectedTransfer.toCustodianSubjectId}) confirms receipt of Transfer #${inspectedTransfer.id}.`
+                  : inspectedTransfer.status === "REJECTED"
+                    ? `Rejected: ${inspectedTransfer.decisionNotes ?? "No reason recorded"}`
+                    : "Transfer completed and new custody confirmed."
+          }
+          steps={[
+            {
+              key: "submit",
+              label: "Transfer Submitted",
+              actor: "ASSET_OFFICER / CUSTODIAN",
+              state: "completed",
+              timestamp: inspectedTransfer.requestedAt,
+            },
+            {
+              key: "approve",
+              label: "Manager Approval",
+              actor: "AUTHORIZED_MANAGER",
+              state:
+                inspectedTransfer.status === "PENDING_APPROVAL"
+                  ? "current"
+                  : inspectedTransfer.status === "REJECTED"
+                    ? "rejected"
+                    : "completed",
+              timestamp: inspectedTransfer.decidedAt,
+              detail: inspectedTransfer.decisionNotes,
+            },
+            {
+              key: "process",
+              label: "Officer Processing",
+              actor: "ASSET_OFFICER",
+              state:
+                inspectedTransfer.status === "APPROVED"
+                  ? "current"
+                  : inspectedTransfer.status === "PROCESSED" ||
+                      inspectedTransfer.status === "RECEIVED"
+                    ? "completed"
+                    : "upcoming",
+              timestamp: inspectedTransfer.processedAt,
+            },
+            {
+              key: "receive",
+              label: "Custodian Receipt",
+              actor: "DEPARTMENT_CUSTODIAN",
+              state:
+                inspectedTransfer.status === "PROCESSED"
+                  ? "current"
+                  : inspectedTransfer.status === "RECEIVED"
+                    ? "completed"
+                    : "upcoming",
+              timestamp: inspectedTransfer.receivedAt,
+            },
+          ]}
+        />
+      ) : null}
+
+      {canSubmit ? (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <ArrowLeftRight className="size-4 text-primary" aria-hidden="true" />
+              <span>Submit Departmental Asset Transfer</span>
+            </CardTitle>
+            <CardDescription>
+              Requires an asset with an ACTIVE assignment and a destination department different from the current department.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleSubmit} className="grid gap-4 md:grid-cols-2">
+              <FormField htmlFor="tr-asset" label="Assigned Asset" required>
+                <Select value={selectedAssetId} onValueChange={(v) => v && setSelectedAssetId(v)}>
+                  <SelectTrigger id="tr-asset">
+                    <SelectValue placeholder="Select assigned asset" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {assignedAssets.map((a) => (
+                      <SelectItem key={a.id} value={String(a.id)}>
+                        {a.assetTag} — {a.name} ({a.currentDepartmentCode ?? "Assigned"})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </FormField>
+
+              <FormField htmlFor="tr-dept" label="Destination Department" required>
+                <Select value={toDepartmentId} onValueChange={(v) => v && setToDepartmentId(v)}>
+                  <SelectTrigger id="tr-dept">
+                    <SelectValue placeholder="Select destination department" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {activeDepartments.map((d) => (
+                      <SelectItem key={d.id} value={String(d.id)}>
+                        {d.code} — {d.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </FormField>
+
+              <div className="md:col-span-2">
+                <SubjectIdInput
+                  id="tr-custodian"
+                  label="Destination Custodian"
+                  value={toCustodianSubjectId}
+                  onChange={setToCustodianSubjectId}
+                  knownSubjects={observedCustodians}
+                />
+              </div>
+
+              <FormField
+                htmlFor="tr-reason"
+                label="Transfer Justification"
+                required
+                className="md:col-span-2"
+              >
+                <Textarea
+                  id="tr-reason"
+                  value={reason}
+                  onChange={(e) => setReason(e.target.value)}
+                  rows={2}
+                  placeholder="Business reason for departmental transfer"
+                  required
+                />
+              </FormField>
+
+              <div>
+                <Button type="submit" disabled={submitting || assignedAssets.length === 0}>
+                  {submitting ? "Submitting..." : "Submit Transfer Request"}
+                </Button>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+      ) : null}
+
+      <Card>
+        <CardHeader className="gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <CardTitle className="text-base">Transfer Requests</CardTitle>
+            <CardDescription>
+              Process `APPROVED` transfers and monitor downstream custodian receipt.
+            </CardDescription>
+          </div>
+          <Select
+            value={statusFilter}
+            onValueChange={(v) => setStatusFilter(v as "ALL" | TransferStatus)}
+          >
+            <SelectTrigger className="w-52">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ALL">All Statuses</SelectItem>
+              <SelectItem value="PENDING_APPROVAL">PENDING APPROVAL</SelectItem>
+              <SelectItem value="APPROVED">APPROVED</SelectItem>
+              <SelectItem value="PROCESSED">PROCESSED</SelectItem>
+              <SelectItem value="RECEIVED">RECEIVED</SelectItem>
+              <SelectItem value="REJECTED">REJECTED</SelectItem>
+            </SelectContent>
+          </Select>
+        </CardHeader>
+        <CardContent>
+          <DataTable
+            columns={columns}
+            data={transfersQuery.data?.content ?? []}
+            rowKey={(row) => String(row.id)}
+            isLoading={transfersQuery.isLoading}
+            errorMessage={
+              transfersQuery.isError ? formatQueryError(transfersQuery.error) : null
+            }
+            onRetry={() => void transfersQuery.refetch()}
+            emptyTitle="No transfer requests found"
+            emptyDescription="Submit a departmental transfer request above."
+          />
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
