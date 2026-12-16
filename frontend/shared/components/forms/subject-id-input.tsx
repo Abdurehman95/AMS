@@ -68,6 +68,8 @@ export function SubjectIdInput({
         return [];
       }
     },
+    staleTime: 60_000,
+    retry: false,
   });
 
   const keycloakUsersQuery = useQuery({
@@ -85,6 +87,8 @@ export function SubjectIdInput({
       }
     },
     enabled: isAdmin,
+    staleTime: 60_000,
+    retry: false,
   });
 
   const options = useMemo<AssigneeOption[]>(() => {

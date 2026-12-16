@@ -68,15 +68,9 @@ export function AssignmentsWorkspace() {
     page: 0,
     size: 40,
   });
-  const registeredAssetsQuery = useAssetsQuery({
-    status: "REGISTERED",
+  const eligibleAssetsQuery = useAssetsQuery({
     page: 0,
-    size: 50,
-  });
-  const availableAssetsQuery = useAssetsQuery({
-    status: "AVAILABLE",
-    page: 0,
-    size: 50,
+    size: 100,
   });
   const departmentsQuery = useDepartmentsQuery({
     active: true,
@@ -84,10 +78,9 @@ export function AssignmentsWorkspace() {
     size: 100,
   });
 
-  const assignableAssets = [
-    ...(registeredAssetsQuery.data?.content ?? []),
-    ...(availableAssetsQuery.data?.content ?? []),
-  ];
+  const assignableAssets = (eligibleAssetsQuery.data?.content ?? []).filter(
+    (a) => a.status === "REGISTERED" || a.status === "AVAILABLE",
+  );
   const activeDepartments = (departmentsQuery.data?.content ?? []).filter(
     (d) => d.active,
   );
