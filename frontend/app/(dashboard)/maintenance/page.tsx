@@ -1,35 +1,23 @@
+import { WorkshopDashboard } from "@/features/dashboards/maintenance/workshop-dashboard";
 import { requireAuthorizedRoles } from "@/services/auth-service/session";
-import { FeedbackBanner } from "@/shared/components/feedback/feedback-banner";
-import { ResponsiveCardGrid } from "@/shared/components/data-display/responsive-card-grid";
 import { PageContainer, PageHeader } from "@/shared/layouts";
-import { MaintenanceSummaryWidget } from "@/widgets/maintenance-summary/MaintenanceSummaryWidget";
-import { ChartCardContainer } from "@/widgets/charts/ChartCardContainer";
 
 export default async function MaintenanceDashboardPage() {
-  await requireAuthorizedRoles(
+  const session = await requireAuthorizedRoles(
     ["WORKSHOP_TECHNICIAN", "ASSET_OFFICER", "SYSTEM_ADMIN"],
     "/maintenance",
   );
+  const displayName =
+    session.user.name ?? session.user.username ?? "Workshop Technician";
 
   return (
     <PageContainer>
       <PageHeader
         title="Internal Workshop Maintenance Workspace"
         badge="WORKSHOP_TECHNICIAN"
-        description="Workshop inspections, diagnoses, repair work logs, spare parts consumption, and completion."
+        description={`Welcome, ${displayName}. Manage internal workshop inspections, diagnoses, active repair orders, and spare parts stock.`}
       />
-      <FeedbackBanner
-        tone="info"
-        title="Authenticated Workspace Protected (P2)"
-        description="Keycloak OIDC session and WORKSHOP_TECHNICIAN RBAC guard verified. Workshop operations connect in P3."
-      />
-      <ResponsiveCardGrid columns={2}>
-        <MaintenanceSummaryWidget />
-        <ChartCardContainer
-          title="Workshop Turnaround Overview"
-          description="Theme-aware chart container reserved for P3+."
-        />
-      </ResponsiveCardGrid>
+      <WorkshopDashboard technicianSubjectId={session.user.id} />
     </PageContainer>
   );
 }
