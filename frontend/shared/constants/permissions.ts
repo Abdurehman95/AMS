@@ -113,6 +113,18 @@ export const PROTECTED_ROUTE_ROLES: ReadonlyArray<{
   prefix: string;
   allowedRoles: readonly ApplicationRole[];
 }> = [
+  {
+    prefix: "/workspaces",
+    allowedRoles: [
+      "SYSTEM_ADMIN",
+      "STORE_OFFICER",
+      "ASSET_OFFICER",
+      "DEPARTMENT_CUSTODIAN",
+      "WORKSHOP_TECHNICIAN",
+      "AUTHORIZED_MANAGER",
+      "AUDITOR",
+    ],
+  },
   { prefix: "/admin", allowedRoles: ["SYSTEM_ADMIN"] },
   { prefix: "/store", allowedRoles: ["STORE_OFFICER", "SYSTEM_ADMIN"] },
   { prefix: "/assets", allowedRoles: ["ASSET_OFFICER", "SYSTEM_ADMIN"] },
