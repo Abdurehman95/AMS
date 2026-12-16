@@ -23,9 +23,11 @@ export interface DataTableColumn<T> {
 interface DataTableProps<T> {
   columns: readonly DataTableColumn<T>[];
   data: readonly T[];
-  rowKey: (row: T) => string | number;
+  rowKey: (row: T, index: number) => string | number;
   loading?: boolean;
+  isLoading?: boolean;
   error?: string | null;
+  errorMessage?: string | null;
   onRetry?: () => void;
   emptyTitle?: string;
   emptyDescription?: string;
@@ -37,18 +39,23 @@ export function DataTable<T>({
   data,
   rowKey,
   loading = false,
+  isLoading = false,
   error = null,
+  errorMessage = null,
   onRetry,
   emptyTitle = "No records available",
   emptyDescription = "Records will appear here once connected to backend data.",
   caption,
 }: DataTableProps<T>) {
-  if (loading) {
+  const effectiveLoading = loading || isLoading;
+  const effectiveError = error ?? errorMessage;
+
+  if (effectiveLoading) {
     return <LoadingState rows={4} label="Loading table data..." />;
   }
 
-  if (error) {
-    return <ErrorState message={error} onRetry={onRetry} />;
+  if (effectiveError) {
+    return <ErrorState message={effectiveError} onRetry={onRetry} />;
   }
 
   if (data.length === 0) {
@@ -69,8 +76,8 @@ export function DataTable<T>({
           </TableRow>
         </TableHeader>
         <TableBody>
-          {data.map((row) => (
-            <TableRow key={rowKey(row)}>
+          {data.map((row, index) => (
+            <TableRow key={rowKey(row, index)}>
               {columns.map((col) => (
                 <TableCell key={col.key} className={col.className}>
                   {col.cell(row)}
