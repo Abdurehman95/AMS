@@ -1,4 +1,4 @@
-import { getToken } from "next-auth/jwt";
+import { encode, getToken } from "next-auth/jwt";
 import { NextResponse, type NextRequest } from "next/server";
 import { sanitizeRedirectPath } from "@/features/authentication/utils/redirect";
 import {
@@ -8,6 +8,10 @@ import {
 } from "@/features/authentication/utils/roles";
 import { getAuthCookieConfig } from "@/services/auth-service/auth-config";
 import { getServerAuthEnv } from "@/services/auth-service/env.server";
+import {
+  isAccessTokenExpiringSoon,
+  refreshKeycloakAccessToken,
+} from "@/services/auth-service/token-refresh";
 import type { ApplicationRole } from "@/shared/constants/roles";
 
 export async function proxy(request: NextRequest) {
@@ -28,6 +32,27 @@ export async function proxy(request: NextRequest) {
   const roles = (
     Array.isArray(token?.roles) ? token.roles : []
   ) as ApplicationRole[];
+
+  if (pathname === "/") {
+    if (!isAuthenticated) {
+      const loginUrl = new URL("/login", request.url);
+      const safeCallback = sanitizeRedirectPath(
+        request.nextUrl.searchParams.get("callbackUrl"),
+        "",
+      );
+      if (safeCallback) {
+        loginUrl.searchParams.set("callbackUrl", safeCallback);
+      }
+      if (token?.error === "RefreshAccessTokenError") {
+        loginUrl.searchParams.set("error", "SessionExpired");
+      }
+      return NextResponse.redirect(loginUrl);
+    }
+
+    const target =
+      getDefaultDashboardRoute(roles) ?? "/unauthorized?reason=no_role";
+    return NextResponse.redirect(new URL(target, request.url));
+  }
 
   if (pathname === "/post-login") {
     if (!isAuthenticated) {
@@ -74,6 +99,55 @@ export async function proxy(request: NextRequest) {
     }
 
     if (!canAccessRoute(roles, pathname)) {
+      if (token?.refreshToken) {
+        const refreshed = await refreshKeycloakAccessToken(token);
+        if (refreshed.error !== "RefreshAccessTokenError") {
+          const refreshedRoles = (
+            Array.isArray(refreshed.roles) ? refreshed.roles : []
+          ) as ApplicationRole[];
+          const encoded = await encode({
+            token: refreshed,
+            secret: env.authSecret,
+            salt: cookieCfg.sessionTokenName,
+          });
+
+          if (canAccessRoute(refreshedRoles, pathname)) {
+            const response = NextResponse.next();
+            response.headers.set("x-asseterp-route", pathname);
+            response.cookies.set(cookieCfg.sessionTokenName, encoded, {
+              httpOnly: true,
+              sameSite: "lax",
+              path: "/",
+              secure: cookieCfg.useSecureCookies,
+              maxAge: 8 * 60 * 60,
+            });
+            return response;
+          }
+
+          const unauthorizedUrl = new URL("/unauthorized", request.url);
+          unauthorizedUrl.searchParams.set(
+            "reason",
+            refreshedRoles.length === 0 ? "no_role" : "forbidden",
+          );
+          unauthorizedUrl.searchParams.set("from", pathname);
+          const redirectRes = NextResponse.redirect(unauthorizedUrl);
+          redirectRes.cookies.set(cookieCfg.sessionTokenName, encoded, {
+            httpOnly: true,
+            sameSite: "lax",
+            path: "/",
+            secure: cookieCfg.useSecureCookies,
+            maxAge: 8 * 60 * 60,
+          });
+          return redirectRes;
+        }
+
+        if (isAccessTokenExpiringSoon(token.expiresAt)) {
+          const loginUrl = new URL("/login", request.url);
+          loginUrl.searchParams.set("error", "SessionExpired");
+          return NextResponse.redirect(loginUrl);
+        }
+      }
+
       const unauthorizedUrl = new URL("/unauthorized", request.url);
       unauthorizedUrl.searchParams.set(
         "reason",
@@ -91,8 +165,10 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
+    "/",
     "/login",
     "/post-login",
+    "/workspaces/:path*",
     "/admin/:path*",
     "/store/:path*",
     "/assets/:path*",
