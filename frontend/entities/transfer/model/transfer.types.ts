@@ -28,3 +28,15 @@ export interface AssetTransfer {
   version: number;
 }
 
+export interface SubmitTransferPayload {
+  assetId: number;
+  toDepartmentId: number;
+  toCustodianSubjectId: string;
+  reason: string;
+}
+
+export interface TransferDecisionPayload {
+  approved: boolean;
+  notes?: string;
+}
+

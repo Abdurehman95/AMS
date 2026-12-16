@@ -9,3 +9,14 @@ export interface Department {
   updatedAt: string;
 }
 
+export interface CreateDepartmentPayload {
+  code: string;
+  name: string;
+  description?: string;
+}
+
+export interface UpdateDepartmentPayload {
+  name: string;
+  description?: string;
+}
+

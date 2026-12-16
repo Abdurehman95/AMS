@@ -17,3 +17,13 @@ export interface AssetAssignment {
   endReason: string | null;
 }
 
+export interface CreateAssignmentPayload {
+  assetId: number;
+  departmentId: number;
+  custodianSubjectId: string;
+}
+
+export interface EndAssignmentPayload {
+  reason: string;
+}
+

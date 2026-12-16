@@ -36,3 +36,88 @@ export interface Asset {
   updatedAt: string;
 }
 
+export interface AssetCategory {
+  id: number;
+  code: string;
+  name: string;
+  description: string | null;
+  active: boolean;
+  version: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type ConditionChangeSource =
+  | "MANUAL"
+  | "RECEIVING"
+  | "TRANSFER"
+  | "MAINTENANCE_HANDOFF"
+  | "DISPOSAL";
+
+export interface AssetConditionHistory {
+  id: number;
+  assetId: number;
+  previousCondition: AssetCondition | null;
+  newCondition: AssetCondition;
+  remarks: string;
+  changedBySubjectId: string;
+  changedAt: string;
+  source: ConditionChangeSource;
+}
+
+export interface LifecycleEvent {
+  eventType: string;
+  timestamp: string;
+  actorSubjectId: string | null;
+  summary: string;
+  metadata: Record<string, unknown> | null;
+}
+
+export interface AssetDocument {
+  id: number;
+  assetId: number;
+  documentType: string;
+  fileName: string;
+  contentType: string;
+  sizeBytes: number;
+  checksumSha256: string;
+  uploadedBy: string;
+  uploadedAt: string;
+}
+
+export interface RegisterAssetPayload {
+  receivedItemId: number;
+  assetTag: string;
+  name: string;
+  description?: string;
+  categoryId: number;
+  serialNumber?: string;
+  model?: string;
+  manufacturer?: string;
+  acquisitionDate?: string;
+  acquisitionCost?: number;
+  currencyCode?: string;
+  initialCondition?: AssetCondition;
+  location?: string;
+  notes?: string;
+}
+
+export interface UpdateAssetMetadataPayload {
+  name?: string;
+  description?: string;
+  location?: string;
+  notes?: string;
+}
+
+export interface ChangeConditionPayload {
+  newCondition: AssetCondition;
+  remarks: string;
+  source?: ConditionChangeSource;
+}
+
+export interface CategoryMutationPayload {
+  code?: string;
+  name: string;
+  description?: string;
+}
+
