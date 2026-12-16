@@ -1,0 +1,442 @@
+import { getServerAuthEnv } from "@/services/auth-service/env.server";
+import {
+  APPLICATION_ROLES,
+  type ApplicationRole,
+} from "@/shared/constants/roles";
+
+export interface KeycloakActorUser {
+  id: string;
+  username: string;
+  firstName: string | null;
+  lastName: string | null;
+  email: string | null;
+  enabled: boolean;
+  createdTimestamp: number | null;
+  roles: ApplicationRole[];
+}
+
+export class KeycloakAdminError extends Error {
+  readonly status: number;
+  readonly code: string;
+
+  constructor(status: number, code: string, message: string) {
+    super(message);
+    this.name = "KeycloakAdminError";
+    this.status = status;
+    this.code = code;
+  }
+}
+
+interface RawKeycloakUser {
+  id: string;
+  username: string;
+  firstName?: string;
+  lastName?: string;
+  email?: string;
+  enabled?: boolean;
+  createdTimestamp?: number;
+}
+
+interface RawKeycloakRole {
+  id: string;
+  name: string;
+  description?: string;
+}
+
+const VALID_ROLE_SET = new Set<string>(APPLICATION_ROLES);
+
+function assertServerOnly() {
+  if (typeof window !== "undefined") {
+    throw new Error("Keycloak admin client may only execute on the server.");
+  }
+}
+
+function resolveAdminCredentials(): { username: string; password: string } {
+  const username = process.env.KEYCLOAK_ADMIN?.trim() ?? "";
+  const password = process.env.KEYCLOAK_ADMIN_PASSWORD?.trim() ?? "";
+  if (!username || !password) {
+    throw new KeycloakAdminError(
+      503,
+      "KEYCLOAK_ADMIN_UNCONFIGURED",
+      "Server environment variables KEYCLOAK_ADMIN and KEYCLOAK_ADMIN_PASSWORD are required for user and role management.",
+    );
+  }
+  return { username, password };
+}
+
+async function fetchAdminToken(): Promise<{
+  token: string;
+  keycloakUrl: string;
+  realm: string;
+}> {
+  assertServerOnly();
+  const env = getServerAuthEnv();
+  const creds = resolveAdminCredentials();
+
+  const body = new URLSearchParams({
+    client_id: "admin-cli",
+    grant_type: "password",
+    username: creds.username,
+    password: creds.password,
+  });
+
+  let res: Response;
+  try {
+    res = await fetch(
+      `${env.keycloakUrl}/realms/master/protocol/openid-connect/token`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: body.toString(),
+        cache: "no-store",
+      },
+    );
+  } catch {
+    throw new KeycloakAdminError(
+      503,
+      "KEYCLOAK_UNREACHABLE",
+      "Unable to reach Keycloak Admin token endpoint.",
+    );
+  }
+
+  if (!res.ok) {
+    throw new KeycloakAdminError(
+      502,
+      "KEYCLOAK_ADMIN_AUTH_FAILED",
+      `Keycloak admin authentication failed with HTTP ${res.status}. Check KEYCLOAK_ADMIN / KEYCLOAK_ADMIN_PASSWORD.`,
+    );
+  }
+
+  const json = (await res.json()) as { access_token?: string };
+  if (!json.access_token) {
+    throw new KeycloakAdminError(
+      502,
+      "KEYCLOAK_ADMIN_AUTH_FAILED",
+      "Keycloak admin token response did not contain an access token.",
+    );
+  }
+
+  return {
+    token: json.access_token,
+    keycloakUrl: env.keycloakUrl,
+    realm: env.keycloakRealm,
+  };
+}
+
+async function kcJson<T>(
+  url: string,
+  token: string,
+  init?: RequestInit,
+): Promise<T> {
+  const res = await fetch(url, {
+    ...init,
+    headers: {
+      Authorization: `Bearer ${token}`,
+      ...(init?.body ? { "Content-Type": "application/json" } : {}),
+      ...(init?.headers ?? {}),
+    },
+    cache: "no-store",
+  });
+
+  if (!res.ok) {
+    let detail = `Keycloak returned HTTP ${res.status}.`;
+    try {
+      const errBody = (await res.json()) as {
+        errorMessage?: string;
+        error?: string;
+      };
+      detail = errBody.errorMessage || errBody.error || detail;
+    } catch {
+      // Ignore parse failures
+    }
+    throw new KeycloakAdminError(
+      res.status >= 400 && res.status < 500 ? res.status : 502,
+      "KEYCLOAK_ADMIN_ERROR",
+      detail,
+    );
+  }
+
+  if (res.status === 204) {
+    return undefined as T;
+  }
+
+  const text = await res.text();
+  return (text ? JSON.parse(text) : undefined) as T;
+}
+
+function toAppRoles(raw: RawKeycloakRole[]): ApplicationRole[] {
+  return raw
+    .map((r) => r.name)
+    .filter((name): name is ApplicationRole => VALID_ROLE_SET.has(name));
+}
+
+async function resolveRealmRoleMap(
+  keycloakUrl: string,
+  realm: string,
+  token: string,
+): Promise<Map<ApplicationRole, RawKeycloakRole>> {
+  const allRoles = await kcJson<RawKeycloakRole[]>(
+    `${keycloakUrl}/admin/realms/${encodeURIComponent(realm)}/roles`,
+    token,
+  );
+  const byName = new Map<ApplicationRole, RawKeycloakRole>();
+  for (const role of allRoles) {
+    if (VALID_ROLE_SET.has(role.name)) {
+      byName.set(role.name as ApplicationRole, role);
+    }
+  }
+  return byName;
+}
+
+async function loadSingleUser(
+  keycloakUrl: string,
+  realm: string,
+  token: string,
+  rawUser: RawKeycloakUser,
+): Promise<KeycloakActorUser> {
+  const userRoles = await kcJson<RawKeycloakRole[]>(
+    `${keycloakUrl}/admin/realms/${encodeURIComponent(realm)}/users/${encodeURIComponent(rawUser.id)}/role-mappings/realm`,
+    token,
+  );
+  return {
+    id: rawUser.id,
+    username: rawUser.username,
+    firstName: rawUser.firstName ?? null,
+    lastName: rawUser.lastName ?? null,
+    email: rawUser.email ?? null,
+    enabled: rawUser.enabled ?? true,
+    createdTimestamp: rawUser.createdTimestamp ?? null,
+    roles: toAppRoles(userRoles),
+  };
+}
+
+export async function listKeycloakActorUsers(
+  search?: string,
+): Promise<KeycloakActorUser[]> {
+  const { token, keycloakUrl, realm } = await fetchAdminToken();
+  const qs = new URLSearchParams({ max: "200" });
+  if (search && search.trim()) {
+    qs.set("search", search.trim());
+  }
+
+  const rawUsers = await kcJson<RawKeycloakUser[]>(
+    `${keycloakUrl}/admin/realms/${encodeURIComponent(realm)}/users?${qs.toString()}`,
+    token,
+  );
+
+  const actorUsers = rawUsers.filter(
+    (u) => !u.username.startsWith("service-account-"),
+  );
+
+  return Promise.all(
+    actorUsers.map((rawUser) =>
+      loadSingleUser(keycloakUrl, realm, token, rawUser),
+    ),
+  );
+}
+
+export async function updateKeycloakUserRoles(
+  userId: string,
+  desiredRoles: ApplicationRole[],
+): Promise<KeycloakActorUser> {
+  const filteredRoles = Array.from(
+    new Set(desiredRoles.filter((r) => VALID_ROLE_SET.has(r))),
+  );
+  const { token, keycloakUrl, realm } = await fetchAdminToken();
+
+  const rawUser = await kcJson<RawKeycloakUser>(
+    `${keycloakUrl}/admin/realms/${encodeURIComponent(realm)}/users/${encodeURIComponent(userId)}`,
+    token,
+  );
+  const currentUser = await loadSingleUser(keycloakUrl, realm, token, rawUser);
+
+  const currentlyHasAdmin = currentUser.roles.includes("SYSTEM_ADMIN");
+  const wantsAdmin = filteredRoles.includes("SYSTEM_ADMIN");
+  if (currentlyHasAdmin && !wantsAdmin) {
+    const admins = await kcJson<RawKeycloakUser[]>(
+      `${keycloakUrl}/admin/realms/${encodeURIComponent(realm)}/roles/SYSTEM_ADMIN/users?max=50`,
+      token,
+    );
+    const activeAdmins = admins.filter(
+      (u) => (u.enabled ?? true) && !u.username.startsWith("service-account-"),
+    );
+    if (activeAdmins.length <= 1 && activeAdmins.some((u) => u.id === userId)) {
+      throw new KeycloakAdminError(
+        409,
+        "LAST_SYSTEM_ADMIN",
+        "Cannot remove SYSTEM_ADMIN from the last active System Administrator.",
+      );
+    }
+  }
+
+  const realmRoleMap = await resolveRealmRoleMap(keycloakUrl, realm, token);
+  const currentSet = new Set(currentUser.roles);
+  const desiredSet = new Set(filteredRoles);
+
+  const toAdd = filteredRoles
+    .filter((r) => !currentSet.has(r))
+    .map((r) => realmRoleMap.get(r))
+    .filter((r): r is RawKeycloakRole => Boolean(r));
+
+  const toRemove = currentUser.roles
+    .filter((r) => !desiredSet.has(r))
+    .map((r) => realmRoleMap.get(r))
+    .filter((r): r is RawKeycloakRole => Boolean(r));
+
+  const mappingUrl = `${keycloakUrl}/admin/realms/${encodeURIComponent(realm)}/users/${encodeURIComponent(userId)}/role-mappings/realm`;
+
+  if (toAdd.length > 0) {
+    await kcJson<void>(mappingUrl, token, {
+      method: "POST",
+      body: JSON.stringify(toAdd),
+    });
+  }
+
+  if (toRemove.length > 0) {
+    await kcJson<void>(mappingUrl, token, {
+      method: "DELETE",
+      body: JSON.stringify(toRemove),
+    });
+  }
+
+  return loadSingleUser(keycloakUrl, realm, token, rawUser);
+}
+
+export async function createKeycloakActorUser(input: {
+  username: string;
+  firstName?: string;
+  lastName?: string;
+  email?: string;
+  password: string;
+  enabled?: boolean;
+  roles: ApplicationRole[];
+}): Promise<KeycloakActorUser> {
+  const { token, keycloakUrl, realm } = await fetchAdminToken();
+  const username = input.username.trim();
+  if (!username || !input.password) {
+    throw new KeycloakAdminError(
+      400,
+      "VALIDATION_ERROR",
+      "Username and password are required.",
+    );
+  }
+
+  const createRes = await fetch(
+    `${keycloakUrl}/admin/realms/${encodeURIComponent(realm)}/users`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        username,
+        firstName: input.firstName?.trim() || undefined,
+        lastName: input.lastName?.trim() || undefined,
+        email: input.email?.trim() || undefined,
+        enabled: input.enabled ?? true,
+        emailVerified: true,
+        credentials: [
+          {
+            type: "password",
+            value: input.password,
+            temporary: false,
+          },
+        ],
+      }),
+      cache: "no-store",
+    },
+  );
+
+  if (!createRes.ok) {
+    let detail = `Failed to create user (HTTP ${createRes.status}).`;
+    try {
+      const errBody = (await createRes.json()) as {
+        errorMessage?: string;
+        error?: string;
+      };
+      detail = errBody.errorMessage || errBody.error || detail;
+    } catch {
+      // Ignore parse failures
+    }
+    throw new KeycloakAdminError(
+      createRes.status === 409 ? 409 : 400,
+      "KEYCLOAK_USER_CREATE_FAILED",
+      detail,
+    );
+  }
+
+  const location = createRes.headers.get("location");
+  let createdId = location?.split("/").pop() ?? "";
+  if (!createdId) {
+    const matched = await kcJson<RawKeycloakUser[]>(
+      `${keycloakUrl}/admin/realms/${encodeURIComponent(realm)}/users?username=${encodeURIComponent(username)}&exact=true`,
+      token,
+    );
+    createdId = matched[0]?.id ?? "";
+  }
+
+  if (!createdId) {
+    throw new KeycloakAdminError(
+      502,
+      "KEYCLOAK_USER_LOOKUP_FAILED",
+      "User created in Keycloak but subject ID could not be resolved.",
+    );
+  }
+
+  const validRoles = input.roles.filter((r) => VALID_ROLE_SET.has(r));
+  if (validRoles.length > 0) {
+    return updateKeycloakUserRoles(createdId, validRoles);
+  }
+
+  const rawUser = await kcJson<RawKeycloakUser>(
+    `${keycloakUrl}/admin/realms/${encodeURIComponent(realm)}/users/${encodeURIComponent(createdId)}`,
+    token,
+  );
+  return loadSingleUser(keycloakUrl, realm, token, rawUser);
+}
+
+export async function setKeycloakUserEnabled(
+  userId: string,
+  enabled: boolean,
+): Promise<KeycloakActorUser> {
+  const { token, keycloakUrl, realm } = await fetchAdminToken();
+
+  const rawUser = await kcJson<RawKeycloakUser>(
+    `${keycloakUrl}/admin/realms/${encodeURIComponent(realm)}/users/${encodeURIComponent(userId)}`,
+    token,
+  );
+  const currentUser = await loadSingleUser(keycloakUrl, realm, token, rawUser);
+
+  if (!enabled && currentUser.roles.includes("SYSTEM_ADMIN")) {
+    const admins = await kcJson<RawKeycloakUser[]>(
+      `${keycloakUrl}/admin/realms/${encodeURIComponent(realm)}/roles/SYSTEM_ADMIN/users?max=50`,
+      token,
+    );
+    const activeAdmins = admins.filter(
+      (u) => (u.enabled ?? true) && !u.username.startsWith("service-account-"),
+    );
+    if (activeAdmins.length <= 1 && activeAdmins.some((u) => u.id === userId)) {
+      throw new KeycloakAdminError(
+        409,
+        "LAST_SYSTEM_ADMIN",
+        "Cannot disable the last active System Administrator.",
+      );
+    }
+  }
+
+  await kcJson<void>(
+    `${keycloakUrl}/admin/realms/${encodeURIComponent(realm)}/users/${encodeURIComponent(userId)}`,
+    token,
+    {
+      method: "PUT",
+      body: JSON.stringify({ enabled }),
+    },
+  );
+
+  return {
+    ...currentUser,
+    enabled,
+  };
+}
+
