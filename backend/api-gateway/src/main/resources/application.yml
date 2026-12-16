@@ -13,7 +13,7 @@ spring:
             - id: asset-service-core
               uri: lb://ASSET-SERVICE
               predicates:
-                - Path=/api/v1/assets/**,/api/v1/asset-categories/**,/api/v1/departments/**,/api/v1/receiving-records/**,/api/v1/received-items/**,/api/v1/assignments/**,/api/v1/transfers/**,/api/v1/disposals/**
+                - Path=/api/v1/assets/**,/api/v1/asset-categories/**,/api/v1/departments/**,/api/v1/employees/**,/api/v1/receiving-records/**,/api/v1/received-items/**,/api/v1/assignments/**,/api/v1/transfers/**,/api/v1/disposals/**
             - id: maintenance-service
               uri: lb://MAINTENANCE-SERVICE
               predicates:
