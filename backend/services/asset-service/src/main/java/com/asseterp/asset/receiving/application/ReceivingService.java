@@ -20,13 +20,16 @@ import com.asseterp.common.error.ResourceConflictException;
 import com.asseterp.common.error.ResourceNotFoundException;
 import com.asseterp.common.pagination.PageResponse;
 import com.asseterp.common.pagination.PageableValidator;
+import jakarta.persistence.criteria.Predicate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -114,8 +117,21 @@ public class ReceivingService {
     @Transactional(readOnly = true)
     public PageResponse<ReceivingRecordResponse> searchRecords(ReceivingType receivingType, String query, Pageable pageable) {
         Pageable validated = PageableValidator.validate(pageable, RECORD_SORT_FIELDS, RECORD_DEFAULT_SORT);
-        String cleanQuery = query != null && !query.isBlank() ? query.trim() : null;
-        return PageResponse.from(receivingRecordRepository.search(receivingType, cleanQuery, validated)
+        String cleanQuery = query != null && !query.isBlank() ? query.trim().toLowerCase(Locale.ROOT) : null;
+        Specification<ReceivingRecord> spec = (root, cq, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            if (receivingType != null) {
+                predicates.add(cb.equal(root.get("receivingType"), receivingType));
+            }
+            if (cleanQuery != null) {
+                String pattern = "%" + cleanQuery + "%";
+                predicates.add(cb.or(
+                        cb.like(cb.lower(root.get("receivingReference")), pattern),
+                        cb.like(cb.lower(cb.coalesce(root.get("sourceName"), "")), pattern)));
+            }
+            return cb.and(predicates.toArray(Predicate[]::new));
+        };
+        return PageResponse.from(receivingRecordRepository.findAll(spec, validated)
                 .map(rec -> ReceivingRecordResponse.from(rec, List.of())));
     }
 
@@ -137,9 +153,24 @@ public class ReceivingService {
             String query,
             Pageable pageable) {
         Pageable validated = PageableValidator.validate(pageable, ITEM_SORT_FIELDS, ITEM_DEFAULT_SORT);
-        String cleanQuery = query != null && !query.isBlank() ? query.trim() : null;
-        return PageResponse.from(receivedItemRepository.search(
-                        receivingRecordId, verificationStatus, qualificationStatus, cleanQuery, validated)
+        String cleanQuery = query != null && !query.isBlank() ? query.trim().toLowerCase(Locale.ROOT) : null;
+        Specification<ReceivedItem> spec = (root, cq, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            if (receivingRecordId != null) {
+                predicates.add(cb.equal(root.get("receivingRecord").get("id"), receivingRecordId));
+            }
+            if (verificationStatus != null) {
+                predicates.add(cb.equal(root.get("verificationStatus"), verificationStatus));
+            }
+            if (qualificationStatus != null) {
+                predicates.add(cb.equal(root.get("qualificationStatus"), qualificationStatus));
+            }
+            if (cleanQuery != null) {
+                predicates.add(cb.like(cb.lower(root.get("itemName")), "%" + cleanQuery + "%"));
+            }
+            return cb.and(predicates.toArray(Predicate[]::new));
+        };
+        return PageResponse.from(receivedItemRepository.findAll(spec, validated)
                 .map(ReceivedItemResponse::from));
     }
 
