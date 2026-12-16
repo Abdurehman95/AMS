@@ -180,7 +180,11 @@ describe("BFF Gateway Proxy, RP-initiated Logout & API Client integration", () =
 
     const req = new NextRequest("http://localhost:3000/api/auth/keycloak-logout", {
       method: "POST",
-      headers: { origin: "http://localhost:3000" },
+      headers: {
+        origin: "http://localhost:3000",
+        cookie:
+          "authjs.session-token.0=chunk0; authjs.session-token.1=chunk1",
+      },
     });
 
     const res = await logoutPost(req);
@@ -193,7 +197,10 @@ describe("BFF Gateway Proxy, RP-initiated Logout & API Client integration", () =
     expect(body.logoutUrl).toContain(
       encodeURIComponent("http://localhost:3000/login?loggedOut=1"),
     );
-    expect(res.headers.get("set-cookie")).toContain("Max-Age=0");
+    const setCookieHeader = res.headers.get("set-cookie") ?? "";
+    expect(setCookieHeader).toContain("Max-Age=0");
+    expect(setCookieHeader).toContain("authjs.session-token.0=");
+    expect(setCookieHeader).toContain("authjs.session-token.1=");
   });
 
   it("handles apiClient 401 vs 403 differently in browser adapter", async () => {
