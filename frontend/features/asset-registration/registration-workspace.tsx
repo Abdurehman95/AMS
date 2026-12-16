@@ -1,0 +1,613 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import Link from "next/link";
+import { useQueryClient } from "@tanstack/react-query";
+import { ArrowRight, CheckCircle2, FileCheck2, PlusCircle } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import type {
+  Asset,
+  AssetCondition,
+} from "@/entities/asset/model/asset.types";
+import type {
+  QualificationStatus,
+  ReceivedItem,
+} from "@/entities/receiving/model/receiving.types";
+import { useAuth } from "@/features/authentication/hooks/use-auth";
+import { hasPermission } from "@/features/authentication/utils/roles";
+import { formatQueryError, resolveErrorMessage } from "@/features/dashboards/shared/format-error";
+import { assetServiceClient } from "@/services/asset-service";
+import {
+  DataTable,
+  type DataTableColumn,
+} from "@/shared/components/data-display/data-table";
+import { FeedbackBanner } from "@/shared/components/feedback/feedback-banner";
+import { FormField } from "@/shared/components/forms/form-field";
+import { ConfirmationDialog } from "@/shared/components/overlays/confirmation-dialog";
+import { WorkflowStatusBadge } from "@/shared/components/workflow/status-helpers";
+import {
+  useCategoriesQuery,
+  useReceivedItemsQuery,
+} from "@/shared/hooks/use-dashboard-queries";
+import { useToast } from "@/shared/providers/ToastProvider";
+
+const CONDITIONS: readonly AssetCondition[] = [
+  "NEW",
+  "GOOD",
+  "FAIR",
+  "POOR",
+  "DAMAGED",
+];
+
+export function RegistrationWorkspace() {
+  const queryClient = useQueryClient();
+  const { user } = useAuth();
+  const { notify } = useToast();
+  const roles = user?.roles ?? [];
+
+  const canQualify = hasPermission(roles, "ITEM_QUALIFY");
+  const canRegister = hasPermission(roles, "ASSET_REGISTER_UPDATE");
+
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [notesByItem, setNotesByItem] = useState<Record<number, string>>({});
+  const [qualifyBusyId, setQualifyBusyId] = useState<number | null>(null);
+
+  // Selected qualified item for registration
+  const [selectedItem, setSelectedItem] = useState<ReceivedItem | null>(null);
+  const [assetTag, setAssetTag] = useState("");
+  const [assetName, setAssetName] = useState("");
+  const [categoryId, setCategoryId] = useState("");
+  const [serialNumber, setSerialNumber] = useState("");
+  const [model, setModel] = useState("");
+  const [manufacturer, setManufacturer] = useState("");
+  const [acquisitionDate, setAcquisitionDate] = useState("");
+  const [acquisitionCost, setAcquisitionCost] = useState("");
+  const [currencyCode, setCurrencyCode] = useState("ETB");
+  const [initialCondition, setInitialCondition] =
+    useState<AssetCondition>("NEW");
+  const [location, setLocation] = useState("");
+  const [description, setDescription] = useState("");
+  const [notes, setNotes] = useState("");
+  const [registering, setRegistering] = useState(false);
+  const [createdAsset, setCreatedAsset] = useState<Asset | null>(null);
+
+  const awaitingQualificationQuery = useReceivedItemsQuery({
+    verificationStatus: "VERIFIED",
+    qualificationStatus: "PENDING",
+    page: 0,
+    size: 30,
+  });
+
+  const qualifiedFixedQuery = useReceivedItemsQuery({
+    verificationStatus: "VERIFIED",
+    qualificationStatus: "FIXED_ASSET",
+    page: 0,
+    size: 50,
+  });
+
+  const categoriesQuery = useCategoriesQuery({ active: true, page: 0, size: 100 });
+
+  const eligibleForRegistration = (
+    qualifiedFixedQuery.data?.content ?? []
+  ).filter((item) => item.qualifiedAssetId === null);
+
+  const activeCategories = (categoriesQuery.data?.content ?? []).filter(
+    (cat) => cat.active,
+  );
+
+  const handleQualify = async (
+    item: ReceivedItem,
+    outcome: Exclude<QualificationStatus, "PENDING">,
+  ) => {
+    const itemNotes = (notesByItem[item.id] ?? "").trim();
+    if (outcome === "REJECTED" && !itemNotes) {
+      setErrorMsg(`Notes are required when rejecting "${item.itemName}".`);
+      return;
+    }
+    setErrorMsg(null);
+    setQualifyBusyId(item.id);
+    try {
+      const res = await assetServiceClient.qualifyReceivedItem(item.id, {
+        outcome,
+        notes: itemNotes || undefined,
+      });
+      notify({
+        tone: outcome === "REJECTED" ? "warning" : "success",
+        title: `Item qualified as ${outcome.replaceAll("_", " ")}`,
+        description:
+          outcome === "FIXED_ASSET"
+            ? `${res.data.itemName} is now eligible for fixed asset registration below.`
+            : `${res.data.itemName} qualification saved.`,
+      });
+      if (outcome === "FIXED_ASSET") {
+        prefillRegistrationForm(res.data);
+      }
+      await queryClient.invalidateQueries({
+        queryKey: ["dashboard", "received-items"],
+      });
+    } catch (err) {
+      const msg = resolveErrorMessage(err);
+      setErrorMsg(msg);
+      notify({
+        tone: "destructive",
+        title: "Qualification failed",
+        description: msg,
+      });
+    } finally {
+      setQualifyBusyId(null);
+    }
+  };
+
+  const prefillRegistrationForm = (item: ReceivedItem) => {
+    setSelectedItem(item);
+    setAssetName(item.itemName);
+    setDescription(item.description ?? "");
+    setAcquisitionDate(item.receivedDate ?? "");
+    setAcquisitionCost(
+      item.unitCost !== null ? String(item.unitCost) : "",
+    );
+    setAssetTag(`AST-${item.id}-${new Date().getFullYear()}`);
+    if (!categoryId && activeCategories.length > 0) {
+      setCategoryId(String(activeCategories[0].id));
+    }
+  };
+
+  const handleRegisterAsset = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!selectedItem || !categoryId) {
+      setErrorMsg("Select an eligible received item and an active category.");
+      return;
+    }
+    setErrorMsg(null);
+    setRegistering(true);
+    try {
+      const res = await assetServiceClient.registerAsset({
+        receivedItemId: selectedItem.id,
+        assetTag: assetTag.trim(),
+        name: assetName.trim(),
+        categoryId: Number(categoryId),
+        description: description.trim() || undefined,
+        serialNumber: serialNumber.trim() || undefined,
+        model: model.trim() || undefined,
+        manufacturer: manufacturer.trim() || undefined,
+        acquisitionDate: acquisitionDate || undefined,
+        acquisitionCost:
+          acquisitionCost.trim() !== ""
+            ? Number.parseFloat(acquisitionCost)
+            : undefined,
+        currencyCode: currencyCode.trim().toUpperCase() || undefined,
+        initialCondition,
+        location: location.trim() || undefined,
+        notes: notes.trim() || undefined,
+      });
+      setCreatedAsset(res.data);
+      setSelectedItem(null);
+      setAssetTag("");
+      setAssetName("");
+      setSerialNumber("");
+      setModel("");
+      setManufacturer("");
+      setDescription("");
+      setNotes("");
+      setLocation("");
+      notify({
+        tone: "success",
+        title: "Fixed asset registered",
+        description: `Asset ${res.data.assetTag} (${res.data.name}) saved with status ${res.data.status}.`,
+      });
+      await queryClient.invalidateQueries({
+        queryKey: ["dashboard", "received-items"],
+      });
+      await queryClient.invalidateQueries({ queryKey: ["dashboard", "assets"] });
+    } catch (err) {
+      const msg = resolveErrorMessage(err);
+      setErrorMsg(msg);
+      notify({
+        tone: "destructive",
+        title: "Asset registration failed",
+        description: msg,
+      });
+    } finally {
+      setRegistering(false);
+    }
+  };
+
+  const qualificationColumns: readonly DataTableColumn<ReceivedItem>[] = [
+    {
+      key: "item",
+      header: "Verified Item",
+      cell: (row) => (
+        <div>
+          <p className="font-medium">{row.itemName}</p>
+          <p className="font-mono text-xs text-muted-foreground">
+            {row.receivingReference} · {row.receivingType} · Qty {row.quantity}
+          </p>
+        </div>
+      ),
+    },
+    {
+      key: "source",
+      header: "Source / Verified By",
+      cell: (row) => (
+        <div className="text-xs">
+          <p>{row.sourceName}</p>
+          <p className="font-mono text-muted-foreground">
+            Verified: {row.verifiedBy ?? "—"}
+          </p>
+        </div>
+      ),
+    },
+    {
+      key: "actions",
+      header: "Qualify Decision",
+      cell: (row) => {
+        if (!canQualify) {
+          return (
+            <span className="text-xs text-muted-foreground">
+              Requires ASSET_OFFICER
+            </span>
+          );
+        }
+        const busy = qualifyBusyId === row.id;
+        return (
+          <div className="space-y-2 min-w-60">
+            <Textarea
+              rows={1}
+              value={notesByItem[row.id] ?? ""}
+              onChange={(e) =>
+                setNotesByItem((p) => ({ ...p, [row.id]: e.target.value }))
+              }
+              placeholder="Qualification notes (required to reject)"
+            />
+            <div className="flex flex-wrap gap-1.5">
+              <Button
+                type="button"
+                size="xs"
+                disabled={busy}
+                onClick={() => void handleQualify(row, "FIXED_ASSET")}
+              >
+                <CheckCircle2 className="size-3.5" aria-hidden="true" />
+                <span>Fixed Asset</span>
+              </Button>
+              <Button
+                type="button"
+                size="xs"
+                variant="outline"
+                disabled={busy}
+                onClick={() => void handleQualify(row, "INVENTORY_ITEM")}
+              >
+                Inventory Item
+              </Button>
+              <ConfirmationDialog
+                title={`Reject qualification for "${row.itemName}"?`}
+                description="Rejected items cannot be registered into the fixed asset register."
+                confirmLabel="Reject"
+                destructive
+                onConfirm={() => void handleQualify(row, "REJECTED")}
+                trigger={
+                  <Button type="button" size="xs" variant="destructive" disabled={busy}>
+                    Reject
+                  </Button>
+                }
+              />
+            </div>
+          </div>
+        );
+      },
+    },
+  ];
+
+  const registrationQueueColumns: readonly DataTableColumn<ReceivedItem>[] = [
+    {
+      key: "item",
+      header: "Qualified Fixed Asset Item",
+      cell: (row) => (
+        <div>
+          <p className="font-medium">{row.itemName}</p>
+          <p className="font-mono text-xs text-muted-foreground">
+            #{row.id} · {row.receivingReference} · {row.receivedDate}
+          </p>
+        </div>
+      ),
+    },
+    {
+      key: "cost",
+      header: "Unit Cost",
+      cell: (row) => (
+        <span className="font-mono text-xs">
+          {row.unitCost !== null ? row.unitCost.toLocaleString() : "—"}
+        </span>
+      ),
+    },
+    {
+      key: "status",
+      header: "Status",
+      cell: (row) => <WorkflowStatusBadge status={row.qualificationStatus} />,
+    },
+    {
+      key: "action",
+      header: "Register",
+      cell: (row) =>
+        canRegister ? (
+          <Button
+            type="button"
+            size="xs"
+            variant={selectedItem?.id === row.id ? "default" : "outline"}
+            onClick={() => prefillRegistrationForm(row)}
+          >
+            <PlusCircle className="size-3.5" aria-hidden="true" />
+            <span>Prepare Registration</span>
+          </Button>
+        ) : (
+          <span className="text-xs text-muted-foreground">ASSET_OFFICER only</span>
+        ),
+    },
+  ];
+
+  return (
+    <div className="space-y-6">
+      {errorMsg ? (
+        <FeedbackBanner
+          tone="destructive"
+          title="Qualification / registration error"
+          description={errorMsg}
+        />
+      ) : null}
+
+      {createdAsset ? (
+        <FeedbackBanner
+          tone="success"
+          title={`Asset ${createdAsset.assetTag} Registered (${createdAsset.status})`}
+          description={`Persisted "${createdAsset.name}" in Asset Register. Next step: inspect asset record or assign to a department custodian.`}
+        />
+      ) : null}
+
+      {createdAsset ? (
+        <div className="flex flex-wrap gap-2">
+          <Link
+            href={`/assets/${createdAsset.id}`}
+            className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90"
+          >
+            <span>Open Asset #{createdAsset.assetTag}</span>
+            <ArrowRight className="size-3.5" aria-hidden="true" />
+          </Link>
+          <Link
+            href="/assets/assignments"
+            className="inline-flex items-center gap-1.5 rounded-md border bg-background px-3 py-1.5 text-xs font-medium hover:bg-accent"
+          >
+            <span>Assign to Department Custodian</span>
+          </Link>
+        </div>
+      ) : null}
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <FileCheck2 className="size-4 text-primary" aria-hidden="true" />
+            <span>Step 1 · Qualify Verified Store Items</span>
+          </CardTitle>
+          <CardDescription>
+            Store items verified as acceptable await Asset Officer classification (`FIXED_ASSET`, `INVENTORY_ITEM`, or `REJECTED`).
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <DataTable
+            columns={qualificationColumns}
+            data={awaitingQualificationQuery.data?.content ?? []}
+            rowKey={(row) => String(row.id)}
+            isLoading={awaitingQualificationQuery.isLoading}
+            errorMessage={
+              awaitingQualificationQuery.isError
+                ? formatQueryError(awaitingQualificationQuery.error)
+                : null
+            }
+            onRetry={() => void awaitingQualificationQuery.refetch()}
+            emptyTitle="No verified items awaiting qualification"
+            emptyDescription="Store Officer must create and verify intake items in Store Operations first."
+          />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">
+            Step 2 · Eligible Items Ready for Fixed Asset Registration
+          </CardTitle>
+          <CardDescription>
+            Items qualified as `FIXED_ASSET` without a linked asset ID yet.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <DataTable
+            columns={registrationQueueColumns}
+            data={eligibleForRegistration}
+            rowKey={(row) => String(row.id)}
+            isLoading={qualifiedFixedQuery.isLoading}
+            errorMessage={
+              qualifiedFixedQuery.isError
+                ? formatQueryError(qualifiedFixedQuery.error)
+                : null
+            }
+            onRetry={() => void qualifiedFixedQuery.refetch()}
+            emptyTitle="No qualified items awaiting registration"
+            emptyDescription="Qualify a verified store item as FIXED_ASSET above to register it."
+          />
+        </CardContent>
+      </Card>
+
+      {canRegister && selectedItem ? (
+        <Card className="border-primary/40">
+          <CardHeader>
+            <CardTitle className="text-base">
+              Register Fixed Asset from Item #{selectedItem.id} ({selectedItem.itemName})
+            </CardTitle>
+            <CardDescription>
+              `POST /api/v1/assets` — creates registered asset and initial condition history (`RECEIVING`).
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleRegisterAsset} className="space-y-4">
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <FormField htmlFor="reg-tag" label="Asset Tag" required>
+                  <Input
+                    id="reg-tag"
+                    value={assetTag}
+                    onChange={(e) => setAssetTag(e.target.value)}
+                    maxLength={60}
+                    required
+                  />
+                </FormField>
+                <FormField htmlFor="reg-name" label="Asset Name" required>
+                  <Input
+                    id="reg-name"
+                    value={assetName}
+                    onChange={(e) => setAssetName(e.target.value)}
+                    maxLength={180}
+                    required
+                  />
+                </FormField>
+                <FormField htmlFor="reg-category" label="Asset Category" required>
+                  <Select value={categoryId} onValueChange={(v) => v && setCategoryId(v)}>
+                    <SelectTrigger id="reg-category">
+                      <SelectValue placeholder="Select active category" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {activeCategories.map((cat) => (
+                        <SelectItem key={cat.id} value={String(cat.id)}>
+                          {cat.code} — {cat.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </FormField>
+                <FormField htmlFor="reg-serial" label="Serial Number">
+                  <Input
+                    id="reg-serial"
+                    value={serialNumber}
+                    onChange={(e) => setSerialNumber(e.target.value)}
+                    maxLength={120}
+                  />
+                </FormField>
+                <FormField htmlFor="reg-model" label="Model">
+                  <Input
+                    id="reg-model"
+                    value={model}
+                    onChange={(e) => setModel(e.target.value)}
+                    maxLength={100}
+                  />
+                </FormField>
+                <FormField htmlFor="reg-mfg" label="Manufacturer">
+                  <Input
+                    id="reg-mfg"
+                    value={manufacturer}
+                    onChange={(e) => setManufacturer(e.target.value)}
+                    maxLength={100}
+                  />
+                </FormField>
+                <FormField htmlFor="reg-acq-date" label="Acquisition Date">
+                  <Input
+                    id="reg-acq-date"
+                    type="date"
+                    value={acquisitionDate}
+                    onChange={(e) => setAcquisitionDate(e.target.value)}
+                  />
+                </FormField>
+                <FormField htmlFor="reg-acq-cost" label="Acquisition Cost">
+                  <Input
+                    id="reg-acq-cost"
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    value={acquisitionCost}
+                    onChange={(e) => setAcquisitionCost(e.target.value)}
+                  />
+                </FormField>
+                <FormField htmlFor="reg-currency" label="Currency Code (ISO 3-letter)">
+                  <Input
+                    id="reg-currency"
+                    value={currencyCode}
+                    onChange={(e) => setCurrencyCode(e.target.value.toUpperCase())}
+                    maxLength={3}
+                    pattern="^[A-Z]{3}$"
+                  />
+                </FormField>
+                <FormField htmlFor="reg-cond" label="Initial Condition">
+                  <Select
+                    value={initialCondition}
+                    onValueChange={(v) => setInitialCondition(v as AssetCondition)}
+                  >
+                    <SelectTrigger id="reg-cond">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {CONDITIONS.map((cond) => (
+                        <SelectItem key={cond} value={cond}>
+                          {cond}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </FormField>
+                <FormField htmlFor="reg-location" label="Initial Location">
+                  <Input
+                    id="reg-location"
+                    value={location}
+                    onChange={(e) => setLocation(e.target.value)}
+                    maxLength={180}
+                    placeholder="HQ Vault / IT Stockroom"
+                  />
+                </FormField>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <FormField htmlFor="reg-desc" label="Description">
+                  <Textarea
+                    id="reg-desc"
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    rows={2}
+                  />
+                </FormField>
+                <FormField htmlFor="reg-notes" label="Registration Notes">
+                  <Textarea
+                    id="reg-notes"
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    rows={2}
+                  />
+                </FormField>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button type="submit" disabled={registering}>
+                  {registering ? "Registering..." : "Register Fixed Asset"}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setSelectedItem(null)}
+                >
+                  Cancel
+                </Button>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+      ) : null}
+    </div>
+  );
+}
