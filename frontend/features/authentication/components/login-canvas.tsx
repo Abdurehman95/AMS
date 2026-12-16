@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import Link from "next/link";
 import { Globe } from "lucide-react";
 import type { LoginLocale } from "@/features/authentication/types/auth.types";
 import { ThemeToggle } from "@/shared/components/ui/theme-toggle";
@@ -36,25 +35,18 @@ export function LoginCanvas({
 
   return (
     <div className="relative flex min-h-screen w-full flex-col overflow-hidden bg-white text-slate-900 dark:bg-slate-950 dark:text-slate-100">
-      {/* Diagonal Split Royal Blue Background (matches reference login layout) */}
+      {/* Diagonal Cobalt Blue Split Background (matches reference login layout) */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-linear-to-br from-[#2A6BF0] via-[#1C4EC4] to-[#0E2C7A] [clip-path:polygon(0_0,64%_0,36%_100%,0_100%)] md:[clip-path:polygon(0_0,58%_0,38%_100%,0_100%)]"
+        className="pointer-events-none absolute inset-0 bg-linear-to-br from-[#0F52EA] via-[#0A45CF] to-[#0632A2] [clip-path:polygon(0_0,62%_0,38%_100%,0_100%)] md:[clip-path:polygon(0_0,58%_0,42%_100%,0_100%)]"
       />
 
       {/* Subtle Bottom-Left & Bottom-Right Starburst Watermarks */}
-      <StarburstWatermark className="pointer-events-none absolute bottom-12 left-6 size-44 text-[#0A1D56]/25 sm:bottom-16 sm:left-16 sm:size-60" />
-      <StarburstWatermark className="pointer-events-none absolute right-6 bottom-12 size-44 text-[#DCE4F4]/80 dark:text-slate-800/60 sm:right-16 sm:bottom-16 sm:size-64" />
+      <StarburstWatermark className="pointer-events-none absolute bottom-10 left-6 size-44 text-[#041F6D]/30 sm:bottom-14 sm:left-14 sm:size-56" />
+      <StarburstWatermark className="pointer-events-none absolute right-6 bottom-10 size-44 text-[#DCE4F4]/90 dark:text-slate-800/60 sm:right-14 sm:bottom-14 sm:size-56" />
 
-      {/* Minimal Top Bar Overlay */}
-      <header className="relative z-20 flex items-center justify-between px-5 py-5 sm:px-10 sm:py-7">
-        <Link
-          href="/"
-          className="inline-flex items-center gap-2.5 text-sm font-bold tracking-[0.28em] text-white uppercase focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 sm:text-base"
-        >
-          <span>ASSET-ERP</span>
-        </Link>
-
+      {/* Minimal Top-Right Controls */}
+      <header className="relative z-20 flex items-center justify-end px-5 py-4 sm:px-8 sm:py-5">
         <div className="flex items-center gap-2">
           <ThemeToggle />
           <button
@@ -67,7 +59,7 @@ export function LoginCanvas({
                 ? "Switch login language to Amharic"
                 : "Switch login language to English"
             }
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200/90 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 shadow-[0_6px_18px_rgba(15,35,90,0.1)] transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200/90 bg-white/95 px-3 py-1.5 text-xs font-semibold text-slate-800 shadow-xs transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
           >
             <Globe className="size-3.5 text-slate-500" aria-hidden="true" />
             <span>{locale === "en" ? "አማርኛ" : "English"}</span>
@@ -75,11 +67,10 @@ export function LoginCanvas({
         </div>
       </header>
 
-      {/* Centered Elevated Card */}
-      <div className="relative z-10 flex flex-1 items-center justify-center px-4 pb-12 pt-4 sm:px-6">
+      {/* Centered Elevated Login Card */}
+      <div className="relative z-10 flex flex-1 items-center justify-center px-4 pb-10 pt-2 sm:px-6">
         {typeof children === "function" ? children(locale) : children}
       </div>
     </div>
   );
 }
-

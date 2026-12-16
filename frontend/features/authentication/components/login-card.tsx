@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
 import {
   AlertCircle,
@@ -8,7 +9,9 @@ import {
   Eye,
   EyeOff,
   Loader2,
+  Lock,
   ShieldCheck,
+  User,
 } from "lucide-react";
 import { LoginCanvas } from "@/features/authentication/components/login-canvas";
 import type { LoginLocale } from "@/features/authentication/types/auth.types";
@@ -16,9 +19,9 @@ import { resolveAuthError } from "@/features/authentication/utils/errors";
 import { sanitizeRedirectPath } from "@/features/authentication/utils/redirect";
 
 interface LoginCardProps {
-  realm: string;
-  clientId: string;
-  issuer: string;
+  realm?: string;
+  clientId?: string;
+  issuer?: string;
   callbackUrl?: string | null;
   errorCode?: string | null;
   loggedOut?: boolean;
@@ -29,60 +32,121 @@ const COPY: Record<
   {
     title: string;
     subtitle: string;
-    providerLabel: string;
-    providerValue: string;
-    protocolLabel: string;
-    protocolValue: string;
-    pkceNote: string;
-    regionLabel: string;
+    usernameLabel: string;
+    usernamePlaceholder: string;
+    passwordLabel: string;
+    passwordPlaceholder: string;
     loginCta: string;
-    loadingCta: string;
+    loggingInCta: string;
+    keycloakCta: string;
+    keycloakLoadingCta: string;
+    footerText: string;
     loggedOutTitle: string;
     loggedOutDesc: string;
+    showPasswordAria: string;
+    hidePasswordAria: string;
   }
 > = {
   en: {
-    title: "Login to Asset-ERP",
-    subtitle:
-      "Authenticate through your institutional Keycloak Single Sign-On portal.",
-    providerLabel: "Identity Provider",
-    providerValue: "Keycloak SSO",
-    protocolLabel: "Security Protocol",
-    protocolValue: "OIDC Authorization Code + PKCE (S256)",
-    pkceNote: "Hosted Keycloak Sign-In",
-    regionLabel: "Ethiopia",
-    loginCta: "LOGIN",
-    loadingCta: "REDIRECTING TO KEYCLOAK...",
+    title: "Asset-ERP",
+    subtitle: "Secure access to your asset management system.",
+    usernameLabel: "Username",
+    usernamePlaceholder: "Enter your username",
+    passwordLabel: "Password",
+    passwordPlaceholder: "Enter your password",
+    loginCta: "Login",
+    loggingInCta: "Signing in...",
+    keycloakCta: "Sign in with Keycloak",
+    keycloakLoadingCta: "Redirecting to Keycloak...",
+    footerText: "Secure • Reliable • Enterprise Ready",
     loggedOutTitle: "Signed out cleanly",
     loggedOutDesc:
       "Your local Asset-ERP session and Keycloak SSO state were cleared.",
+    showPasswordAria: "Show password",
+    hidePasswordAria: "Hide password",
   },
   am: {
-    title: "ወደ Asset-ERP ይግቡ",
-    subtitle: "በተቋማዊ የKeycloak ነጠላ መግቢያ (SSO) መግቢያ ይረጋገጡ።",
-    providerLabel: "የማንነት አገልግሎት",
-    providerValue: "Keycloak SSO",
-    protocolLabel: "የደህንነት ፕሮቶኮል",
-    protocolValue: "OIDC Authorization Code + PKCE (S256)",
-    pkceNote: "በKeycloak የሚተዳደር መግቢያ",
-    regionLabel: "ኢትዮጵያ",
+    title: "Asset-ERP",
+    subtitle: "ወደ ንብረት አስተዳደር ስርዓትዎ ደህንነቱ የተጠበቀ መግቢያ።",
+    usernameLabel: "የተጠቃሚ ስም",
+    usernamePlaceholder: "የተጠቃሚ ስምዎን ያስገቡ",
+    passwordLabel: "የይለፍ ቃል",
+    passwordPlaceholder: "የይለፍ ቃልዎን ያስገቡ",
     loginCta: "ግባ",
-    loadingCta: "ወደ KEYCLOAK በማዘዋወር ላይ...",
+    loggingInCta: "በመግባት ላይ...",
+    keycloakCta: "በKeycloak ይግቡ",
+    keycloakLoadingCta: "ወደ Keycloak በማዘዋወር ላይ...",
+    footerText: "ደህንነቱ የተጠበቀ • አስተማማኝ • የድርጅት ዝግጁ",
     loggedOutTitle: "በሰላም ወጥተዋል",
     loggedOutDesc: "የአካባቢዎ መግቢያ እና የKeycloak ክፍለ ጊዜ ተጠናቋል።",
+    showPasswordAria: "የይለፍ ቃል አሳይ",
+    hidePasswordAria: "የይለፍ ቃል ደብቅ",
   },
 };
 
+function BrandShieldIcon() {
+  return (
+    <svg
+      viewBox="0 0 40 40"
+      fill="none"
+      aria-hidden="true"
+      className="size-10 text-[#0A4AD8]"
+    >
+      <path
+        d="M20 4.5L7.5 9.8V19.2C7.5 27.1 12.8 33.7 20 36C27.2 33.7 32.5 27.1 32.5 19.2V9.8L20 4.5Z"
+        stroke="currentColor"
+        strokeWidth="2.4"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M14.5 20.5L20 15.8L25.5 20.5V26.2H22V22.2H18V26.2H14.5V20.5Z"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function KeycloakEmblem() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden="true"
+      className="size-4.5 shrink-0"
+    >
+      <path
+        d="M12 2L3.5 6.8V17.2L12 22L20.5 17.2V6.8L12 2Z"
+        fill="#008AAA"
+        fillOpacity="0.16"
+        stroke="#008AAA"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M9.2 8.5L13.8 12L9.2 15.5M14.2 8.5H15.8V15.5H14.2"
+        stroke="#006B8F"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 export function LoginCard({
-  realm,
-  clientId,
-  issuer,
   callbackUrl,
   errorCode,
   loggedOut = false,
 }: LoginCardProps) {
-  const [isPending, setIsPending] = useState(false);
-  const [showOidcDetails, setShowOidcDetails] = useState(false);
+  const router = useRouter();
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [pendingMode, setPendingMode] = useState<
+    "credentials" | "keycloak" | null
+  >(null);
   const [clientError, setClientError] = useState<string | null>(null);
 
   const safeCallback = sanitizeRedirectPath(callbackUrl, "");
@@ -90,8 +154,45 @@ export function LoginCard({
     ? `/post-login?next=${encodeURIComponent(safeCallback)}`
     : "/post-login";
 
+  async function handleCredentialsLogin(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const cleanUsername = username.trim();
+    if (!cleanUsername || !password) {
+      setClientError("InvalidCredentials");
+      return;
+    }
+
+    setPendingMode("credentials");
+    setClientError(null);
+
+    try {
+      const result = await signIn("credentials", {
+        username: cleanUsername,
+        password,
+        redirect: false,
+        redirectTo: postLoginTarget,
+      });
+
+      if (result?.error) {
+        setClientError(
+          result.code === "KeycloakUnavailable"
+            ? "KeycloakUnavailable"
+            : "InvalidCredentials",
+        );
+        setPendingMode(null);
+        return;
+      }
+
+      router.replace(postLoginTarget);
+      router.refresh();
+    } catch {
+      setClientError("KeycloakUnavailable");
+      setPendingMode(null);
+    }
+  }
+
   async function handleKeycloakLogin() {
-    setIsPending(true);
+    setPendingMode("keycloak");
     setClientError(null);
 
     try {
@@ -100,7 +201,7 @@ export function LoginCard({
       });
     } catch {
       setClientError("KeycloakUnavailable");
-      setIsPending(false);
+      setPendingMode(null);
     }
   }
 
@@ -109,21 +210,25 @@ export function LoginCard({
       {(locale) => {
         const text = COPY[locale];
         const activeError = resolveAuthError(clientError ?? errorCode, locale);
+        const isPending = pendingMode !== null;
 
         return (
           <section
             aria-labelledby="login-heading"
-            className="w-full max-w-[420px] rounded-2xl border border-blue-100/90 bg-[#EDF3FF]/95 px-6 py-8 shadow-[0_20px_50px_rgba(15,35,95,0.16)] backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/95 sm:px-9 sm:py-10"
+            className="w-full max-w-[420px] rounded-2xl border border-slate-100 bg-white px-7 py-8 shadow-[0_24px_60px_rgba(10,36,99,0.18)] dark:border-slate-800 dark:bg-slate-900 sm:px-9 sm:py-10"
           >
-            <h1
-              id="login-heading"
-              className="text-center text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100 sm:text-2xl"
-            >
-              {text.title}
-            </h1>
-            <p className="mt-1.5 text-center text-xs text-slate-600 dark:text-slate-400">
-              {text.subtitle}
-            </p>
+            <div className="flex flex-col items-center text-center">
+              <BrandShieldIcon />
+              <h1
+                id="login-heading"
+                className="mt-3 text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100"
+              >
+                {text.title}
+              </h1>
+              <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
+                {text.subtitle}
+              </p>
+            </div>
 
             {activeError ? (
               <div
@@ -161,82 +266,132 @@ export function LoginCard({
               </div>
             ) : null}
 
-            <div className="mt-6 space-y-4">
-              {/* Field 1 matching reference Username slot (read-only OIDC Realm surface; passwords stay in Keycloak) */}
+            <form onSubmit={handleCredentialsLogin} className="mt-6 space-y-4">
               <div className="space-y-1.5">
-                <span className="block text-xs font-semibold text-slate-800 dark:text-slate-200">
-                  {text.providerLabel}
-                </span>
-                <div className="flex h-10 items-center justify-between rounded-md border border-slate-200/90 bg-white px-3.5 text-xs text-slate-700 shadow-2xs dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200">
-                  <span className="font-medium">{text.providerValue}</span>
-                  <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
-                    {realm}
-                  </span>
+                <label
+                  htmlFor="login-username"
+                  className="block text-xs font-semibold text-slate-800 dark:text-slate-200"
+                >
+                  {text.usernameLabel}
+                </label>
+                <div className="relative flex items-center">
+                  <User
+                    className="pointer-events-none absolute left-3.5 size-4 text-slate-400"
+                    aria-hidden="true"
+                  />
+                  <input
+                    id="login-username"
+                    name="username"
+                    type="text"
+                    value={username}
+                    onChange={(e) => {
+                      setUsername(e.target.value);
+                      if (clientError) setClientError(null);
+                    }}
+                    placeholder={text.usernamePlaceholder}
+                    autoComplete="username"
+                    required
+                    disabled={isPending}
+                    className="h-10 w-full rounded-lg border border-slate-200 bg-white pr-3.5 pl-10 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#0A4AD8] focus:outline-none focus:ring-2 focus:ring-[#0A4AD8]/20 disabled:cursor-not-allowed disabled:opacity-70 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                  />
                 </div>
               </div>
 
-              {/* Field 2 matching reference Password/eye slot (PKCE security disclosure; zero local password input) */}
               <div className="space-y-1.5">
-                <span className="block text-xs font-semibold text-slate-800 dark:text-slate-200">
-                  {text.protocolLabel}
-                </span>
-                <div className="flex h-10 items-center justify-between rounded-md border border-slate-200/90 bg-white pr-2 pl-3.5 text-xs text-slate-700 shadow-2xs dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200">
-                  <span className="truncate font-medium">
-                    {text.protocolValue}
-                  </span>
+                <label
+                  htmlFor="login-password"
+                  className="block text-xs font-semibold text-slate-800 dark:text-slate-200"
+                >
+                  {text.passwordLabel}
+                </label>
+                <div className="relative flex items-center">
+                  <Lock
+                    className="pointer-events-none absolute left-3.5 size-4 text-slate-400"
+                    aria-hidden="true"
+                  />
+                  <input
+                    id="login-password"
+                    name="password"
+                    type={showPassword ? "text" : "password"}
+                    value={password}
+                    onChange={(e) => {
+                      setPassword(e.target.value);
+                      if (clientError) setClientError(null);
+                    }}
+                    placeholder={text.passwordPlaceholder}
+                    autoComplete="current-password"
+                    required
+                    disabled={isPending}
+                    className="h-10 w-full rounded-lg border border-slate-200 bg-white pr-10 pl-10 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#0A4AD8] focus:outline-none focus:ring-2 focus:ring-[#0A4AD8]/20 disabled:cursor-not-allowed disabled:opacity-70 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                  />
                   <button
                     type="button"
-                    onClick={() => setShowOidcDetails((prev) => !prev)}
-                    aria-expanded={showOidcDetails}
-                    aria-label="Toggle Keycloak OIDC endpoint details"
-                    className="inline-flex size-7 shrink-0 items-center justify-center rounded text-slate-500 hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={
+                      showPassword
+                        ? text.hidePasswordAria
+                        : text.showPasswordAria
+                    }
+                    className="absolute right-2 inline-flex size-7 items-center justify-center rounded text-slate-500 hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary dark:hover:bg-slate-800 dark:hover:text-slate-200"
                   >
-                    {showOidcDetails ? (
+                    {showPassword ? (
                       <EyeOff className="size-4" aria-hidden="true" />
                     ) : (
                       <Eye className="size-4" aria-hidden="true" />
                     )}
                   </button>
                 </div>
-
-                {showOidcDetails ? (
-                  <div className="rounded-md border border-slate-200/80 bg-white/80 px-3 py-2 font-mono text-[11px] text-slate-600 dark:border-slate-800 dark:bg-slate-950/70 dark:text-slate-400">
-                    <div>Client: {clientId}</div>
-                    <div className="truncate">Issuer: {issuer}</div>
-                  </div>
-                ) : null}
               </div>
 
-              {/* Meta Row mirroring reference footer alignment */}
-              <div className="flex items-center justify-between pt-0.5 text-xs">
-                <span className="inline-flex items-center gap-1.5 font-medium text-slate-700 dark:text-slate-300">
-                  <ShieldCheck
-                    className="size-3.5 text-[#1B42A3] dark:text-blue-400"
-                    aria-hidden="true"
-                  />
-                  <span>{text.pkceNote}</span>
-                </span>
-                <span className="font-bold text-slate-900 dark:text-slate-100">
-                  {text.regionLabel}
-                </span>
-              </div>
+              <div className="space-y-2.5 pt-1">
+                <button
+                  type="submit"
+                  disabled={isPending}
+                  className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#0A4AD8] px-6 text-xs font-semibold text-white shadow-[0_6px_18px_rgba(10,74,216,0.3)] transition-colors hover:bg-[#083BB0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-75"
+                >
+                  {pendingMode === "credentials" ? (
+                    <>
+                      <Loader2
+                        className="size-4 animate-spin"
+                        aria-hidden="true"
+                      />
+                      <span>{text.loggingInCta}</span>
+                    </>
+                  ) : (
+                    <span>{text.loginCta}</span>
+                  )}
+                </button>
 
-              {/* Rounded Pill Royal Blue CTA Button matching screenshot */}
-              <button
-                type="button"
-                disabled={isPending}
-                onClick={handleKeycloakLogin}
-                className="mt-1 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-linear-to-r from-[#193B94] to-[#1E4AC2] px-6 text-xs font-bold tracking-wider text-white uppercase shadow-[0_6px_18px_rgba(25,59,148,0.35)] transition-all hover:from-[#15317D] hover:to-[#193FA6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-75"
-              >
-                {isPending ? (
-                  <>
-                    <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                    <span>{text.loadingCta}</span>
-                  </>
-                ) : (
-                  <span>{text.loginCta}</span>
-                )}
-              </button>
+                <button
+                  type="button"
+                  disabled={isPending}
+                  onClick={handleKeycloakLogin}
+                  className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full border border-slate-200 bg-white px-6 text-xs font-semibold text-slate-800 shadow-2xs transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-75 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:hover:bg-slate-800"
+                >
+                  {pendingMode === "keycloak" ? (
+                    <>
+                      <Loader2
+                        className="size-4 animate-spin"
+                        aria-hidden="true"
+                      />
+                      <span>{text.keycloakLoadingCta}</span>
+                    </>
+                  ) : (
+                    <>
+                      <KeycloakEmblem />
+                      <span>{text.keycloakCta}</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </form>
+
+            <div className="mt-6 flex items-center justify-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+              <ShieldCheck
+                className="size-3.5 text-slate-500 dark:text-slate-400"
+                aria-hidden="true"
+              />
+              <span>{text.footerText}</span>
             </div>
           </section>
         );

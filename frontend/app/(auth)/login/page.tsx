@@ -45,12 +45,14 @@ async function LoginContent({ searchParams }: LoginPageProps) {
 function LoginSkeleton() {
   return (
     <LoginCanvas>
-      <div className="w-full max-w-[420px] rounded-2xl border border-blue-100/90 bg-[#EDF3FF]/95 px-6 py-8 shadow-[0_20px_50px_rgba(15,35,95,0.16)] sm:px-9 sm:py-10">
-        <div className="mx-auto h-7 w-48 animate-pulse rounded bg-slate-300/60" />
+      <div className="w-full max-w-[420px] rounded-2xl border border-slate-100 bg-white px-7 py-8 shadow-[0_24px_60px_rgba(10,36,99,0.18)] sm:px-9 sm:py-10">
+        <div className="mx-auto size-10 animate-pulse rounded-full bg-blue-100" />
+        <div className="mx-auto mt-3 h-7 w-32 animate-pulse rounded bg-slate-200" />
         <div className="mt-6 space-y-4">
-          <div className="h-10 animate-pulse rounded-md bg-white/80" />
-          <div className="h-10 animate-pulse rounded-md bg-white/80" />
-          <div className="h-11 animate-pulse rounded-full bg-[#193B94]/40" />
+          <div className="h-10 animate-pulse rounded-lg bg-slate-100" />
+          <div className="h-10 animate-pulse rounded-lg bg-slate-100" />
+          <div className="h-11 animate-pulse rounded-full bg-[#0A4AD8]/40" />
+          <div className="h-11 animate-pulse rounded-full bg-slate-100" />
         </div>
       </div>
     </LoginCanvas>
