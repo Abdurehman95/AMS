@@ -13,7 +13,12 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { LogoutButton } from "@/features/authentication/components/logout-button";
-import { getDefaultDashboardRoute } from "@/features/authentication/utils/roles";
+import { RetryAccessButton } from "@/features/authentication/components/retry-access-button";
+import { sanitizeRedirectPath } from "@/features/authentication/utils/redirect";
+import {
+  getDefaultDashboardRoute,
+  getRequiredRolesForPath,
+} from "@/features/authentication/utils/roles";
 import { getServerSession } from "@/services/auth-service/session";
 import { ROLE_LABELS } from "@/shared/constants/roles";
 
@@ -29,6 +34,8 @@ async function UnauthorizedContent({ searchParams }: UnauthorizedPageProps) {
   const params = await searchParams;
   const session = await getServerSession();
   const homeRoute = session ? getDefaultDashboardRoute(session.user.roles) : null;
+  const fromPath = sanitizeRedirectPath(params.from, "");
+  const requiredRoles = fromPath ? getRequiredRolesForPath(fromPath) : null;
   const noRoleAssigned =
     params.reason === "no_role" ||
     (session !== null && session.user.roles.length === 0);
@@ -87,6 +94,27 @@ async function UnauthorizedContent({ searchParams }: UnauthorizedPageProps) {
                   <span>None</span>
                 )}
               </div>
+              {requiredRoles && requiredRoles.length > 0 ? (
+                <div className="pt-1 text-muted-foreground">
+                  <span className="font-medium">Required role: </span>
+                  <span className="font-mono">
+                    {requiredRoles.join(" or ")}
+                  </span>
+                  {session.user.roles.includes("SYSTEM_ADMIN") ? (
+                    <span>
+                      {" "}
+                      — assign it under{" "}
+                      <Link
+                        href="/admin/role-assignments"
+                        className="font-medium text-primary hover:underline"
+                      >
+                        User Role Assignments
+                      </Link>{" "}
+                      and click Refresh Session &amp; Retry.
+                    </span>
+                  ) : null}
+                </div>
+              ) : null}
             </div>
           ) : (
             <p className="text-xs text-muted-foreground">
@@ -96,16 +124,21 @@ async function UnauthorizedContent({ searchParams }: UnauthorizedPageProps) {
         </CardContent>
 
         <CardFooter className="flex flex-wrap items-center justify-between gap-2">
-          {homeRoute ? (
-            <Link href={homeRoute} className={buttonVariants({ size: "sm" })}>
-              Go to My Workspace
-            </Link>
-          ) : (
-            <Link href="/login" className={buttonVariants({ size: "sm" })}>
-              Return to Sign In
-            </Link>
-          )}
-          {session ? <LogoutButton variant="button" /> : null}
+          <div className="flex flex-wrap items-center gap-2">
+            {homeRoute ? (
+              <Link href={homeRoute} className={buttonVariants({ size: "sm" })}>
+                Go to My Workspace
+              </Link>
+            ) : (
+              <Link href="/login" className={buttonVariants({ size: "sm" })}>
+                Return to Sign In
+              </Link>
+            )}
+            {session && fromPath ? (
+              <RetryAccessButton targetPath={fromPath} />
+            ) : null}
+          </div>
+          <LogoutButton variant="button" />
         </CardFooter>
       </Card>
     </div>
