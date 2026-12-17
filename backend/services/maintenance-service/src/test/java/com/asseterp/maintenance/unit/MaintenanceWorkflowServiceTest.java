@@ -66,5 +66,26 @@ class MaintenanceWorkflowServiceTest {
         assertThatThrownBy(() -> service.approve(5L, "Approved", "manager-1"))
                 .isInstanceOf(ForbiddenOperationException.class);
     }
+
+    @Test
+    void blocksRepairWhenLatestApprovalIsRejectedDespiteEarlierApprovedRecord() {
+        MaintenanceRequest req = MaintenanceRequest.create(
+                "MNT-3", 10L, "AST-1", "cust-1", "Gearbox fault", MaintenancePriority.HIGH, true);
+        req.assignTechnician("tech-1");
+        req.markDiagnosed(true);
+
+        MaintenanceApproval newerRejected = MaintenanceApproval.createPending(req, "tech-1", "Resubmitted");
+        newerRejected.reject("manager-1", "Needs revised quote");
+        MaintenanceApproval olderApproved = MaintenanceApproval.createPending(req, "tech-1", "Initial");
+        olderApproved.approve("manager-1", "Earlier ok");
+
+        when(requestRepository.findById(3L)).thenReturn(Optional.of(req));
+        when(approvalRepository.findByMaintenanceRequestIdOrderByRequestedAtDesc(3L))
+                .thenReturn(java.util.List.of(newerRejected, olderApproved));
+
+        assertThatThrownBy(() -> service.recordWork(
+                3L, new RecordWorkDto("Proceeding anyway", null, null, null, BigDecimal.ZERO), "tech-1"))
+                .isInstanceOf(ResourceConflictException.class);
+    }
 }
 

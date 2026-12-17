@@ -85,6 +85,26 @@ class MaintenanceWorkflowIntegrationTest {
                 .andReturn();
         Number reqId = JsonPath.read(reqRes.getResponse().getContentAsString(), "$.data.id");
 
+        // 1b. Duplicate open maintenance request on same asset must be blocked
+        mockMvc.perform(post("/api/v1/maintenance/requests")
+                        .with(jwtFor("cust-1", "DEPARTMENT_CUSTODIAN"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"assetId":50,"problemDescription":"Duplicate report","priority":"MEDIUM","majorMaintenance":false}
+                                """))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.errorCode").value("OPEN_MAINTENANCE_EXISTS"));
+
+        // Cannot submit unassigned REQUESTED maintenance for approval
+        mockMvc.perform(post("/api/v1/maintenance/requests/" + reqId + "/submit-approval")
+                        .with(jwtFor("officer-1", "ASSET_OFFICER"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"remarks":"Premature"}
+                                """))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.errorCode").value("TECHNICIAN_NOT_ASSIGNED"));
+
         // 2. Asset Officer assigns Workshop Technician
         mockMvc.perform(patch("/api/v1/maintenance/requests/" + reqId + "/assign")
                         .with(jwtFor("officer-1", "ASSET_OFFICER"))
@@ -98,7 +118,17 @@ class MaintenanceWorkflowIntegrationTest {
         verify(assetServiceClient).transitionAssetStatus(
                 eq(50L), eq("UNDER_MAINTENANCE"), eq(null), any(), any());
 
-        // 3. Technician records inspection and major diagnosis
+        // 3. Other technicians cannot inspect/execute orders assigned to tech-1
+        mockMvc.perform(post("/api/v1/maintenance/requests/" + reqId + "/inspections")
+                        .with(jwtFor("tech-other", "WORKSHOP_TECHNICIAN"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"findings":"Unauthorized inspection","conditionAssessment":"GOOD","recommendation":"None"}
+                                """))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errorCode").value("WORK_ORDER_NOT_ASSIGNED_TO_TECHNICIAN"));
+
+        // Technician records inspection and major diagnosis
         mockMvc.perform(post("/api/v1/maintenance/requests/" + reqId + "/inspections")
                         .with(jwtFor("tech-1", "WORKSHOP_TECHNICIAN"))
                         .contentType(MediaType.APPLICATION_JSON)
@@ -172,6 +202,16 @@ class MaintenanceWorkflowIntegrationTest {
                                 {"workDescription":"Replaced transformer and tested","workResult":"Passed","laborCost":50.00}
                                 """))
                 .andExpect(status().isCreated());
+
+        // Other technician cannot consume parts or complete work order
+        mockMvc.perform(post("/api/v1/maintenance/requests/" + reqId + "/complete")
+                        .with(jwtFor("tech-other", "WORKSHOP_TECHNICIAN"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"completionNotes":"Attempt hijack","resultingAssetCondition":"GOOD"}
+                                """))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errorCode").value("WORK_ORDER_NOT_ASSIGNED_TO_TECHNICIAN"));
 
         mockMvc.perform(post("/api/v1/maintenance/requests/" + reqId + "/complete")
                         .with(jwtFor("tech-1", "WORKSHOP_TECHNICIAN"))
