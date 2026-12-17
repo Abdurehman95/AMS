@@ -26,7 +26,7 @@ import type {
   MaintenanceStatus,
 } from "@/entities/maintenance/model/maintenance.types";
 import { useAuth } from "@/features/authentication/hooks/use-auth";
-import { hasPermission } from "@/features/authentication/utils/roles";
+import { hasUserPermission } from "@/features/authentication/utils/roles";
 import { formatQueryError, resolveErrorMessage } from "@/features/dashboards/shared/format-error";
 import { maintenanceServiceClient } from "@/services/maintenance-service";
 import {
@@ -35,6 +35,10 @@ import {
 } from "@/shared/components/data-display/data-table";
 import { FeedbackBanner } from "@/shared/components/feedback/feedback-banner";
 import { FormField } from "@/shared/components/forms/form-field";
+import {
+  Pagination,
+  usePagination,
+} from "@/shared/components/pagination";
 import { WorkflowStatusBadge } from "@/shared/components/workflow/status-helpers";
 import {
   useAssetsQuery,
@@ -66,9 +70,7 @@ export function WorkshopOrdersWorkspace() {
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const { notify } = useToast();
-  const roles = user?.roles ?? [];
-
-  const canCreateRequest = hasPermission(roles, "MAINTENANCE_CREATE");
+  const canCreateRequest = hasUserPermission(user, "MAINTENANCE_CREATE");
 
   const [statusFilter, setStatusFilter] = useState<"ALL" | MaintenanceStatus>(
     "ALL",
@@ -77,6 +79,7 @@ export function WorkshopOrdersWorkspace() {
     "ALL" | MaintenancePriority
   >("ALL");
   const [onlyMine, setOnlyMine] = useState(false);
+  const { page, size: pageSize, setPage, setSize: setPageSize } = usePagination(10);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // Create request form (Asset Officer / Custodian)
@@ -90,8 +93,8 @@ export function WorkshopOrdersWorkspace() {
     status: statusFilter === "ALL" ? undefined : statusFilter,
     priority: priorityFilter === "ALL" ? undefined : priorityFilter,
     technician: onlyMine && user?.id ? user.id : undefined,
-    page: 0,
-    size: 40,
+    page,
+    size: pageSize,
   });
 
   const assetsQuery = useAssetsQuery(
@@ -99,7 +102,10 @@ export function WorkshopOrdersWorkspace() {
     canCreateRequest,
   );
   const eligibleAssets = (assetsQuery.data?.content ?? []).filter(
-    (a) => a.status !== "DISPOSED" && a.status !== "PENDING_DISPOSAL",
+    (a) =>
+      a.status === "REGISTERED" ||
+      a.status === "AVAILABLE" ||
+      a.status === "ASSIGNED",
   );
 
   const handleCreate = async (event: FormEvent) => {
@@ -300,7 +306,10 @@ export function WorkshopOrdersWorkspace() {
                 <input
                   type="checkbox"
                   checked={onlyMine}
-                  onChange={(e) => setOnlyMine(e.target.checked)}
+                  onChange={(e) => {
+                    setOnlyMine(e.target.checked);
+                    setPage(0);
+                  }}
                 />
                 <span>Assigned to me</span>
               </label>
@@ -310,9 +319,10 @@ export function WorkshopOrdersWorkspace() {
           <div className="flex flex-wrap gap-2">
             <Select
               value={statusFilter}
-              onValueChange={(v) =>
-                setStatusFilter(v as "ALL" | MaintenanceStatus)
-              }
+              onValueChange={(v) => {
+                setStatusFilter(v as "ALL" | MaintenanceStatus);
+                setPage(0);
+              }}
             >
               <SelectTrigger className="w-52">
                 <SelectValue />
@@ -329,9 +339,10 @@ export function WorkshopOrdersWorkspace() {
 
             <Select
               value={priorityFilter}
-              onValueChange={(v) =>
-                setPriorityFilter(v as "ALL" | MaintenancePriority)
-              }
+              onValueChange={(v) => {
+                setPriorityFilter(v as "ALL" | MaintenancePriority);
+                setPage(0);
+              }}
             >
               <SelectTrigger className="w-40">
                 <SelectValue />
@@ -347,7 +358,7 @@ export function WorkshopOrdersWorkspace() {
             </Select>
           </div>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-4">
           <DataTable
             columns={columns}
             data={requestsQuery.data?.content ?? []}
@@ -359,6 +370,16 @@ export function WorkshopOrdersWorkspace() {
             onRetry={() => void requestsQuery.refetch()}
             emptyTitle="No internal maintenance requests found"
             emptyDescription="No workshop orders match the current filter."
+          />
+          <Pagination
+            page={page}
+            pageSize={pageSize}
+            totalPages={requestsQuery.data?.totalPages ?? 0}
+            totalElements={requestsQuery.data?.totalElements ?? 0}
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
+            itemLabel="work orders"
+            isLoading={requestsQuery.isFetching}
           />
         </CardContent>
       </Card>

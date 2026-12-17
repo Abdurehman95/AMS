@@ -34,7 +34,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import type { AssetCondition } from "@/entities/asset/model/asset.types";
 import { useAuth } from "@/features/authentication/hooks/use-auth";
-import { hasPermission } from "@/features/authentication/utils/roles";
+import { hasUserPermission } from "@/features/authentication/utils/roles";
 import { resolveErrorMessage } from "@/features/dashboards/shared/format-error";
 import { maintenanceServiceClient } from "@/services/maintenance-service";
 import { ErrorState } from "@/shared/components/feedback/error-state";
@@ -64,11 +64,9 @@ export function MaintenanceRequestDetail({ requestId }: { requestId: number }) {
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const { notify } = useToast();
-  const roles = user?.roles ?? [];
-
-  const canAssign = hasPermission(roles, "MAINTENANCE_ASSIGN");
-  const canWork = hasPermission(roles, "MAINTENANCE_WORK");
-  const canSubmitApproval = hasPermission(roles, "MAINTENANCE_SUBMIT_APPROVAL");
+  const canAssign = hasUserPermission(user, "MAINTENANCE_ASSIGN");
+  const canWork = hasUserPermission(user, "MAINTENANCE_WORK");
+  const canSubmitApproval = hasUserPermission(user, "MAINTENANCE_SUBMIT_APPROVAL");
   const canCancel = canAssign || canWork;
 
   const requestQuery = useMaintenanceRequestQuery(requestId);
@@ -140,10 +138,13 @@ export function MaintenanceRequestDetail({ requestId }: { requestId: number }) {
   const [updatingStatus, setUpdatingStatus] = useState(false);
 
   const invalidateAll = async () => {
-    await queryClient.invalidateQueries({
-      queryKey: ["dashboard", "maintenance"],
-    });
-    await queryClient.invalidateQueries({ queryKey: ["dashboard", "assets"] });
+    await Promise.all([
+      queryClient.invalidateQueries({
+        queryKey: ["dashboard", "maintenance"],
+      }),
+      queryClient.invalidateQueries({ queryKey: ["dashboard", "assets"] }),
+      queryClient.invalidateQueries({ queryKey: ["dashboard", "asset"] }),
+    ]);
   };
 
   if (requestQuery.isLoading) {
@@ -414,7 +415,7 @@ export function MaintenanceRequestDetail({ requestId }: { requestId: number }) {
       notify({
         tone: "success",
         title: "Maintenance completed",
-        description: `${req.requestReference} marked COMPLETED and asset returned to AVAILABLE (${resultingCondition}).`,
+        description: `${req.requestReference} marked COMPLETED and asset status restored (${resultingCondition}).`,
       });
       await invalidateAll();
     } catch (err) {
@@ -434,14 +435,14 @@ export function MaintenanceRequestDetail({ requestId }: { requestId: number }) {
         : req.status === "APPROVAL_REJECTED"
           ? "Major repair approval was rejected. Review diagnosis or submit a revised approval / cancel request."
           : req.status === "COMPLETED"
-            ? "Maintenance completed and asset returned to AVAILABLE pool."
+            ? "Maintenance completed and asset restored to ASSIGNED (if in custody) or AVAILABLE."
             : req.status === "CANCELLED"
               ? "Maintenance request cancelled."
               : req.majorMaintenance && !hasApprovedApproval
                 ? "Record inspection/diagnosis and submit for Authorized Manager approval before work execution."
                 : workCount === 0
                   ? "Workshop Technician records inspection, diagnosis, and at least one repair work record."
-                  : "Record additional parts/work or complete maintenance to return the asset to AVAILABLE.";
+                  : "Record additional parts/work or complete maintenance to restore asset availability.";
 
   return (
     <div className="space-y-6">
@@ -1000,7 +1001,7 @@ export function MaintenanceRequestDetail({ requestId }: { requestId: number }) {
               <span>Complete Internal Maintenance</span>
             </CardTitle>
             <CardDescription>
-              Requires at least 1 repair work record ({workCount} logged). Marks request `COMPLETED` and transitions asset back to `AVAILABLE`.
+              Requires at least 1 repair work record ({workCount} logged). Marks request `COMPLETED` and restores asset to `ASSIGNED` (if in custody) or `AVAILABLE`.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
@@ -1040,7 +1041,7 @@ export function MaintenanceRequestDetail({ requestId }: { requestId: number }) {
             </div>
             <ConfirmationDialog
               title={`Complete maintenance ${req.requestReference}?`}
-              description="Completing finalizes the repair order and restores the asset status to AVAILABLE."
+              description="Completing finalizes the repair order and restores the asset status to ASSIGNED (when under active custody) or AVAILABLE."
               confirmLabel="Complete Maintenance"
               onConfirm={() => void handleComplete()}
               trigger={

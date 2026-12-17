@@ -30,6 +30,10 @@ import { ResponsiveCardGrid } from "@/shared/components/data-display/responsive-
 import { StatusBadge } from "@/shared/components/data-display/status-badge";
 import { FilterToolbar } from "@/shared/components/forms/filter-toolbar";
 import {
+  Pagination,
+  usePagination,
+} from "@/shared/components/pagination";
+import {
   useAssetsQuery,
   useMaintenanceRequestsQuery,
   useSparePartsQuery,
@@ -117,16 +121,21 @@ export function WorkshopDashboard({
   const [priorityFilter, setPriorityFilter] = useState<
     "ALL" | MaintenancePriority
   >("ALL");
+  const ordersPagination = usePagination(10);
+  const partsPagination = usePagination(10);
 
   const allRequestsQuery = useMaintenanceRequestsQuery({ page: 0, size: 100 });
   const filteredRequestsQuery = useMaintenanceRequestsQuery({
     status: statusFilter === "ALL" ? undefined : statusFilter,
     priority: priorityFilter === "ALL" ? undefined : priorityFilter,
     technician: scope === "MINE" ? technicianSubjectId : undefined,
-    page: 0,
-    size: 25,
+    page: ordersPagination.page,
+    size: ordersPagination.size,
   });
-  const sparePartsQuery = useSparePartsQuery({ page: 0, size: 15 });
+  const sparePartsQuery = useSparePartsQuery({
+    page: partsPagination.page,
+    size: partsPagination.size,
+  });
   const underMaintAssetsQuery = useAssetsQuery({
     status: "UNDER_MAINTENANCE",
     page: 0,
@@ -178,6 +187,7 @@ export function WorkshopDashboard({
       value: inProgress,
       description: "Active internal workshop jobs",
       icon: <Wrench className="size-4" aria-hidden="true" />,
+      accent: "orange",
       href: "#work-orders",
     },
     {
@@ -224,7 +234,7 @@ export function WorkshopDashboard({
         />
       </ResponsiveCardGrid>
 
-      <div id="work-orders" className="scroll-mt-20">
+      <div id="work-orders" className="space-y-3 scroll-mt-20">
         <WorkOrdersTableWidget
           title="Internal Workshop Orders & Requests"
           description="Filter maintenance requests by status, priority, or assignment."
@@ -236,7 +246,10 @@ export function WorkshopDashboard({
             <FilterToolbar>
               <Tabs
                 value={scope}
-                onValueChange={(v) => setScope(v as "ALL" | "MINE")}
+                onValueChange={(v) => {
+                  setScope(v as "ALL" | "MINE");
+                  ordersPagination.resetPage();
+                }}
               >
                 <TabsList>
                   <TabsTrigger value="ALL">All Workshop Requests</TabsTrigger>
@@ -246,9 +259,10 @@ export function WorkshopDashboard({
 
               <Select
                 value={statusFilter}
-                onValueChange={(v) =>
-                  setStatusFilter((v ?? "ALL") as "ALL" | MaintenanceStatus)
-                }
+                onValueChange={(v) => {
+                  setStatusFilter((v ?? "ALL") as "ALL" | MaintenanceStatus);
+                  ordersPagination.resetPage();
+                }}
               >
                 <SelectTrigger aria-label="Filter workshop status" className="w-44">
                   <SelectValue placeholder="All statuses" />
@@ -265,9 +279,10 @@ export function WorkshopDashboard({
 
               <Select
                 value={priorityFilter}
-                onValueChange={(v) =>
-                  setPriorityFilter((v ?? "ALL") as "ALL" | MaintenancePriority)
-                }
+                onValueChange={(v) => {
+                  setPriorityFilter((v ?? "ALL") as "ALL" | MaintenancePriority);
+                  ordersPagination.resetPage();
+                }}
               >
                 <SelectTrigger aria-label="Filter priority" className="w-40">
                   <SelectValue placeholder="All priorities" />
@@ -284,6 +299,16 @@ export function WorkshopDashboard({
             </FilterToolbar>
           }
         />
+        <Pagination
+          page={ordersPagination.page}
+          pageSize={ordersPagination.size}
+          totalPages={filteredRequestsQuery.data?.totalPages ?? 0}
+          totalElements={filteredRequestsQuery.data?.totalElements ?? 0}
+          onPageChange={ordersPagination.setPage}
+          onPageSizeChange={ordersPagination.setSize}
+          itemLabel="work orders"
+          isLoading={filteredRequestsQuery.isFetching}
+        />
       </div>
 
       <ResponsiveCardGrid columns={2}>
@@ -295,7 +320,7 @@ export function WorkshopDashboard({
                 Internal spare part availability from /api/v1/maintenance/spare-parts.
               </CardDescription>
             </CardHeader>
-            <CardContent>
+            <CardContent className="space-y-4">
               <DataTable
                 columns={SPARE_PART_COLUMNS}
                 data={sparePartsQuery.data?.content ?? []}
@@ -306,6 +331,16 @@ export function WorkshopDashboard({
                 emptyTitle="No spare parts available"
                 emptyDescription="Internal workshop spare part stock records will appear here."
                 caption="Workshop spare parts"
+              />
+              <Pagination
+                page={partsPagination.page}
+                pageSize={partsPagination.size}
+                totalPages={sparePartsQuery.data?.totalPages ?? 0}
+                totalElements={sparePartsQuery.data?.totalElements ?? 0}
+                onPageChange={partsPagination.setPage}
+                onPageSizeChange={partsPagination.setSize}
+                itemLabel="spare parts"
+                isLoading={sparePartsQuery.isFetching}
               />
             </CardContent>
           </Card>
