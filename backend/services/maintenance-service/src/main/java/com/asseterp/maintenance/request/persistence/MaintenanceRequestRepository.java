@@ -1,6 +1,8 @@
 package com.asseterp.maintenance.request.persistence;
 
 import com.asseterp.maintenance.request.domain.MaintenanceRequest;
+import com.asseterp.maintenance.request.domain.MaintenanceStatus;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -12,6 +14,8 @@ public interface MaintenanceRequestRepository
     Optional<MaintenanceRequest> findByRequestReferenceIgnoreCase(String requestReference);
 
     boolean existsByRequestReferenceIgnoreCase(String requestReference);
+
+    boolean existsByAssetIdAndStatusNotIn(Long assetId, Collection<MaintenanceStatus> statuses);
 
     List<MaintenanceRequest> findByAssetIdOrderByRequestDateDesc(Long assetId);
 }

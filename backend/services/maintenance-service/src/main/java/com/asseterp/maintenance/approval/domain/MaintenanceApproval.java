@@ -79,6 +79,14 @@ public class MaintenanceApproval extends AuditableEntity {
         this.approvalRemarks = Objects.requireNonNull(remarks, "remarks").trim();
     }
 
+    public void cancel(String reason) {
+        this.approvalStatus = ApprovalStatus.REJECTED;
+        this.decidedAt = Instant.now();
+        this.approvalRemarks = reason != null && !reason.isBlank()
+                ? reason.trim()
+                : "Cancelled with maintenance request";
+    }
+
     public Long getId() {
         return id;
     }
