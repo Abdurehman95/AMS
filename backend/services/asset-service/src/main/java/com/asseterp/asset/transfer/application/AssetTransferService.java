@@ -18,6 +18,7 @@ import com.asseterp.asset.transfer.domain.TransferStatus;
 import com.asseterp.asset.transfer.persistence.AssetTransferRequestRepository;
 import com.asseterp.asset.user.application.UserAccountSyncService;
 import com.asseterp.asset.user.domain.UserAccount;
+import com.asseterp.asset.user.domain.UserAccountStatus;
 import com.asseterp.common.error.BusinessRuleException;
 import com.asseterp.common.error.ForbiddenOperationException;
 import com.asseterp.common.error.ResourceConflictException;
@@ -72,7 +73,10 @@ public class AssetTransferService {
         Asset asset = assetRepository.findByIdForUpdate(request.assetId())
                 .orElseThrow(() -> new ResourceNotFoundException("Asset not found: " + request.assetId()));
 
-        if (asset.getStatus() == AssetStatus.DISPOSED || asset.getStatus() == AssetStatus.PENDING_DISPOSAL) {
+        if (asset.getStatus() == AssetStatus.DISPOSED
+                || asset.getStatus() == AssetStatus.PENDING_DISPOSAL
+                || asset.getStatus() == AssetStatus.UNDER_MAINTENANCE
+                || asset.getStatus() == AssetStatus.UNAVAILABLE) {
             throw new ResourceConflictException(
                     "ASSET_NOT_TRANSFERABLE",
                     "Asset with status " + asset.getStatus() + " cannot be transferred.");
@@ -110,6 +114,15 @@ public class AssetTransferService {
                     "TRANSFER_SAME_DEPARTMENT",
                     HttpStatus.UNPROCESSABLE_ENTITY,
                     "Destination department must differ from source department.");
+        }
+        UserAccount targetCustodian = userAccountSyncService
+                .findBySubject(request.toCustodianSubjectId().trim())
+                .orElse(null);
+        if (targetCustodian != null && targetCustodian.getStatus() == UserAccountStatus.INACTIVE) {
+            throw new BusinessRuleException(
+                    "CUSTODIAN_INACTIVE",
+                    HttpStatus.UNPROCESSABLE_ENTITY,
+                    "Destination custodian account is inactive and cannot receive transfers.");
         }
 
         AssetTransferRequest saved = transferRepository.saveAndFlush(AssetTransferRequest.submit(
@@ -176,6 +189,14 @@ public class AssetTransferService {
 
         Asset asset = assetRepository.findByIdForUpdate(transfer.getAsset().getId())
                 .orElseThrow(() -> new ResourceNotFoundException("Asset not found: " + transfer.getAsset().getId()));
+        if (asset.getStatus() == AssetStatus.DISPOSED
+                || asset.getStatus() == AssetStatus.PENDING_DISPOSAL
+                || asset.getStatus() == AssetStatus.UNDER_MAINTENANCE
+                || asset.getStatus() == AssetStatus.UNAVAILABLE) {
+            throw new ResourceConflictException(
+                    "ASSET_NOT_TRANSFERABLE",
+                    "Asset with status " + asset.getStatus() + " cannot complete transfer processing.");
+        }
 
         AssetAssignment currentAssignment = assignmentRepository
                 .findFirstByAssetIdAndStatusIn(
@@ -196,6 +217,12 @@ public class AssetTransferService {
         }
         UserAccount toCustodianUser = userAccountSyncService
                 .findBySubject(transfer.getToCustodianSubjectId()).orElse(null);
+        if (toCustodianUser != null && toCustodianUser.getStatus() == UserAccountStatus.INACTIVE) {
+            throw new BusinessRuleException(
+                    "CUSTODIAN_INACTIVE",
+                    HttpStatus.UNPROCESSABLE_ENTITY,
+                    "Destination custodian account is inactive and cannot receive transfers.");
+        }
 
         AssetAssignment nextAssignment = AssetAssignment.createPending(
                 asset,

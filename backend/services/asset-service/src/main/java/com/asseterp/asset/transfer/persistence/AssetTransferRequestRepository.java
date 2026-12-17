@@ -25,12 +25,15 @@ public interface AssetTransferRequestRepository extends JpaRepository<AssetTrans
             SELECT tr FROM AssetTransferRequest tr
             WHERE (:assetId IS NULL OR tr.asset.id = :assetId)
               AND (:status IS NULL OR tr.status = :status)
-              AND (:requestedBy IS NULL OR tr.requestedBySubjectId = :requestedBy)
+              AND (:custodianSubject IS NULL
+                   OR tr.requestedBySubjectId = :custodianSubject
+                   OR tr.fromCustodianSubjectId = :custodianSubject
+                   OR tr.toCustodianSubjectId = :custodianSubject)
             """)
     Page<AssetTransferRequest> search(
             @Param("assetId") Long assetId,
             @Param("status") TransferStatus status,
-            @Param("requestedBy") String requestedBy,
+            @Param("custodianSubject") String custodianSubject,
             Pageable pageable);
 }
 
