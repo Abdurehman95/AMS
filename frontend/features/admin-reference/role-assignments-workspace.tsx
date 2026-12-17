@@ -57,6 +57,10 @@ import { LoadingState } from "@/shared/components/feedback/loading-state";
 import { FormField } from "@/shared/components/forms/form-field";
 import { SearchInput } from "@/shared/components/forms/search-input";
 import { ConfirmationDialog } from "@/shared/components/overlays/confirmation-dialog";
+import {
+  Pagination,
+  usePagination,
+} from "@/shared/components/pagination";
 import { WorkflowStatusBadge } from "@/shared/components/workflow/status-helpers";
 import { ROLE_PERMISSIONS } from "@/shared/constants/permissions";
 import { APPLICATION_ROLES, ROLE_LABELS } from "@/shared/constants/roles";
@@ -98,6 +102,7 @@ export function RoleAssignmentsWorkspace({
     initialUserId || user?.id || "",
   );
   const [refreshingSession, setRefreshingSession] = useState(false);
+  const activityPagination = usePagination(10);
 
   const usersQuery = useQuery({
     queryKey: ["admin", "keycloak", "users"],
@@ -110,12 +115,18 @@ export function RoleAssignmentsWorkspace({
   });
 
   const userActivityQuery = useQuery({
-    queryKey: ["admin", "user-role-audit", activeSubject],
+    queryKey: [
+      "admin",
+      "user-role-audit",
+      activeSubject,
+      activityPagination.page,
+      activityPagination.size,
+    ],
     queryFn: async () =>
       (
         await reportingServiceClient.getUserAuditActivity(activeSubject, {
-          page: 0,
-          size: 20,
+          page: activityPagination.page,
+          size: activityPagination.size,
         })
       ).data,
     enabled: activeSubject.trim().length > 0,
@@ -295,6 +306,7 @@ export function RoleAssignmentsWorkspace({
   const handleLookup = (e: FormEvent) => {
     e.preventDefault();
     if (!subjectInput.trim()) return;
+    activityPagination.resetPage();
     setActiveSubject(subjectInput.trim());
   };
 
@@ -745,6 +757,7 @@ export function RoleAssignmentsWorkspace({
                   onValueChange={(val) => {
                     if (val) {
                       setSubjectInput(val);
+                      activityPagination.resetPage();
                       setActiveSubject(val);
                     }
                   }}
@@ -783,20 +796,32 @@ export function RoleAssignmentsWorkspace({
           </form>
 
           {activeSubject ? (
-            <DataTable
-              columns={columns}
-              data={userActivityQuery.data?.content ?? []}
-              rowKey={(row) => String(row.id)}
-              loading={userActivityQuery.isLoading}
-              error={
-                userActivityQuery.isError
-                  ? resolveErrorMessage(userActivityQuery.error)
-                  : null
-              }
-              onRetry={() => void userActivityQuery.refetch()}
-              emptyTitle="No recorded actions for subject"
-              emptyDescription={`No audit trail entries matched subject ${activeSubject}.`}
-            />
+            <div className="space-y-3">
+              <DataTable
+                columns={columns}
+                data={userActivityQuery.data?.content ?? []}
+                rowKey={(row) => String(row.id)}
+                loading={userActivityQuery.isLoading}
+                error={
+                  userActivityQuery.isError
+                    ? resolveErrorMessage(userActivityQuery.error)
+                    : null
+                }
+                onRetry={() => void userActivityQuery.refetch()}
+                emptyTitle="No recorded actions for subject"
+                emptyDescription={`No audit trail entries matched subject ${activeSubject}.`}
+              />
+              <Pagination
+                page={activityPagination.page}
+                pageSize={activityPagination.size}
+                totalPages={userActivityQuery.data?.totalPages ?? 0}
+                totalElements={userActivityQuery.data?.totalElements ?? 0}
+                onPageChange={activityPagination.setPage}
+                onPageSizeChange={activityPagination.setSize}
+                itemLabel="activity events"
+                isLoading={userActivityQuery.isFetching}
+              />
+            </div>
           ) : null}
         </CardContent>
       </Card>

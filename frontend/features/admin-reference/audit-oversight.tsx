@@ -15,7 +15,7 @@ import {
 import { Input } from "@/components/ui/input";
 import type { AuditLog } from "@/entities/reporting/model/reporting.types";
 import { useAuth } from "@/features/authentication/hooks/use-auth";
-import { hasPermission } from "@/features/authentication/utils/roles";
+import { hasUserPermission } from "@/features/authentication/utils/roles";
 import {
   formatQueryError,
   formatTimestamp,
@@ -26,15 +26,16 @@ import {
   type DataTableColumn,
 } from "@/shared/components/data-display/data-table";
 import { FormField } from "@/shared/components/forms/form-field";
+import {
+  Pagination,
+  usePagination,
+} from "@/shared/components/pagination";
 import { WorkflowStatusBadge } from "@/shared/components/workflow/status-helpers";
 import { useAuditLogsQuery } from "@/shared/hooks/use-dashboard-queries";
 
 export function AuditOversightExplorer() {
   const { user } = useAuth();
-  const canQueryUserTrail = hasPermission(
-    user?.roles ?? [],
-    "AUDIT_USER_TRAIL_VIEW",
-  );
+  const canQueryUserTrail = hasUserPermission(user, "AUDIT_USER_TRAIL_VIEW");
 
   const [serviceName, setServiceName] = useState("");
   const [entityType, setEntityType] = useState("");
@@ -43,7 +44,8 @@ export function AuditOversightExplorer() {
   const [performedBy, setPerformedBy] = useState("");
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
-  const [page, setPage] = useState(0);
+  const { page, size: pageSize, setPage, setSize: setPageSize } = usePagination(10);
+  const userTrailPagination = usePagination(10);
   const [selectedEvent, setSelectedEvent] = useState<AuditLog | null>(null);
 
   const [userLookupInput, setUserLookupInput] = useState("");
@@ -58,16 +60,26 @@ export function AuditOversightExplorer() {
     fromTimestamp: fromDate ? `${fromDate}T00:00:00Z` : undefined,
     toTimestamp: toDate ? `${toDate}T23:59:59Z` : undefined,
     page,
-    size: 20,
+    size: pageSize,
   });
 
   const userTrailQuery = useQuery({
-    queryKey: ["dashboard", "audit", "user-trail", activeUserTrailSubject],
+    queryKey: [
+      "dashboard",
+      "audit",
+      "user-trail",
+      activeUserTrailSubject,
+      userTrailPagination.page,
+      userTrailPagination.size,
+    ],
     queryFn: async () =>
       (
         await reportingServiceClient.getUserAuditActivity(
           activeUserTrailSubject,
-          { page: 0, size: 25 },
+          {
+            page: userTrailPagination.page,
+            size: userTrailPagination.size,
+          },
         )
       ).data,
     enabled: canQueryUserTrail && activeUserTrailSubject.trim().length > 0,
@@ -241,33 +253,16 @@ export function AuditOversightExplorer() {
             emptyDescription="Adjust filters or perform operations in Asset, Maintenance, or Reporting services."
           />
 
-          {totalPages > 1 ? (
-            <div className="flex items-center justify-between text-xs text-muted-foreground">
-              <span>
-                Page {page + 1} of {totalPages} ({logsQuery.data?.totalElements ?? 0} total events)
-              </span>
-              <div className="flex gap-2">
-                <Button
-                  type="button"
-                  size="xs"
-                  variant="outline"
-                  disabled={page === 0}
-                  onClick={() => setPage((p) => Math.max(0, p - 1))}
-                >
-                  Previous
-                </Button>
-                <Button
-                  type="button"
-                  size="xs"
-                  variant="outline"
-                  disabled={page + 1 >= totalPages}
-                  onClick={() => setPage((p) => p + 1)}
-                >
-                  Next
-                </Button>
-              </div>
-            </div>
-          ) : null}
+          <Pagination
+            page={page}
+            pageSize={pageSize}
+            totalPages={totalPages}
+            totalElements={logsQuery.data?.totalElements ?? 0}
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
+            itemLabel="audit events"
+            isLoading={logsQuery.isFetching}
+          />
         </CardContent>
       </Card>
 
@@ -357,29 +352,42 @@ export function AuditOversightExplorer() {
               <Button
                 type="button"
                 disabled={!userLookupInput.trim()}
-                onClick={() =>
-                  setActiveUserTrailSubject(userLookupInput.trim())
-                }
+                onClick={() => {
+                  userTrailPagination.resetPage();
+                  setActiveUserTrailSubject(userLookupInput.trim());
+                }}
               >
                 Query User Activity
               </Button>
             </div>
 
             {activeUserTrailSubject ? (
-              <DataTable
-                columns={auditColumns}
-                data={userTrailQuery.data?.content ?? []}
-                rowKey={(row) => `user-${row.id}`}
-                loading={userTrailQuery.isLoading}
-                error={
-                  userTrailQuery.isError
-                    ? formatQueryError(userTrailQuery.error)
-                    : null
-                }
-                onRetry={() => void userTrailQuery.refetch()}
-                emptyTitle="No activity recorded for user"
-                emptyDescription={`No audit entries found for subject ${activeUserTrailSubject}.`}
-              />
+              <div className="space-y-3">
+                <DataTable
+                  columns={auditColumns}
+                  data={userTrailQuery.data?.content ?? []}
+                  rowKey={(row) => `user-${row.id}`}
+                  loading={userTrailQuery.isLoading}
+                  error={
+                    userTrailQuery.isError
+                      ? formatQueryError(userTrailQuery.error)
+                      : null
+                  }
+                  onRetry={() => void userTrailQuery.refetch()}
+                  emptyTitle="No activity recorded for user"
+                  emptyDescription={`No audit entries found for subject ${activeUserTrailSubject}.`}
+                />
+                <Pagination
+                  page={userTrailPagination.page}
+                  pageSize={userTrailPagination.size}
+                  totalPages={userTrailQuery.data?.totalPages ?? 0}
+                  totalElements={userTrailQuery.data?.totalElements ?? 0}
+                  onPageChange={userTrailPagination.setPage}
+                  onPageSizeChange={userTrailPagination.setSize}
+                  itemLabel="user audit events"
+                  isLoading={userTrailQuery.isFetching}
+                />
+              </div>
             ) : null}
           </CardContent>
         </Card>

@@ -17,7 +17,7 @@ import { Textarea } from "@/components/ui/textarea";
 import type { AssetCategory } from "@/entities/asset/model/asset.types";
 import type { Department } from "@/entities/department/model/department.types";
 import { useAuth } from "@/features/authentication/hooks/use-auth";
-import { hasPermission } from "@/features/authentication/utils/roles";
+import { hasUserPermission } from "@/features/authentication/utils/roles";
 import { resolveErrorMessage as formatQueryError } from "@/features/dashboards/shared/format-error";
 import { assetServiceClient } from "@/services/asset-service";
 import {
@@ -30,6 +30,10 @@ import { FormField } from "@/shared/components/forms/form-field";
 import { SearchInput } from "@/shared/components/forms/search-input";
 import { ConfirmationDialog } from "@/shared/components/overlays/confirmation-dialog";
 import {
+  Pagination,
+  usePagination,
+} from "@/shared/components/pagination";
+import {
   dashboardQueryKeys,
   useCategoriesQuery,
   useDepartmentsQuery,
@@ -40,24 +44,24 @@ export function OrganizationManager() {
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const { notify } = useToast();
-  const roles = user?.roles ?? [];
-
-  const canManage = hasPermission(roles, "DEPARTMENT_CATEGORY_MANAGE");
-  const canDeactivate = hasPermission(roles, "DEPARTMENT_CATEGORY_DEACTIVATE");
+  const canManage = hasUserPermission(user, "DEPARTMENT_CATEGORY_MANAGE");
+  const canDeactivate = hasUserPermission(user, "DEPARTMENT_CATEGORY_DEACTIVATE");
 
   const [deptSearch, setDeptSearch] = useState("");
   const [catSearch, setCatSearch] = useState("");
+  const deptPagination = usePagination(10);
+  const catPagination = usePagination(10);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const departmentsQuery = useDepartmentsQuery({
     query: deptSearch.trim() || undefined,
-    page: 0,
-    size: 50,
+    page: deptPagination.page,
+    size: deptPagination.size,
   });
   const categoriesQuery = useCategoriesQuery({
     query: catSearch.trim() || undefined,
-    page: 0,
-    size: 50,
+    page: catPagination.page,
+    size: catPagination.size,
   });
 
   // Department form state
@@ -445,18 +449,21 @@ export function OrganizationManager() {
               </div>
               <SearchInput
                 value={deptSearch}
-                onChange={setDeptSearch}
+                onChange={(value) => {
+                  setDeptSearch(value);
+                  deptPagination.resetPage();
+                }}
                 placeholder="Search code or name..."
                 className="w-full sm:w-64"
               />
             </CardHeader>
-            <CardContent>
+            <CardContent className="space-y-4">
               <DataTable
                 columns={departmentColumns}
                 data={departmentsQuery.data?.content ?? []}
                 rowKey={(row) => String(row.id)}
-                isLoading={departmentsQuery.isLoading}
-                errorMessage={
+                loading={departmentsQuery.isLoading}
+                error={
                   departmentsQuery.isError
                     ? formatQueryError(departmentsQuery.error)
                     : null
@@ -464,6 +471,16 @@ export function OrganizationManager() {
                 onRetry={() => void departmentsQuery.refetch()}
                 emptyTitle="No departments found"
                 emptyDescription="Create a department above to enable asset custody assignments."
+              />
+              <Pagination
+                page={deptPagination.page}
+                pageSize={deptPagination.size}
+                totalPages={departmentsQuery.data?.totalPages ?? 0}
+                totalElements={departmentsQuery.data?.totalElements ?? 0}
+                onPageChange={deptPagination.setPage}
+                onPageSizeChange={deptPagination.setSize}
+                itemLabel="departments"
+                isLoading={departmentsQuery.isFetching}
               />
             </CardContent>
           </Card>
@@ -553,18 +570,21 @@ export function OrganizationManager() {
               </div>
               <SearchInput
                 value={catSearch}
-                onChange={setCatSearch}
+                onChange={(value) => {
+                  setCatSearch(value);
+                  catPagination.resetPage();
+                }}
                 placeholder="Search category..."
                 className="w-full sm:w-64"
               />
             </CardHeader>
-            <CardContent>
+            <CardContent className="space-y-4">
               <DataTable
                 columns={categoryColumns}
                 data={categoriesQuery.data?.content ?? []}
                 rowKey={(row) => String(row.id)}
-                isLoading={categoriesQuery.isLoading}
-                errorMessage={
+                loading={categoriesQuery.isLoading}
+                error={
                   categoriesQuery.isError
                     ? formatQueryError(categoriesQuery.error)
                     : null
@@ -572,6 +592,16 @@ export function OrganizationManager() {
                 onRetry={() => void categoriesQuery.refetch()}
                 emptyTitle="No asset categories found"
                 emptyDescription="Create an active category before registering fixed assets."
+              />
+              <Pagination
+                page={catPagination.page}
+                pageSize={catPagination.size}
+                totalPages={categoriesQuery.data?.totalPages ?? 0}
+                totalElements={categoriesQuery.data?.totalElements ?? 0}
+                onPageChange={catPagination.setPage}
+                onPageSizeChange={catPagination.setSize}
+                itemLabel="categories"
+                isLoading={categoriesQuery.isFetching}
               />
             </CardContent>
           </Card>

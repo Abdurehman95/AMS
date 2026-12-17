@@ -22,7 +22,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import type { AssetCategory } from "@/entities/asset/model/asset.types";
 import { useAuth } from "@/features/authentication/hooks/use-auth";
-import { hasPermission } from "@/features/authentication/utils/roles";
+import { hasUserPermission } from "@/features/authentication/utils/roles";
 import { resolveErrorMessage } from "@/features/dashboards/shared/format-error";
 import { assetServiceClient } from "@/services/asset-service";
 import {
@@ -34,6 +34,10 @@ import { FeedbackBanner } from "@/shared/components/feedback/feedback-banner";
 import { FormField } from "@/shared/components/forms/form-field";
 import { SearchInput } from "@/shared/components/forms/search-input";
 import { ConfirmationDialog } from "@/shared/components/overlays/confirmation-dialog";
+import {
+  Pagination,
+  usePagination,
+} from "@/shared/components/pagination";
 import { useCategoriesQuery } from "@/shared/hooks/use-dashboard-queries";
 import { useToast } from "@/shared/providers/ToastProvider";
 
@@ -41,14 +45,12 @@ export function ClassificationsWorkspace() {
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const { notify } = useToast();
-  const roles = user?.roles ?? [];
-
-  const canManage = hasPermission(roles, "DEPARTMENT_CATEGORY_MANAGE");
-  const canDeactivate = hasPermission(roles, "DEPARTMENT_CATEGORY_DEACTIVATE");
+  const canManage = hasUserPermission(user, "DEPARTMENT_CATEGORY_MANAGE");
+  const canDeactivate = hasUserPermission(user, "DEPARTMENT_CATEGORY_DEACTIVATE");
 
   const [search, setSearch] = useState("");
   const [activeFilter, setActiveFilter] = useState<"ALL" | "ACTIVE" | "INACTIVE">("ALL");
-  const [page, setPage] = useState(0);
+  const { page, size: pageSize, setPage, setSize: setPageSize } = usePagination(10);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const [editingCat, setEditingCat] = useState<AssetCategory | null>(null);
@@ -61,7 +63,7 @@ export function ClassificationsWorkspace() {
     query: search.trim() || undefined,
     active: activeFilter === "ALL" ? undefined : activeFilter === "ACTIVE",
     page,
-    size: 15,
+    size: pageSize,
   });
 
   const resetForm = () => {
@@ -334,33 +336,16 @@ export function ClassificationsWorkspace() {
             emptyDescription="Create an active asset classification above."
           />
 
-          {totalPages > 1 ? (
-            <div className="flex items-center justify-between text-xs text-muted-foreground">
-              <span>
-                Page {page + 1} of {totalPages}
-              </span>
-              <div className="flex gap-2">
-                <Button
-                  type="button"
-                  size="xs"
-                  variant="outline"
-                  disabled={page === 0}
-                  onClick={() => setPage((p) => Math.max(0, p - 1))}
-                >
-                  Previous
-                </Button>
-                <Button
-                  type="button"
-                  size="xs"
-                  variant="outline"
-                  disabled={page + 1 >= totalPages}
-                  onClick={() => setPage((p) => p + 1)}
-                >
-                  Next
-                </Button>
-              </div>
-            </div>
-          ) : null}
+          <Pagination
+            page={page}
+            pageSize={pageSize}
+            totalPages={totalPages}
+            totalElements={categoriesQuery.data?.totalElements ?? 0}
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
+            itemLabel="classifications"
+            isLoading={categoriesQuery.isFetching}
+          />
         </CardContent>
       </Card>
     </div>

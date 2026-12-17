@@ -32,13 +32,16 @@ import {
 } from "@/services/rbac-service";
 import {
   DataTable,
-  PaginationControls,
   type DataTableColumn,
 } from "@/shared/components/data-display/data-table";
 import { StatusBadge } from "@/shared/components/data-display/status-badge";
 import { FeedbackBanner } from "@/shared/components/feedback/feedback-banner";
 import { SearchInput } from "@/shared/components/forms/search-input";
 import { ConfirmationDialog } from "@/shared/components/overlays/confirmation-dialog";
+import {
+  Pagination,
+  usePagination,
+} from "@/shared/components/pagination";
 import { APPLICATION_ROLES, ROLE_LABELS } from "@/shared/constants/roles";
 import { useToast } from "@/shared/providers/ToastProvider";
 
@@ -50,8 +53,7 @@ export function RoleManagementWorkspace() {
   const [searchQuery, setSearchQuery] = useState("");
   const [actorFilter, setActorFilter] = useState<ActorCategory | "ALL">("ALL");
   const [permissionFilter, setPermissionFilter] = useState<string>("ALL");
-  const [page, setPage] = useState(0);
-  const pageSize = 15;
+  const { page, size: pageSize, setPage, setSize: setPageSize } = usePagination(10);
 
   const [createOpen, setCreateOpen] = useState(false);
   const [editingRole, setEditingRole] = useState<RoleSummary | null>(null);
@@ -75,6 +77,7 @@ export function RoleManagementWorkspace() {
       actorFilter,
       permissionFilter,
       page,
+      pageSize,
     ],
     queryFn: () =>
       rbacServiceClient.searchRoles({
@@ -320,12 +323,14 @@ export function RoleManagementWorkspace() {
 
   return (
     <div className="space-y-5">
-      {/* Clean Page Header Banner matching visual reference */}
-      <div className="flex flex-col gap-3 border-b pb-4 sm:flex-row sm:items-center sm:justify-between">
+      {/* Clean Page Header Banner aligned with global Asset-ERP design tokens */}
+      <div className="flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <Shield className="size-5 text-primary" aria-hidden="true" />
-            <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+          <div className="flex items-center gap-2.5">
+            <span className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
+              <Shield className="size-4" aria-hidden="true" />
+            </span>
+            <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
               Roles &amp; Permissions
             </h1>
           </div>
@@ -337,7 +342,7 @@ export function RoleManagementWorkspace() {
         <div className="flex flex-wrap items-center gap-2">
           <Link href="/admin/role-assignments">
             <Button type="button" variant="outline">
-              <Users className="size-4" aria-hidden="true" />
+              <Users className="size-4 text-primary" aria-hidden="true" />
               <span>Assign Roles to Users</span>
             </Button>
           </Link>
@@ -349,7 +354,7 @@ export function RoleManagementWorkspace() {
       </div>
 
       {/* Filters Toolbar */}
-      <div className="flex flex-col gap-3 rounded-lg border border-border/70 bg-card p-3 sm:flex-row sm:items-center">
+      <div className="flex flex-col gap-3 rounded-xl border border-border/90 bg-card p-3 shadow-xs sm:flex-row sm:items-center">
         <SearchInput
           value={searchQuery}
           onChange={(val) => {
@@ -431,14 +436,16 @@ export function RoleManagementWorkspace() {
         caption="Asset-ERP Roles and Permission Grants"
       />
 
-      {rolePage && rolePage.totalPages > 1 ? (
-        <PaginationControls
-          page={rolePage.page}
-          totalPages={rolePage.totalPages}
-          totalElements={rolePage.totalElements}
-          onPageChange={setPage}
-        />
-      ) : null}
+      <Pagination
+        page={rolePage?.page ?? page}
+        pageSize={pageSize}
+        totalPages={rolePage?.totalPages ?? 0}
+        totalElements={rolePage?.totalElements ?? 0}
+        onPageChange={setPage}
+        onPageSizeChange={setPageSize}
+        itemLabel="roles"
+        isLoading={rolesQuery.isFetching}
+      />
 
       {/* Create Role Dialog */}
       <RoleFormDialog

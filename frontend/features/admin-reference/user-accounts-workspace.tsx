@@ -35,6 +35,11 @@ import { FormField } from "@/shared/components/forms/form-field";
 import { SearchInput } from "@/shared/components/forms/search-input";
 import { ConfirmationDialog } from "@/shared/components/overlays/confirmation-dialog";
 import {
+  Pagination,
+  paginateClientItems,
+  usePagination,
+} from "@/shared/components/pagination";
+import {
   APPLICATION_ROLES,
   ROLE_LABELS,
   type ApplicationRole,
@@ -59,6 +64,7 @@ export function UserAccountsWorkspace() {
   const { notify } = useToast();
 
   const [search, setSearch] = useState("");
+  const { page, size: pageSize, setPage, setSize: setPageSize } = usePagination(10);
   const [username, setUsername] = useState("");
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
@@ -86,6 +92,11 @@ export function UserAccountsWorkspace() {
         u.id.toLowerCase().includes(q),
     );
   }, [search, usersQuery.data]);
+
+  const paginatedUsers = useMemo(
+    () => paginateClientItems(filteredUsers, page, pageSize),
+    [filteredUsers, page, pageSize],
+  );
 
   const toggleInitialRole = (role: ApplicationRole) => {
     setInitialRoles((prev) =>
@@ -444,15 +455,18 @@ export function UserAccountsWorkspace() {
           </div>
           <SearchInput
             value={search}
-            onChange={setSearch}
+            onChange={(value) => {
+              setSearch(value);
+              setPage(0);
+            }}
             placeholder="Search username, email, name..."
             className="w-64"
           />
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-4">
           <DataTable
             columns={columns}
-            data={filteredUsers}
+            data={paginatedUsers.items}
             rowKey={(row) => row.id}
             loading={usersQuery.isLoading}
             error={
@@ -461,6 +475,17 @@ export function UserAccountsWorkspace() {
             onRetry={() => void usersQuery.refetch()}
             emptyTitle="No user accounts found"
             emptyDescription="Create an actor user above or adjust your search filter."
+          />
+
+          <Pagination
+            page={paginatedUsers.page}
+            pageSize={paginatedUsers.size}
+            totalPages={paginatedUsers.totalPages}
+            totalElements={paginatedUsers.totalElements}
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
+            itemLabel="user accounts"
+            isLoading={usersQuery.isFetching}
           />
         </CardContent>
       </Card>

@@ -9,17 +9,13 @@ import type {
 } from "@/entities/rbac/model/rbac.types";
 
 const ACTION_BADGE_CLASS: Record<PermissionActionType, string> = {
-  READ: "border-slate-200 bg-slate-100 text-slate-700 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-300",
-  CREATE:
-    "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300",
-  UPDATE:
-    "border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-950/50 dark:text-blue-300",
-  DELETE:
-    "border-red-200 bg-red-50 text-red-700 dark:border-red-800 dark:bg-red-950/50 dark:text-red-300",
+  READ: "border-border bg-muted text-foreground/80",
+  CREATE: "border-success/35 bg-success/10 text-success",
+  UPDATE: "border-primary/35 bg-primary/10 text-primary",
+  DELETE: "border-destructive/35 bg-destructive/10 text-destructive",
   APPROVE:
-    "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-300",
-  EXECUTE:
-    "border-indigo-200 bg-indigo-50 text-indigo-700 dark:border-indigo-800 dark:bg-indigo-950/50 dark:text-indigo-300",
+    "border-brand-orange/45 bg-brand-orange/14 text-brand-orange-text",
+  EXECUTE: "border-primary/40 bg-accent text-accent-foreground",
 };
 
 export function PermissionActionBadge({
@@ -51,10 +47,13 @@ export function PermissionBadge({
     <Badge
       variant="secondary"
       title={title}
-      className="inline-flex items-center gap-1 rounded-full border border-sky-200/80 bg-sky-50 px-2 py-0.5 font-mono text-[10px] font-medium tracking-tight text-sky-800 dark:border-sky-800/70 dark:bg-sky-950/50 dark:text-sky-200"
+      className="inline-flex items-center gap-1 rounded-full border border-primary/25 bg-primary/8 px-2 py-0.5 font-mono text-[10px] font-medium tracking-tight text-primary"
     >
       {critical ? (
-        <ShieldAlert className="size-2.5 shrink-0 text-amber-600" aria-hidden="true" />
+        <ShieldAlert
+          className="size-2.5 shrink-0 text-brand-orange-text"
+          aria-hidden="true"
+        />
       ) : null}
       <span>{code}</span>
       {actionType ? (

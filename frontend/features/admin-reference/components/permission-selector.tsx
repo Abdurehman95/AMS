@@ -274,7 +274,7 @@ export function PermissionSelector({
                           <PermissionActionBadge actionType={perm.actionType} />
                           {perm.critical ? (
                             <ShieldAlert
-                              className="size-3 text-amber-600"
+                              className="size-3 text-brand-orange-text"
                               aria-label="Critical permission"
                             />
                           ) : null}
