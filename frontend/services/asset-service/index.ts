@@ -208,6 +208,13 @@ export const assetServiceClient = {
     return response.data;
   },
 
+  async getDepartment(id: number) {
+    const response = await apiClient.get<ApiResponse<Department>>(
+      `/api/v1/departments/${id}`,
+    );
+    return response.data;
+  },
+
   async createDepartment(payload: CreateDepartmentPayload) {
     const response = await apiClient.post<ApiResponse<Department>>(
       "/api/v1/departments",
@@ -279,6 +286,13 @@ export const assetServiceClient = {
     return response.data;
   },
 
+  async getCategory(id: number) {
+    const response = await apiClient.get<ApiResponse<AssetCategory>>(
+      `/api/v1/asset-categories/${id}`,
+    );
+    return response.data;
+  },
+
   async createCategory(payload: {
     code: string;
     name: string;
@@ -341,6 +355,13 @@ export const assetServiceClient = {
     const response = await apiClient.get<
       ApiResponse<PageResponse<ReceivedItem>>
     >("/api/v1/received-items", { params });
+    return response.data;
+  },
+
+  async getReceivedItem(id: number) {
+    const response = await apiClient.get<ApiResponse<ReceivedItem>>(
+      `/api/v1/received-items/${id}`,
+    );
     return response.data;
   },
 

@@ -29,7 +29,7 @@ import {
 } from "@/components/ui/select";
 import type { Employee } from "@/entities/employee/model/employee.types";
 import { useAuth } from "@/features/authentication/hooks/use-auth";
-import { hasPermission } from "@/features/authentication/utils/roles";
+import { hasUserPermission } from "@/features/authentication/utils/roles";
 import { resolveErrorMessage } from "@/features/dashboards/shared/format-error";
 import { assetServiceClient } from "@/services/asset-service";
 import type { KeycloakActorUser } from "@/services/keycloak-admin/client";
@@ -43,6 +43,10 @@ import { FeedbackBanner } from "@/shared/components/feedback/feedback-banner";
 import { LoadingState } from "@/shared/components/feedback/loading-state";
 import { FormField } from "@/shared/components/forms/form-field";
 import { SearchInput } from "@/shared/components/forms/search-input";
+import {
+  Pagination,
+  usePagination,
+} from "@/shared/components/pagination";
 import { ConfirmationDialog } from "@/shared/components/overlays/confirmation-dialog";
 import {
   useAssignmentsQuery,
@@ -63,14 +67,13 @@ export function EmployeesWorkspace() {
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const { notify } = useToast();
-  const roles = user?.roles ?? [];
-  const canManage = hasPermission(roles, "DEPARTMENT_CATEGORY_MANAGE");
-  const canToggleStatus = hasPermission(roles, "DEPARTMENT_CATEGORY_DEACTIVATE");
+  const canManage = hasUserPermission(user, "EMPLOYEE_MANAGE");
+  const canToggleStatus = hasUserPermission(user, "EMPLOYEE_DEACTIVATE");
 
   const [search, setSearch] = useState("");
   const [departmentFilter, setDepartmentFilter] = useState<string>("ALL");
   const [statusFilter, setStatusFilter] = useState<"ALL" | "ACTIVE" | "INACTIVE">("ALL");
-  const [page, setPage] = useState(0);
+  const { page, size: pageSize, setPage, setSize: setPageSize } = usePagination(10);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const [selectedEmployeeId, setSelectedEmployeeId] = useState<number | null>(null);
@@ -91,7 +94,7 @@ export function EmployeesWorkspace() {
     active: statusFilter === "ALL" ? undefined : statusFilter === "ACTIVE",
     query: search.trim() || undefined,
     page,
-    size: 15,
+    size: pageSize,
   });
 
   const employeeDetailQuery = useQuery({
@@ -648,33 +651,16 @@ export function EmployeesWorkspace() {
             emptyDescription="Use the registration form above (or 'Fill from My Keycloak Account') to add your first employee."
           />
 
-          {totalPages > 1 ? (
-            <div className="flex items-center justify-between text-xs text-muted-foreground">
-              <span>
-                Page {page + 1} of {totalPages}
-              </span>
-              <div className="flex gap-2">
-                <Button
-                  type="button"
-                  size="xs"
-                  variant="outline"
-                  disabled={page === 0}
-                  onClick={() => setPage((p) => Math.max(0, p - 1))}
-                >
-                  Previous
-                </Button>
-                <Button
-                  type="button"
-                  size="xs"
-                  variant="outline"
-                  disabled={page + 1 >= totalPages}
-                  onClick={() => setPage((p) => p + 1)}
-                >
-                  Next
-                </Button>
-              </div>
-            </div>
-          ) : null}
+          <Pagination
+            page={page}
+            pageSize={pageSize}
+            totalPages={totalPages}
+            totalElements={employeesQuery.data?.totalElements ?? 0}
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
+            itemLabel="employees"
+            isLoading={employeesQuery.isFetching}
+          />
         </CardContent>
       </Card>
 

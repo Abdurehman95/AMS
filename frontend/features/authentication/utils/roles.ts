@@ -116,6 +116,25 @@ export function hasPermission(
   return userRoles.some((role) => ROLE_PERMISSIONS[role].includes(permission));
 }
 
+export function hasUserPermission(
+  user:
+    | {
+        roles?: readonly ApplicationRole[] | null;
+        permissions?: readonly string[] | null;
+      }
+    | null
+    | undefined,
+  permission: ApplicationPermission,
+): boolean {
+  if (!user) {
+    return false;
+  }
+  if (user.permissions && user.permissions.length > 0) {
+    return user.permissions.includes(permission);
+  }
+  return hasPermission(user.roles, permission);
+}
+
 export function getRequiredRolesForPath(
   pathname: string,
 ): readonly ApplicationRole[] | null {
