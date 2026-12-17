@@ -27,6 +27,7 @@ import com.asseterp.common.error.ResourceNotFoundException;
 import com.asseterp.common.pagination.PageResponse;
 import com.asseterp.common.pagination.PageableValidator;
 import com.asseterp.common.security.CommonRoles;
+import com.asseterp.common.security.DefaultRolePermissions;
 import com.asseterp.common.security.SecuritySubjectUtils;
 import java.time.LocalDate;
 import java.util.List;
@@ -240,7 +241,12 @@ public class AssetService {
                 || hasAuthority(authentication, "ACTOR_AUDITOR")
                 || hasAuthority(authentication, "ACTOR_WORKSHOP_TECHNICIAN")
                 || hasAuthority(authentication, "ACTOR_STORE_OFFICER");
-        return isCustodian && !hasPrivilegedRead;
+        boolean hasBroadPermission = authentication.getAuthorities().stream()
+                .map(ga -> ga.getAuthority())
+                .filter(auth -> auth != null && auth.startsWith("PERM_"))
+                .map(auth -> auth.substring("PERM_".length()))
+                .anyMatch(DefaultRolePermissions.BROAD_READ_PERMISSIONS::contains);
+        return isCustodian && !hasPrivilegedRead && !hasBroadPermission;
     }
 
     private static boolean hasAuthority(Authentication authentication, String authority) {

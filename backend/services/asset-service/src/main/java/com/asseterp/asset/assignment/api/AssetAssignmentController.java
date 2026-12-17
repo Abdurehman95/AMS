@@ -91,7 +91,7 @@ public class AssetAssignmentController {
     }
 
     @GetMapping("/api/v1/assets/{assetId}/assignments")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("@authz.hasAnyPermission(authentication, 'ASSIGNMENT_READ', 'ASSET_READ')")
     public ApiResponse<PageResponse<AssetAssignmentResponse>> assetHistory(
             @PathVariable Long assetId,
             Pageable pageable,

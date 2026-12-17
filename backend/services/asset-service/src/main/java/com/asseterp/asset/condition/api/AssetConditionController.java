@@ -47,7 +47,7 @@ public class AssetConditionController {
     }
 
     @GetMapping("/condition-history")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("@authz.hasPermission(authentication, 'ASSET_READ')")
     public ApiResponse<PageResponse<AssetConditionHistoryResponse>> getConditionHistory(
             @PathVariable Long assetId,
             Pageable pageable,

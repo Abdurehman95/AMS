@@ -62,7 +62,7 @@ public class AssetController {
     }
 
     @GetMapping
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("@authz.hasPermission(authentication, 'ASSET_READ')")
     public ApiResponse<PageResponse<AssetResponse>> search(
             @RequestParam(required = false) String assetTag,
             @RequestParam(required = false) String name,
@@ -86,7 +86,7 @@ public class AssetController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("@authz.hasPermission(authentication, 'ASSET_READ')")
     public ApiResponse<AssetResponse> getById(@PathVariable Long id, Authentication authentication) {
         return ApiResponse.ok(
                 "Asset retrieved",
@@ -121,7 +121,7 @@ public class AssetController {
     }
 
     @GetMapping("/{id}/documents")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("@authz.hasPermission(authentication, 'ASSET_READ')")
     public ApiResponse<List<AssetDocumentResponse>> listDocuments(
             @PathVariable Long id,
             Authentication authentication) {
@@ -132,7 +132,7 @@ public class AssetController {
     }
 
     @GetMapping("/{id}/documents/{documentId}")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("@authz.hasPermission(authentication, 'ASSET_READ')")
     public ResponseEntity<Resource> downloadDocument(
             @PathVariable Long id,
             @PathVariable Long documentId,
