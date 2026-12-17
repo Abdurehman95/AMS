@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
@@ -41,18 +42,24 @@ public class AuditLogService {
                 .map(AuditLogResponse::from)
                 .orElseGet(() -> {
                     Map<String, Object> sanitized = sanitizeDetails(request.details());
-                    AuditLog saved = auditLogRepository.saveAndFlush(AuditLog.create(
-                            request.eventId(),
-                            request.serviceName(),
-                            request.entityType(),
-                            request.entityId(),
-                            request.action(),
-                            request.performedBySubjectId(),
-                            request.eventTimestamp(),
-                            request.correlationId(),
-                            request.result(),
-                            sanitized));
-                    return AuditLogResponse.from(saved);
+                    try {
+                        AuditLog saved = auditLogRepository.saveAndFlush(AuditLog.create(
+                                request.eventId(),
+                                request.serviceName(),
+                                request.entityType(),
+                                request.entityId(),
+                                request.action(),
+                                request.performedBySubjectId(),
+                                request.eventTimestamp(),
+                                request.correlationId(),
+                                request.result(),
+                                sanitized));
+                        return AuditLogResponse.from(saved);
+                    } catch (DataIntegrityViolationException ex) {
+                        return auditLogRepository.findByEventId(request.eventId())
+                                .map(AuditLogResponse::from)
+                                .orElseThrow(() -> ex);
+                    }
                 });
     }
 
@@ -106,7 +113,7 @@ public class AuditLogService {
     public PageResponse<AuditLogResponse> getByEntity(String entityType, String entityId, Pageable pageable) {
         Pageable validated = PageableValidator.validate(pageable, ALLOWED_SORT_FIELDS, DEFAULT_SORT);
         return PageResponse.from(auditLogRepository
-                .findByEntityTypeAndEntityIdOrderByEventTimestampDesc(entityType, entityId, validated)
+                .findByEntityTypeAndEntityId(entityType, entityId, validated)
                 .map(AuditLogResponse::from));
     }
 
@@ -114,7 +121,7 @@ public class AuditLogService {
     public PageResponse<AuditLogResponse> getByUser(String userId, Pageable pageable) {
         Pageable validated = PageableValidator.validate(pageable, ALLOWED_SORT_FIELDS, DEFAULT_SORT);
         return PageResponse.from(auditLogRepository
-                .findByPerformedBySubjectIdOrderByEventTimestampDesc(userId, validated)
+                .findByPerformedBySubjectId(userId, validated)
                 .map(AuditLogResponse::from));
     }
 

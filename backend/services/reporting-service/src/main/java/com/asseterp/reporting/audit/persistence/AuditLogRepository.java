@@ -11,9 +11,9 @@ public interface AuditLogRepository extends JpaRepository<AuditLog, Long>, JpaSp
 
     Optional<AuditLog> findByEventId(String eventId);
 
-    Page<AuditLog> findByEntityTypeAndEntityIdOrderByEventTimestampDesc(
+    Page<AuditLog> findByEntityTypeAndEntityId(
             String entityType, String entityId, Pageable pageable);
 
-    Page<AuditLog> findByPerformedBySubjectIdOrderByEventTimestampDesc(
+    Page<AuditLog> findByPerformedBySubjectId(
             String performedBySubjectId, Pageable pageable);
 }

@@ -52,6 +52,7 @@ public class ReportingIntegrationClient {
                 .fromUriString(assetServiceUrl + "/internal/v1/reporting/assets")
                 .queryParam("page", pageable.getPageNumber())
                 .queryParam("size", pageable.getPageSize());
+        appendSortParams(uri, pageable);
         addIfPresent(uri, "status", status);
         addIfPresent(uri, "condition", condition);
         addIfPresent(uri, "categoryId", categoryId);
@@ -67,6 +68,7 @@ public class ReportingIntegrationClient {
                 .fromUriString(assetServiceUrl + "/internal/v1/reporting/assignments")
                 .queryParam("page", pageable.getPageNumber())
                 .queryParam("size", pageable.getPageSize());
+        appendSortParams(uri, pageable);
         addIfPresent(uri, "departmentId", departmentId);
         addIfPresent(uri, "status", status);
 
@@ -78,6 +80,7 @@ public class ReportingIntegrationClient {
                 .fromUriString(assetServiceUrl + "/internal/v1/reporting/transfers")
                 .queryParam("page", pageable.getPageNumber())
                 .queryParam("size", pageable.getPageSize());
+        appendSortParams(uri, pageable);
         addIfPresent(uri, "status", status);
 
         return executeGet(uri.toUriString(), PAGE_MAP_TYPE, "Asset Service");
@@ -88,6 +91,7 @@ public class ReportingIntegrationClient {
                 .fromUriString(assetServiceUrl + "/internal/v1/reporting/disposals")
                 .queryParam("page", pageable.getPageNumber())
                 .queryParam("size", pageable.getPageSize());
+        appendSortParams(uri, pageable);
         addIfPresent(uri, "fromDate", from);
         addIfPresent(uri, "toDate", to);
 
@@ -114,6 +118,7 @@ public class ReportingIntegrationClient {
                 .fromUriString(maintenanceServiceUrl + "/internal/v1/reporting/maintenance")
                 .queryParam("page", pageable.getPageNumber())
                 .queryParam("size", pageable.getPageSize());
+        appendSortParams(uri, pageable);
         addIfPresent(uri, "assetId", assetId);
         addIfPresent(uri, "status", status);
         addIfPresent(uri, "priority", priority);
@@ -135,6 +140,11 @@ public class ReportingIntegrationClient {
                     .headers(this::propagateAuthAndCorrelation)
                     .retrieve()
                     .body(typeRef);
+        } catch (org.springframework.web.client.HttpClientErrorException.BadRequest ex) {
+            throw new BusinessRuleException(
+                    "INVALID_REPORT_FILTER",
+                    HttpStatus.BAD_REQUEST,
+                    serviceLabel + " rejected the report query parameters.");
         } catch (org.springframework.web.client.HttpClientErrorException.NotFound ex) {
             throw new com.asseterp.common.error.ResourceNotFoundException(
                     "Requested resource was not found in " + serviceLabel + ".");
@@ -146,6 +156,13 @@ public class ReportingIntegrationClient {
                     ErrorCode.SERVICE_UNAVAILABLE.name(),
                     HttpStatus.SERVICE_UNAVAILABLE,
                     serviceLabel + " is currently unavailable for reporting.");
+        }
+    }
+
+    private void appendSortParams(UriComponentsBuilder uri, Pageable pageable) {
+        if (pageable != null && pageable.getSort().isSorted()) {
+            pageable.getSort().forEach(order ->
+                    uri.queryParam("sort", order.getProperty() + "," + order.getDirection().name().toLowerCase(java.util.Locale.ROOT)));
         }
     }
 
