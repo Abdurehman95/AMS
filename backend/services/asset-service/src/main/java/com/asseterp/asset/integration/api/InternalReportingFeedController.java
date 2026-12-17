@@ -53,7 +53,7 @@ public class InternalReportingFeedController {
     }
 
     @GetMapping("/assets")
-    @PreAuthorize("hasAnyRole('ASSET_OFFICER','AUTHORIZED_MANAGER','AUDITOR','SYSTEM_ADMIN','INTERNAL_SERVICE')")
+    @PreAuthorize("hasAnyRole('ASSET_OFFICER','STORE_OFFICER','WORKSHOP_TECHNICIAN','AUTHORIZED_MANAGER','AUDITOR','SYSTEM_ADMIN','INTERNAL_SERVICE') or @authz.hasAnyPermission(authentication, 'REPORTS_INVENTORY_VIEW','REPORTS_MANAGEMENT_SUMMARY_VIEW','AUDIT_LOGS_VIEW','MAINTENANCE_WORK','ASSET_READ')")
     public PageResponse<AssetResponse> assets(
             @RequestParam(required = false) AssetStatus status,
             @RequestParam(required = false) AssetCondition condition,
@@ -69,7 +69,7 @@ public class InternalReportingFeedController {
     }
 
     @GetMapping("/assignments")
-    @PreAuthorize("hasAnyRole('ASSET_OFFICER','AUTHORIZED_MANAGER','AUDITOR','SYSTEM_ADMIN','INTERNAL_SERVICE')")
+    @PreAuthorize("hasAnyRole('ASSET_OFFICER','AUTHORIZED_MANAGER','AUDITOR','SYSTEM_ADMIN','INTERNAL_SERVICE') or @authz.hasAnyPermission(authentication, 'REPORTS_MANAGEMENT_SUMMARY_VIEW','AUDIT_LOGS_VIEW','ASSIGNMENT_READ')")
     public PageResponse<AssetAssignmentResponse> assignments(
             @RequestParam(required = false) Long departmentId,
             @RequestParam(required = false) AssignmentStatus status,
@@ -78,7 +78,7 @@ public class InternalReportingFeedController {
     }
 
     @GetMapping("/transfers")
-    @PreAuthorize("hasAnyRole('ASSET_OFFICER','AUTHORIZED_MANAGER','AUDITOR','SYSTEM_ADMIN','INTERNAL_SERVICE')")
+    @PreAuthorize("hasAnyRole('ASSET_OFFICER','AUTHORIZED_MANAGER','AUDITOR','SYSTEM_ADMIN','INTERNAL_SERVICE') or @authz.hasAnyPermission(authentication, 'REPORTS_MANAGEMENT_SUMMARY_VIEW','AUDIT_LOGS_VIEW','TRANSFER_READ')")
     public PageResponse<AssetTransferResponse> transfers(
             @RequestParam(required = false) TransferStatus status,
             Pageable pageable,
@@ -87,7 +87,7 @@ public class InternalReportingFeedController {
     }
 
     @GetMapping("/disposals")
-    @PreAuthorize("hasAnyRole('ASSET_OFFICER','AUTHORIZED_MANAGER','AUDITOR','SYSTEM_ADMIN','INTERNAL_SERVICE')")
+    @PreAuthorize("hasAnyRole('ASSET_OFFICER','AUTHORIZED_MANAGER','AUDITOR','SYSTEM_ADMIN','INTERNAL_SERVICE') or @authz.hasAnyPermission(authentication, 'REPORTS_MANAGEMENT_SUMMARY_VIEW','AUDIT_LOGS_VIEW','DISPOSAL_READ')")
     public PageResponse<DisposalRecordResponse> disposals(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate,

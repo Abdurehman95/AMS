@@ -175,7 +175,7 @@ public class InternalAssetController {
     }
 
     @GetMapping("/{assetId}/history")
-    @PreAuthorize("hasAnyRole('ASSET_OFFICER','AUDITOR','SYSTEM_ADMIN','AUTHORIZED_MANAGER','INTERNAL_SERVICE')")
+    @PreAuthorize("hasAnyRole('ASSET_OFFICER','AUDITOR','SYSTEM_ADMIN','AUTHORIZED_MANAGER','INTERNAL_SERVICE') or @authz.hasAnyPermission(authentication, 'REPORTS_MANAGEMENT_SUMMARY_VIEW','AUDIT_LOGS_VIEW','ASSIGNMENT_READ')")
     public List<LifecycleEventResponse> getHistory(@PathVariable Long assetId) {
         return conditionService.getLifecycleHistory(assetId);
     }
