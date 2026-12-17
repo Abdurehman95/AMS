@@ -241,10 +241,28 @@ class CoreAssetWorkflowIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("PROCESSED"));
 
+        // Receiving custodian MUST see the incoming PROCESSED transfer in /api/v1/transfers
+        mockMvc.perform(get("/api/v1/transfers")
+                        .with(jwtFor("cust-ops-1", "DEPARTMENT_CUSTODIAN"))
+                        .param("status", "PROCESSED"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements").value(1))
+                .andExpect(jsonPath("$.data.content[0].id").value(transferId.longValue()));
+
+        // Zero-role JWT must be rejected on asset read endpoints (no isCustodianOnly bypass)
+        mockMvc.perform(get("/api/v1/assets")
+                        .with(jwtFor("no-role-user")))
+                .andExpect(status().isForbidden());
+
         mockMvc.perform(post("/api/v1/transfers/" + transferId + "/receipt-confirmation")
                         .with(jwtFor("cust-ops-1", "DEPARTMENT_CUSTODIAN")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("RECEIVED"));
+
+        // Duplicate assignment confirmation must be rejected
+        mockMvc.perform(post("/api/v1/assignments/" + assignmentId + "/confirmation")
+                        .with(jwtFor("cust-fin-1", "DEPARTMENT_CUSTODIAN")))
+                .andExpect(status().isConflict());
 
         // 8. Condition history & Lifecycle timeline
         mockMvc.perform(post("/api/v1/assets/" + assetId + "/condition-history")
