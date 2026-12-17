@@ -85,10 +85,12 @@ public class MaintenanceController {
 
     @GetMapping("/requests/{requestId}")
     @PreAuthorize("@authz.hasPermission(authentication, 'MAINTENANCE_READ')")
-    public ApiResponse<MaintenanceRequestResponse> getRequest(@PathVariable Long requestId) {
+    public ApiResponse<MaintenanceRequestResponse> getRequest(
+            @PathVariable Long requestId,
+            Authentication authentication) {
         return ApiResponse.ok(
                 "Maintenance request retrieved",
-                workflowService.getRequest(requestId),
+                workflowService.getRequest(requestId, authentication),
                 CorrelationIdHolder.getCurrentCorrelationId());
     }
 
@@ -107,10 +109,11 @@ public class MaintenanceController {
     @PreAuthorize("@authz.hasAnyPermission(authentication, 'MAINTENANCE_WORK','MAINTENANCE_ASSIGN')")
     public ApiResponse<MaintenanceRequestResponse> updateStatus(
             @PathVariable Long requestId,
-            @Valid @RequestBody UpdateMaintenanceStatusDto dto) {
+            @Valid @RequestBody UpdateMaintenanceStatusDto dto,
+            Authentication authentication) {
         return ApiResponse.ok(
                 "Maintenance status updated",
-                workflowService.updateStatus(requestId, dto.targetStatus(), dto.notes()),
+                workflowService.updateStatus(requestId, dto.targetStatus(), dto.notes(), authentication),
                 CorrelationIdHolder.getCurrentCorrelationId());
     }
 
@@ -245,10 +248,12 @@ public class MaintenanceController {
     @PreAuthorize("@authz.hasPermission(authentication, 'MAINTENANCE_WORK')")
     public ApiResponse<MaintenanceRequestResponse> complete(
             @PathVariable Long requestId,
-            @Valid @RequestBody CompleteMaintenanceDto dto) {
+            @Valid @RequestBody CompleteMaintenanceDto dto,
+            Authentication authentication) {
+        String technician = SecuritySubjectUtils.requireSubject(authentication);
         return ApiResponse.ok(
                 "Maintenance request completed",
-                workflowService.complete(requestId, dto),
+                workflowService.complete(requestId, dto, technician),
                 CorrelationIdHolder.getCurrentCorrelationId());
     }
 

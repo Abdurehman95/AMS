@@ -124,6 +124,7 @@ public class SparePartService {
 
         MaintenanceRequest request = workflowService.requireRequest(requestId);
         workflowService.ensureExecutableForRepair(request);
+        workflowService.ensureAssignedTechnician(request, actorSubjectId);
 
         SparePart part = sparePartRepository.findByIdForUpdate(dto.sparePartId())
                 .orElseThrow(() -> new ResourceNotFoundException("Spare part not found: " + dto.sparePartId()));

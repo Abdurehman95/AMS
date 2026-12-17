@@ -57,6 +57,9 @@ public class MaintenanceWorkflowService {
 
     private static final Set<String> APPROVAL_SORT_FIELDS = Set.of("id", "requestedAt", "approvalStatus");
     private static final Sort APPROVAL_DEFAULT_SORT = Sort.by(Sort.Direction.ASC, "requestedAt").and(Sort.by("id"));
+    private static final Set<String> VALID_CONDITIONS = Set.of("NEW", "GOOD", "FAIR", "POOR", "DAMAGED");
+    private static final List<MaintenanceStatus> FINALIZED_STATUSES =
+            List.of(MaintenanceStatus.COMPLETED, MaintenanceStatus.CANCELLED);
 
     private final MaintenanceRequestRepository requestRepository;
     private final MaintenanceInspectionRepository inspectionRepository;
@@ -86,6 +89,11 @@ public class MaintenanceWorkflowService {
     @Transactional
     public MaintenanceRequestResponse createRequest(CreateMaintenanceRequestDto dto, Authentication authentication) {
         String actor = SecuritySubjectUtils.requireSubject(authentication);
+        if (requestRepository.existsByAssetIdAndStatusNotIn(dto.assetId(), FINALIZED_STATUSES)) {
+            throw new ResourceConflictException(
+                    "OPEN_MAINTENANCE_EXISTS",
+                    "An open maintenance request already exists for this asset.");
+        }
         AssetServiceClient.AssetEligibilityResponse eligibility =
                 assetServiceClient.checkMaintenanceEligibility(dto.assetId());
 
@@ -153,6 +161,24 @@ public class MaintenanceWorkflowService {
     }
 
     @Transactional(readOnly = true)
+    public MaintenanceRequestResponse getRequest(Long requestId, Authentication authentication) {
+        MaintenanceRequest request = requireRequest(requestId);
+        if (isCustodianOnly(authentication)) {
+            String actor = SecuritySubjectUtils.requireSubject(authentication);
+            if (!actor.equals(request.getRequestedBySubjectId())) {
+                AssetServiceClient.AssetEligibilityResponse eligibility =
+                        assetServiceClient.checkMaintenanceEligibility(request.getAssetId());
+                if (eligibility == null || !actor.equals(eligibility.currentCustodianSubjectId())) {
+                    throw new ForbiddenOperationException(
+                            "MAINTENANCE_ACCESS_DENIED",
+                            "Custodians may only view maintenance requests for their own requests or assigned assets.");
+                }
+            }
+        }
+        return MaintenanceRequestResponse.from(request);
+    }
+
+    @Transactional(readOnly = true)
     public MaintenanceRequestResponse getRequest(Long requestId) {
         return MaintenanceRequestResponse.from(requireRequest(requestId));
     }
@@ -187,7 +213,11 @@ public class MaintenanceWorkflowService {
     }
 
     @Transactional
-    public MaintenanceRequestResponse updateStatus(Long requestId, String targetStatusRaw, String notes) {
+    public MaintenanceRequestResponse updateStatus(
+            Long requestId,
+            String targetStatusRaw,
+            String notes,
+            Authentication authentication) {
         MaintenanceRequest request = requireRequest(requestId);
         MaintenanceStatus target;
         try {
@@ -196,15 +226,33 @@ public class MaintenanceWorkflowService {
             throw new BusinessRuleException("INVALID_STATUS", HttpStatus.BAD_REQUEST, "Unknown status: " + targetStatusRaw);
         }
 
+        String actor = authentication != null ? SecuritySubjectUtils.requireSubject(authentication) : null;
+        boolean canAssignOrAdmin = authentication == null
+                || SecuritySubjectUtils.hasRole(authentication, CommonRoles.ASSET_OFFICER)
+                || SecuritySubjectUtils.hasRole(authentication, CommonRoles.SYSTEM_ADMIN)
+                || hasAuthority(authentication, "PERM_MAINTENANCE_ASSIGN");
+
         if (target == MaintenanceStatus.IN_PROGRESS) {
+            if (!canAssignOrAdmin && actor != null) {
+                ensureAssignedTechnician(request, actor);
+            }
             ensureExecutableForRepair(request);
             request.startWork();
         } else if (target == MaintenanceStatus.CANCELLED) {
+            if (!canAssignOrAdmin && actor != null) {
+                ensureAssignedTechnician(request, actor);
+            }
             if (request.getStatus() == MaintenanceStatus.COMPLETED || request.getStatus() == MaintenanceStatus.CANCELLED) {
                 throw new ResourceConflictException("INVALID_STATUS_TRANSITION", "Request is already finalized.");
             }
             boolean wasInWorkshop = request.getStatus() != MaintenanceStatus.REQUESTED;
             request.cancel(notes);
+            approvalRepository.findByMaintenanceRequestIdOrderByRequestedAtDesc(requestId).stream()
+                    .filter(a -> a.getApprovalStatus() == ApprovalStatus.PENDING)
+                    .forEach(a -> {
+                        a.cancel(notes);
+                        approvalRepository.saveAndFlush(a);
+                    });
             if (wasInWorkshop) {
                 assetServiceClient.transitionAssetStatus(
                         request.getAssetId(),
@@ -226,6 +274,11 @@ public class MaintenanceWorkflowService {
     }
 
     @Transactional
+    public MaintenanceRequestResponse updateStatus(Long requestId, String targetStatusRaw, String notes) {
+        return updateStatus(requestId, targetStatusRaw, notes, null);
+    }
+
+    @Transactional
     public InspectionResponse recordInspection(Long requestId, RecordInspectionDto dto, String actorSubjectId) {
         MaintenanceRequest request = requireRequest(requestId);
         if (request.getStatus() == MaintenanceStatus.COMPLETED || request.getStatus() == MaintenanceStatus.CANCELLED) {
@@ -234,6 +287,7 @@ public class MaintenanceWorkflowService {
         if (request.getStatus() == MaintenanceStatus.REQUESTED) {
             throw new ResourceConflictException("TECHNICIAN_NOT_ASSIGNED", "Assign a technician before recording inspection.");
         }
+        ensureAssignedTechnician(request, actorSubjectId);
 
         MaintenanceInspection saved = inspectionRepository.saveAndFlush(MaintenanceInspection.record(
                 request, actorSubjectId, dto.findings(), dto.conditionAssessment(), dto.recommendation()));
@@ -266,6 +320,14 @@ public class MaintenanceWorkflowService {
         if (request.getStatus() == MaintenanceStatus.REQUESTED) {
             throw new ResourceConflictException("TECHNICIAN_NOT_ASSIGNED", "Assign a technician before recording diagnosis.");
         }
+        if (request.getStatus() == MaintenanceStatus.PENDING_APPROVAL
+                || request.getStatus() == MaintenanceStatus.APPROVED
+                || request.getStatus() == MaintenanceStatus.IN_PROGRESS) {
+            throw new ResourceConflictException(
+                    "INVALID_DIAGNOSIS_STATE",
+                    "Diagnosis cannot overwrite a request in status " + request.getStatus() + ".");
+        }
+        ensureAssignedTechnician(request, actorSubjectId);
 
         MaintenanceDiagnosis saved = diagnosisRepository.saveAndFlush(MaintenanceDiagnosis.record(
                 request,
@@ -298,6 +360,18 @@ public class MaintenanceWorkflowService {
         MaintenanceRequest request = requireRequest(requestId);
         if (request.getStatus() == MaintenanceStatus.COMPLETED || request.getStatus() == MaintenanceStatus.CANCELLED) {
             throw new ResourceConflictException("MAINTENANCE_FINALIZED", "Cannot submit a finalized request for approval.");
+        }
+        if (request.getStatus() == MaintenanceStatus.REQUESTED) {
+            throw new ResourceConflictException(
+                    "TECHNICIAN_NOT_ASSIGNED",
+                    "Assign a workshop technician before submitting for major maintenance approval.");
+        }
+        if (request.getStatus() == MaintenanceStatus.PENDING_APPROVAL
+                || request.getStatus() == MaintenanceStatus.APPROVED
+                || request.getStatus() == MaintenanceStatus.IN_PROGRESS) {
+            throw new ResourceConflictException(
+                    "APPROVAL_SUBMISSION_INVALID_STATUS",
+                    "Request in status " + request.getStatus() + " cannot be submitted for approval.");
         }
         if (approvalRepository.existsByMaintenanceRequestIdAndApprovalStatus(requestId, ApprovalStatus.PENDING)) {
             throw new ResourceConflictException(
@@ -343,16 +417,22 @@ public class MaintenanceWorkflowService {
                     "APPROVAL_ALREADY_DECIDED",
                     "This maintenance approval decision has already been finalized.");
         }
-        if (managerSubjectId.equals(approval.getRequestedBySubjectId())) {
+        MaintenanceRequest req = approval.getMaintenanceRequest();
+        if (managerSubjectId.equals(approval.getRequestedBySubjectId())
+                || managerSubjectId.equals(req.getRequestedBySubjectId())) {
             throw new ForbiddenOperationException(
                     "SELF_APPROVAL_FORBIDDEN",
                     "Requester cannot approve their own maintenance approval submission.");
+        }
+        if (req.getStatus() != MaintenanceStatus.PENDING_APPROVAL) {
+            throw new ResourceConflictException(
+                    "REQUEST_NOT_PENDING_APPROVAL",
+                    "Maintenance request is in status " + req.getStatus() + " and cannot be approved.");
         }
 
         approval.approve(managerSubjectId, remarks);
         MaintenanceApproval saved = approvalRepository.saveAndFlush(approval);
 
-        MaintenanceRequest req = saved.getMaintenanceRequest();
         req.markApproved();
         requestRepository.saveAndFlush(req);
 
@@ -378,11 +458,21 @@ public class MaintenanceWorkflowService {
                     "APPROVAL_ALREADY_DECIDED",
                     "This maintenance approval decision has already been finalized.");
         }
+        if (managerSubjectId.equals(approval.getRequestedBySubjectId())) {
+            throw new ForbiddenOperationException(
+                    "SELF_APPROVAL_FORBIDDEN",
+                    "Requester cannot decide their own maintenance approval submission.");
+        }
+        MaintenanceRequest req = approval.getMaintenanceRequest();
+        if (req.getStatus() != MaintenanceStatus.PENDING_APPROVAL) {
+            throw new ResourceConflictException(
+                    "REQUEST_NOT_PENDING_APPROVAL",
+                    "Maintenance request is in status " + req.getStatus() + " and cannot be rejected.");
+        }
 
         approval.reject(managerSubjectId, remarks);
         MaintenanceApproval saved = approvalRepository.saveAndFlush(approval);
 
-        MaintenanceRequest req = saved.getMaintenanceRequest();
         req.markApprovalRejected();
         requestRepository.saveAndFlush(req);
 
@@ -394,8 +484,16 @@ public class MaintenanceWorkflowService {
 
     @Transactional
     public WorkRecordResponse recordWork(Long requestId, RecordWorkDto dto, String technicianSubjectId) {
+        if (dto.workStartedAt() != null && dto.workCompletedAt() != null
+                && dto.workCompletedAt().isBefore(dto.workStartedAt())) {
+            throw new BusinessRuleException(
+                    "INVALID_WORK_TIMESTAMPS",
+                    HttpStatus.BAD_REQUEST,
+                    "Work completion timestamp must not precede start timestamp.");
+        }
         MaintenanceRequest request = requireRequest(requestId);
         ensureExecutableForRepair(request);
+        ensureAssignedTechnician(request, technicianSubjectId);
 
         MaintenanceWorkRecord saved = workRecordRepository.saveAndFlush(MaintenanceWorkRecord.record(
                 request,
@@ -427,9 +525,26 @@ public class MaintenanceWorkflowService {
     }
 
     @Transactional
-    public MaintenanceRequestResponse complete(Long requestId, CompleteMaintenanceDto dto) {
+    public MaintenanceRequestResponse complete(
+            Long requestId,
+            CompleteMaintenanceDto dto,
+            String technicianSubjectId) {
         MaintenanceRequest request = requireRequest(requestId);
         ensureExecutableForRepair(request);
+        if (technicianSubjectId != null) {
+            ensureAssignedTechnician(request, technicianSubjectId);
+        }
+
+        String normalizedCondition = null;
+        if (dto.resultingAssetCondition() != null && !dto.resultingAssetCondition().isBlank()) {
+            normalizedCondition = dto.resultingAssetCondition().trim().toUpperCase(Locale.ROOT);
+            if (!VALID_CONDITIONS.contains(normalizedCondition)) {
+                throw new BusinessRuleException(
+                        "INVALID_ASSET_CONDITION",
+                        HttpStatus.BAD_REQUEST,
+                        "Unsupported resulting asset condition: " + dto.resultingAssetCondition());
+            }
+        }
 
         if (workRecordRepository.findByMaintenanceRequestIdOrderByCreatedAtDesc(requestId).isEmpty()) {
             throw new ResourceConflictException(
@@ -443,7 +558,7 @@ public class MaintenanceWorkflowService {
         assetServiceClient.transitionAssetStatus(
                 saved.getAssetId(),
                 "AVAILABLE",
-                dto.resultingAssetCondition(),
+                normalizedCondition,
                 dto.completionNotes(),
                 saved.getRequestReference());
 
@@ -452,6 +567,11 @@ public class MaintenanceWorkflowService {
                         "totalMaterialCost", saved.getTotalMaterialCost().toPlainString()));
 
         return MaintenanceRequestResponse.from(saved);
+    }
+
+    @Transactional
+    public MaintenanceRequestResponse complete(Long requestId, CompleteMaintenanceDto dto) {
+        return complete(requestId, dto, null);
     }
 
     @Transactional(readOnly = true)
@@ -475,14 +595,25 @@ public class MaintenanceWorkflowService {
                     "A technician must be assigned before repair work can proceed.");
         }
         if (request.isMajorMaintenance()) {
-            boolean approved = approvalRepository.existsByMaintenanceRequestIdAndApprovalStatus(
-                    request.getId(), ApprovalStatus.APPROVED);
-            if (!approved || request.getStatus() == MaintenanceStatus.PENDING_APPROVAL
+            List<MaintenanceApproval> approvals = approvalRepository
+                    .findByMaintenanceRequestIdOrderByRequestedAtDesc(request.getId());
+            boolean latestApproved = !approvals.isEmpty()
+                    && approvals.get(0).getApprovalStatus() == ApprovalStatus.APPROVED;
+            if (!latestApproved || request.getStatus() == MaintenanceStatus.PENDING_APPROVAL
                     || request.getStatus() == MaintenanceStatus.APPROVAL_REJECTED) {
                 throw new ResourceConflictException(
                         "MAJOR_MAINTENANCE_APPROVAL_REQUIRED",
                         "Major maintenance requires Authorized Manager approval before repair execution.");
             }
+        }
+    }
+
+    public void ensureAssignedTechnician(MaintenanceRequest request, String actorSubjectId) {
+        if (request.getAssignedTechnicianSubjectId() == null
+                || !request.getAssignedTechnicianSubjectId().equals(actorSubjectId)) {
+            throw new ForbiddenOperationException(
+                    "WORK_ORDER_NOT_ASSIGNED_TO_TECHNICIAN",
+                    "Only the assigned workshop technician may execute work on this maintenance request.");
         }
     }
 
@@ -492,10 +623,29 @@ public class MaintenanceWorkflowService {
                 .orElseThrow(() -> new ResourceNotFoundException("Maintenance request not found: " + requestId));
     }
 
+    private static boolean hasAuthority(Authentication authentication, String authority) {
+        return authentication != null && authentication.getAuthorities().stream()
+                .anyMatch(ga -> authority.equals(ga.getAuthority()));
+    }
+
     private static boolean isCustodianOnly(Authentication authentication) {
-        return SecuritySubjectUtils.hasRole(authentication, CommonRoles.DEPARTMENT_CUSTODIAN)
-                && !SecuritySubjectUtils.hasRole(authentication, CommonRoles.ASSET_OFFICER)
-                && !SecuritySubjectUtils.hasRole(authentication, CommonRoles.SYSTEM_ADMIN);
+        if (authentication == null) {
+            return false;
+        }
+        boolean isCustodian = SecuritySubjectUtils.hasRole(authentication, CommonRoles.DEPARTMENT_CUSTODIAN)
+                || hasAuthority(authentication, "ACTOR_DEPARTMENT_CUSTODIAN");
+        boolean isPrivileged = SecuritySubjectUtils.hasRole(authentication, CommonRoles.ASSET_OFFICER)
+                || SecuritySubjectUtils.hasRole(authentication, CommonRoles.WORKSHOP_TECHNICIAN)
+                || SecuritySubjectUtils.hasRole(authentication, CommonRoles.AUTHORIZED_MANAGER)
+                || SecuritySubjectUtils.hasRole(authentication, CommonRoles.AUDITOR)
+                || SecuritySubjectUtils.hasRole(authentication, CommonRoles.SYSTEM_ADMIN)
+                || SecuritySubjectUtils.hasRole(authentication, CommonRoles.INTERNAL_SERVICE)
+                || hasAuthority(authentication, "ACTOR_ASSET_OFFICER")
+                || hasAuthority(authentication, "ACTOR_WORKSHOP_TECHNICIAN")
+                || hasAuthority(authentication, "ACTOR_AUTHORIZED_MANAGER")
+                || hasAuthority(authentication, "ACTOR_AUDITOR")
+                || hasAuthority(authentication, "ACTOR_SYSTEM_ADMIN");
+        return isCustodian && !isPrivileged;
     }
 
     private InspectionResponse toInspectionResponse(MaintenanceInspection i) {
