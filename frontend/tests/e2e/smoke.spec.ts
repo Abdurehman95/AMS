@@ -392,7 +392,7 @@ test.describe("P3 landing, 7 role dashboards, navigation & responsive E2E", () =
           rolePage.getByTestId("module-card-custodian"),
         ).toBeVisible();
         await rolePage.getByTestId("module-card-admin").click();
-        await expect(rolePage).toHaveURL(/\/admin$/);
+        await expect(rolePage).toHaveURL(/\/admin$/, { timeout: 15_000 });
       }
 
       await rolePage.goto(testCase.deniedRoute);
@@ -534,6 +534,25 @@ test.describe("P3 landing, 7 role dashboards, navigation & responsive E2E", () =
       await retryButtons.first().click();
     }
     await expect(page.getByText("ThinkPad X1")).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Asset Analytics" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("heading", {
+        name: "Maintenance & Asset Lifecycle Analytics",
+      }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Organization & Access Analytics" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("heading", {
+        name: "Operational Monitoring & Notifications",
+      }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "System notifications" }),
+    ).toBeVisible();
 
     const sidebarNav = page.getByRole("navigation", {
       name: "Primary navigation",

@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AdminDashboard } from "@/features/dashboards/admin/admin-dashboard";
 import { AssetOfficerDashboard } from "@/features/dashboards/assets/asset-officer-dashboard";
@@ -10,6 +10,7 @@ import { StoreDashboard } from "@/features/dashboards/store/store-dashboard";
 import { ApiClientError } from "@/services/api-client";
 import { assetServiceClient } from "@/services/asset-service";
 import { maintenanceServiceClient } from "@/services/maintenance-service";
+import * as rbacService from "@/services/rbac-service";
 import { reportingServiceClient } from "@/services/reporting-service";
 import { AppProviders } from "@/shared/providers/AppProviders";
 
@@ -330,27 +331,80 @@ describe("P3 seven role-specific dashboards (data, empty, and error states)", ()
         },
       ]),
     );
+    vi.spyOn(rbacService, "fetchKeycloakDirectoryUsers").mockResolvedValue([
+      {
+        id: "kc-1",
+        username: "abdurehman",
+        firstName: "Abdurehman",
+        lastName: "Seid",
+        email: "abdurehman@asseterp.local",
+        enabled: true,
+        createdTimestamp: 1700000000000,
+        roles: ["SYSTEM_ADMIN"],
+      },
+      {
+        id: "kc-2",
+        username: "officer1",
+        firstName: "Yasin",
+        lastName: "Teshome",
+        email: "yasin@asseterp.local",
+        enabled: false,
+        createdTimestamp: 1700000001000,
+        roles: ["ASSET_OFFICER"],
+      },
+    ]);
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
   });
 
-  it("renders SYSTEM_ADMIN dashboard with live summary and missing Employee API notice", async () => {
+  it("renders SYSTEM_ADMIN analytics dashboard with KPI cards, charts, pending queue, and notifications", async () => {
+    render(
+      <AppProviders>
+        <AdminDashboard currentDateLabel="Thursday, December 17, 2026" />
+      </AppProviders>,
+    );
+
+    expect(screen.getByText("System Overview")).toBeInTheDocument();
+    expect(screen.getByText("Thursday, December 17, 2026")).toBeInTheDocument();
+
+    await waitFor(() => {
+      expect(screen.getAllByText("REGISTER_ASSET · ASSET #1").length).toBeGreaterThanOrEqual(1);
+    });
+    expect(screen.getByText("Workstation Desktop")).toBeInTheDocument();
+    expect(screen.getByText("Total System Users")).toBeInTheDocument();
+    expect(screen.getByText("Active System Users")).toBeInTheDocument();
+    expect(screen.getByText("Inactive System Users")).toBeInTheDocument();
+    expect(screen.getByText("TRF-31")).toBeInTheDocument();
+    expect(screen.getByText("MNT-APR-51")).toBeInTheDocument();
+    expect(screen.getByText("MNT-2026-41")).toBeInTheDocument();
+    expect(
+      screen.getAllByText(/\/api\/v1\/employees/i).length,
+    ).toBeGreaterThanOrEqual(1);
+
+    // Interactive chart legend filter toggles active filter chip cleanly
+    const goodFilterBtn = screen.getByRole("button", { name: /GOOD/i });
+    fireEvent.click(goodFilterBtn);
+    expect(screen.getByRole("button", { name: /Filtered: GOOD/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Filtered: GOOD/i }));
+    expect(screen.queryByRole("button", { name: /Filtered: GOOD/i })).not.toBeInTheDocument();
+  });
+
+  it("renders Unavailable instead of zero when Keycloak user BFF fails on AdminDashboard", async () => {
+    vi.spyOn(rbacService, "fetchKeycloakDirectoryUsers").mockRejectedValue(
+      new Error("Keycloak Admin BFF offline"),
+    );
+
     render(
       <AppProviders>
         <AdminDashboard />
       </AppProviders>,
     );
 
-    expect(screen.getByText("System Overview")).toBeInTheDocument();
     await waitFor(() => {
-      expect(screen.getByText("REGISTER_ASSET · ASSET #1")).toBeInTheDocument();
+      expect(screen.getAllByText("Unavailable").length).toBeGreaterThanOrEqual(3);
     });
-    expect(screen.getByText("Workstation Desktop")).toBeInTheDocument();
-    expect(
-      screen.getAllByText(/\/api\/v1\/employees/i).length,
-    ).toBeGreaterThanOrEqual(1);
   });
 
   it("renders STORE_OFFICER dashboard with acquisitions, pending items, and spare parts", async () => {

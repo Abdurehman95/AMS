@@ -511,4 +511,105 @@ describe("Module Launcher & Role Workspaces", () => {
     expect(await screen.findByText("AST-01")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /create|approve|delete|edit/i })).not.toBeInTheDocument();
   });
+
+  it("loads PROCESSED incoming transfers for destination custodian and confirms transfer receipt", async () => {
+    mockAuthUser(["DEPARTMENT_CUSTODIAN"], "sub-cust-dest");
+    vi.spyOn(assetServiceClient, "listMyPendingAssignments").mockResolvedValue({
+      success: true,
+      timestamp: "2026-12-17T00:00:00Z",
+      message: "ok",
+      correlationId: "cid-1",
+      data: [],
+    });
+    const listTransfersSpy = vi
+      .spyOn(assetServiceClient, "listTransfers")
+      .mockResolvedValue({
+        success: true,
+        timestamp: "2026-12-17T00:00:00Z",
+        message: "ok",
+        correlationId: "cid-2",
+        data: {
+          content: [
+            {
+              id: 77,
+              assetId: 44,
+              assetTag: "AST-TR-44",
+              fromDepartmentId: 1,
+              fromDepartmentCode: "FIN",
+              toDepartmentId: 2,
+              toDepartmentCode: "OPS",
+              fromCustodianSubjectId: "sub-cust-src",
+              toCustodianSubjectId: "sub-cust-dest",
+              requestedBySubjectId: "sub-officer-1",
+              reason: "Relocation",
+              status: "PROCESSED",
+              decidedBySubjectId: "sub-mgr-1",
+              decisionNotes: "Approved",
+              requestedAt: "2026-12-16T08:00:00Z",
+              decidedAt: "2026-12-16T09:00:00Z",
+              processedAt: "2026-12-16T10:00:00Z",
+              receivedAt: null,
+              version: 1,
+            },
+          ],
+          page: 0,
+          size: 10,
+          totalElements: 1,
+          totalPages: 1,
+          first: true,
+          last: true,
+        },
+      });
+
+    const confirmReceiptSpy = vi
+      .spyOn(assetServiceClient, "confirmTransferReceipt")
+      .mockResolvedValue({
+        success: true,
+        timestamp: "2026-12-17T00:00:00Z",
+        message: "Received",
+        correlationId: "cid-3",
+        data: {
+          id: 77,
+          assetId: 44,
+          assetTag: "AST-TR-44",
+          fromDepartmentId: 1,
+          fromDepartmentCode: "FIN",
+          toDepartmentId: 2,
+          toDepartmentCode: "OPS",
+          fromCustodianSubjectId: "sub-cust-src",
+          toCustodianSubjectId: "sub-cust-dest",
+          requestedBySubjectId: "sub-officer-1",
+          reason: "Relocation",
+          status: "RECEIVED",
+          decidedBySubjectId: "sub-mgr-1",
+          decisionNotes: "Approved",
+          requestedAt: "2026-12-16T08:00:00Z",
+          decidedAt: "2026-12-16T09:00:00Z",
+          processedAt: "2026-12-16T10:00:00Z",
+          receivedAt: "2026-12-16T11:00:00Z",
+          version: 2,
+        },
+      });
+
+    render(
+      <AppProviders>
+        <CustodianReceiptsWorkspace />
+      </AppProviders>,
+    );
+
+    expect(await screen.findByText(/AST-TR-44/)).toBeInTheDocument();
+    expect(listTransfersSpy).toHaveBeenCalledWith({
+      status: "PROCESSED",
+      page: 0,
+      size: 10,
+    });
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Confirm Transfer Receipt" }),
+    );
+
+    await waitFor(() => {
+      expect(confirmReceiptSpy).toHaveBeenCalledWith(77);
+    });
+  });
 });

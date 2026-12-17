@@ -6,11 +6,15 @@ import { assetServiceClient } from "@/services/asset-service";
 import { maintenanceServiceClient } from "@/services/maintenance-service";
 import { reportingServiceClient } from "@/services/reporting-service";
 import {
+  aggregateActorCategoryDistribution,
   aggregateAssetCategoryDistribution,
   aggregateAssetConditionDistribution,
   aggregateAssetStatusDistribution,
   aggregateDepartmentAssetDistribution,
   aggregateMaintenanceStatusDistribution,
+  buildDepartmentAnalytics,
+  computeMaintenancePerformance,
+  isWithinDateRange,
 } from "@/shared/utils/dashboard-metrics";
 
 const SAMPLE_ASSETS: Asset[] = [
@@ -163,6 +167,92 @@ describe("Dashboard metric aggregators and typed service clients", () => {
 
     await reportingServiceClient.getManagementSummary();
     expect(getSpy).toHaveBeenCalledWith("/api/v1/reports/management/summary");
+  });
+
+  it("computes maintenance performance rates, 7-actor distribution, department analytics, and date ranges", () => {
+    const perf = computeMaintenancePerformance(SAMPLE_REQUESTS);
+    expect(perf).toEqual({
+      total: 2,
+      completed: 1,
+      inProgress: 1,
+      pending: 0,
+      rejectedOrCancelled: 0,
+      completionRatePct: 50,
+      inProgressPct: 50,
+      pendingPct: 0,
+    });
+
+    const actors = aggregateActorCategoryDistribution([
+      {
+        id: "u1",
+        username: "admin",
+        firstName: "A",
+        lastName: "Admin",
+        email: "a@x.local",
+        enabled: true,
+        createdTimestamp: 1700000000000,
+        roles: ["SYSTEM_ADMIN", "AUDITOR"],
+      },
+      {
+        id: "u2",
+        username: "store",
+        firstName: "S",
+        lastName: "Store",
+        email: "s@x.local",
+        enabled: false,
+        createdTimestamp: 1700000001000,
+        roles: ["STORE_OFFICER"],
+      },
+    ]);
+    expect(actors).toHaveLength(7);
+    expect(actors.find((a) => a.key === "SYSTEM_ADMIN")?.count).toBe(1);
+    expect(actors.find((a) => a.key === "STORE_OFFICER")?.count).toBe(1);
+    expect(actors.find((a) => a.key === "AUDITOR")?.count).toBe(1);
+    expect(actors.find((a) => a.key === "WORKSHOP_TECHNICIAN")?.count).toBe(0);
+
+    const deptAnalytics = buildDepartmentAnalytics(
+      [
+        {
+          id: 1,
+          code: "FIN",
+          name: "Finance",
+          description: null,
+          active: true,
+          version: 1,
+          createdAt: "2026-01-01T00:00:00Z",
+          updatedAt: "2026-01-01T00:00:00Z",
+        },
+      ],
+      SAMPLE_ASSETS,
+      [
+        {
+          id: 9,
+          employeeCode: "E9",
+          fullName: "E Nine",
+          email: "e9@x.local",
+          phone: null,
+          jobTitle: "Accountant",
+          departmentId: 1,
+          departmentCode: "FIN",
+          departmentName: "Finance",
+          keycloakUserId: null,
+          active: true,
+          version: 1,
+          createdAt: "2026-01-01T00:00:00Z",
+          updatedAt: "2026-01-01T00:00:00Z",
+        },
+      ],
+    );
+    expect(deptAnalytics[0]).toMatchObject({
+      code: "FIN",
+      assetCount: 1,
+      employeeCount: 1,
+    });
+
+    const now = Date.parse("2026-03-10T00:00:00Z");
+    expect(isWithinDateRange("2026-03-05T00:00:00Z", "7D", now)).toBe(true);
+    expect(isWithinDateRange("2026-02-01T00:00:00Z", "7D", now)).toBe(false);
+    expect(isWithinDateRange("2026-02-01T00:00:00Z", "ALL", now)).toBe(true);
   });
 });
 
