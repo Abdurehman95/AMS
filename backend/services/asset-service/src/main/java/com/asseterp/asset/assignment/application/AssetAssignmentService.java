@@ -14,6 +14,7 @@ import com.asseterp.asset.department.application.DepartmentService;
 import com.asseterp.asset.department.domain.Department;
 import com.asseterp.asset.user.application.UserAccountSyncService;
 import com.asseterp.asset.user.domain.UserAccount;
+import com.asseterp.asset.user.domain.UserAccountStatus;
 import com.asseterp.common.error.BusinessRuleException;
 import com.asseterp.common.error.ForbiddenOperationException;
 import com.asseterp.common.error.ResourceConflictException;
@@ -85,6 +86,12 @@ public class AssetAssignmentService {
         }
 
         UserAccount custodianUser = userAccountSyncService.findBySubject(request.custodianSubjectId().trim()).orElse(null);
+        if (custodianUser != null && custodianUser.getStatus() == UserAccountStatus.INACTIVE) {
+            throw new BusinessRuleException(
+                    "CUSTODIAN_INACTIVE",
+                    HttpStatus.UNPROCESSABLE_ENTITY,
+                    "Selected custodian user account is inactive.");
+        }
         try {
             AssetAssignment saved = assignmentRepository.saveAndFlush(AssetAssignment.createPending(
                     asset,
@@ -127,11 +134,17 @@ public class AssetAssignmentService {
                     "Only PENDING_CONFIRMATION assignments can be confirmed.");
         }
 
+        Asset asset = assignment.getAsset();
+        if (asset.getStatus() == AssetStatus.DISPOSED || asset.getStatus() == AssetStatus.PENDING_DISPOSAL) {
+            throw new ResourceConflictException(
+                    "ASSET_NOT_ASSIGNABLE",
+                    "Asset with status " + asset.getStatus() + " cannot have assignment confirmed.");
+        }
+
         assignment.confirmReceipt();
         AssetAssignment saved = assignmentRepository.saveAndFlush(assignment);
 
-        Asset asset = saved.getAsset();
-        if (asset.getStatus() != AssetStatus.ASSIGNED) {
+        if (asset.getStatus() == AssetStatus.AVAILABLE || asset.getStatus() == AssetStatus.REGISTERED) {
             asset.transitionStatus(AssetStatus.ASSIGNED);
             assetRepository.saveAndFlush(asset);
         }
