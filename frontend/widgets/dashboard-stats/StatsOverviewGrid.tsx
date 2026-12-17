@@ -9,6 +9,7 @@ export interface DashboardStatItem {
   value: string | number;
   description?: string;
   icon?: ReactNode;
+  accent?: "primary" | "orange";
   href?: string;
 }
 
@@ -33,6 +34,7 @@ export function StatsOverviewGrid({
             value={item.value}
             description={item.description}
             icon={item.icon}
+            accent={item.accent}
             loading={loading}
           />
         );

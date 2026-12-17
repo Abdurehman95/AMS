@@ -16,10 +16,12 @@ export function DashboardSectionHeading({
   return (
     <div
       id={id}
-      className="flex scroll-mt-20 flex-col gap-2 border-b pb-3 sm:flex-row sm:items-end sm:justify-between"
+      className="flex scroll-mt-20 flex-col gap-2 border-b border-border pb-3 sm:flex-row sm:items-end sm:justify-between"
     >
-      <div className="space-y-0.5">
-        <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
+      <div className="space-y-0.5 border-l-3 border-l-primary pl-3">
+        <h2 className="text-lg font-semibold tracking-tight text-foreground">
+          {title}
+        </h2>
         {description ? (
           <p className="text-sm text-muted-foreground">{description}</p>
         ) : null}

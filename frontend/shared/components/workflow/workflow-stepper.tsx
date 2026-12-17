@@ -54,8 +54,9 @@ export function WorkflowStepper({
             {currentStatusLabel}
           </Badge>
         </div>
-        <p className="rounded-md bg-muted/60 px-3 py-2 text-xs text-foreground">
-          <span className="font-semibold">Next step:</span> {nextStepSummary}
+        <p className="rounded-md border-l-3 border-l-brand-orange bg-muted px-3 py-2 text-xs text-foreground">
+          <span className="font-semibold text-foreground">Next step:</span>{" "}
+          {nextStepSummary}
         </p>
       </CardHeader>
       <CardContent>

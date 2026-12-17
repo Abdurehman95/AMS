@@ -47,10 +47,10 @@ export function QuickActionsPanel({
             <Link
               key={action.id}
               href={action.href}
-              className="group flex items-start justify-between gap-2 rounded-lg border bg-surface p-3 transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="group flex items-start justify-between gap-2 rounded-lg border border-border/90 bg-surface p-3.5 shadow-2xs transition-all hover:border-primary/50 hover:bg-muted/50 hover:shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <div className="min-w-0 space-y-0.5">
-                <span className="block text-sm font-medium text-foreground">
+                <span className="block text-sm font-semibold text-foreground transition-colors group-hover:text-primary">
                   {action.label}
                 </span>
                 <span className="block text-xs text-muted-foreground">
@@ -58,7 +58,7 @@ export function QuickActionsPanel({
                 </span>
               </div>
               <ArrowRight
-                className="mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5"
+                className="mt-0.5 size-4 shrink-0 text-primary transition-transform group-hover:translate-x-0.5"
                 aria-hidden="true"
               />
             </Link>
@@ -66,8 +66,8 @@ export function QuickActionsPanel({
         </div>
 
         {unavailableActions.length > 0 ? (
-          <div className="rounded-lg border border-dashed bg-muted/30 p-3">
-            <p className="mb-2 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+          <div className="rounded-lg border border-dashed border-brand-orange/40 bg-brand-orange/8 p-3">
+            <p className="mb-2 flex items-center gap-1.5 text-xs font-medium text-brand-orange-text">
               <Clock className="size-3.5" aria-hidden="true" />
               <span>Unavailable in P3 (Backend / P4 Workflow Scope)</span>
             </p>

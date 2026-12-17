@@ -14,6 +14,7 @@ interface StatCardProps {
   value: string | number;
   description?: string;
   icon?: ReactNode;
+  accent?: "primary" | "orange";
   loading?: boolean;
   className?: string;
 }
@@ -23,25 +24,51 @@ export function StatCard({
   value,
   description,
   icon,
+  accent = "primary",
   loading = false,
   className,
 }: StatCardProps) {
   return (
-    <Card className={cn("gap-3", className)}>
+    <Card
+      className={cn(
+        "gap-2.5 border-border/90 bg-card shadow-xs transition-shadow hover:shadow-sm",
+        className,
+      )}
+    >
       <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-1">
-        <CardTitle className="text-sm font-medium text-muted-foreground">
+        <CardTitle className="text-sm font-medium text-foreground/85">
           {title}
         </CardTitle>
-        {icon ? <div className="text-muted-foreground">{icon}</div> : null}
+        {icon ? (
+          <div
+            className={cn(
+              "flex size-8 items-center justify-center rounded-lg",
+              accent === "orange"
+                ? "bg-brand-orange/15 text-brand-orange-text"
+                : "bg-primary/10 text-primary",
+            )}
+          >
+            {icon}
+          </div>
+        ) : null}
       </CardHeader>
       <CardContent className="space-y-1">
         {loading ? (
           <Skeleton className="h-7 w-20" />
         ) : (
-          <div className="text-2xl font-semibold tracking-tight">{value}</div>
+          <div
+            className={cn(
+              "text-2xl font-bold tracking-tight",
+              accent === "orange" ? "text-brand-orange-text" : "text-primary",
+            )}
+          >
+            {value}
+          </div>
         )}
         {description ? (
-          <CardDescription className="text-xs">{description}</CardDescription>
+          <CardDescription className="text-xs text-muted-foreground">
+            {description}
+          </CardDescription>
         ) : null}
       </CardContent>
     </Card>

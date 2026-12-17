@@ -34,6 +34,9 @@ interface DistributionChartWidgetProps {
   onRetry?: () => void;
   emptyTitle?: string;
   emptyDescription?: string;
+  showPercentages?: boolean;
+  activeKey?: string | null;
+  onSelectItem?: (item: ChartDatum) => void;
 }
 
 export function DistributionChartWidget({
@@ -46,11 +49,25 @@ export function DistributionChartWidget({
   onRetry,
   emptyTitle,
   emptyDescription,
+  showPercentages = variant === "donut",
+  activeKey = null,
+  onSelectItem,
 }: DistributionChartWidgetProps) {
+  const totalCount = data.reduce((sum, item) => sum + item.count, 0);
   const chartData = data.map((d) => ({
+    key: d.key,
     name: d.label,
     count: d.count,
+    pct: totalCount > 0 ? Math.round((d.count / totalCount) * 1000) / 10 : 0,
   }));
+
+  const formatTooltip = (value: unknown, _name: unknown, entry: { payload?: { pct?: number } }) => {
+    const num = Number(value ?? 0);
+    if (showPercentages && entry?.payload && typeof entry.payload.pct === "number") {
+      return [`${num} (${entry.payload.pct}%)`, "Count"];
+    }
+    return [String(num), "Count"];
+  };
 
   return (
     <ChartCardContainer
@@ -80,18 +97,29 @@ export function DistributionChartWidget({
                   innerRadius={52}
                   outerRadius={82}
                   paddingAngle={2}
+                  isAnimationActive={false}
+                  onClick={(_, index) => {
+                    const matched = data[index];
+                    if (matched && onSelectItem) {
+                      onSelectItem(matched);
+                    }
+                  }}
                 >
                   {chartData.map((entry, idx) => (
                     <Cell
-                      key={entry.name}
+                      key={entry.key}
                       fill={CHART_COLORS[idx % CHART_COLORS.length]}
+                      opacity={activeKey && activeKey !== entry.key ? 0.45 : 1}
+                      className={onSelectItem ? "cursor-pointer" : undefined}
                     />
                   ))}
                 </Pie>
                 <Tooltip
+                  formatter={formatTooltip}
                   contentStyle={{
                     backgroundColor: "var(--surface)",
                     borderColor: "var(--border)",
+                    color: "var(--foreground)",
                     borderRadius: "var(--radius)",
                     fontSize: "12px",
                   }}
@@ -120,18 +148,32 @@ export function DistributionChartWidget({
                   axisLine={false}
                 />
                 <Tooltip
+                  formatter={formatTooltip}
                   contentStyle={{
                     backgroundColor: "var(--surface)",
                     borderColor: "var(--border)",
+                    color: "var(--foreground)",
                     borderRadius: "var(--radius)",
                     fontSize: "12px",
                   }}
                 />
-                <Bar dataKey="count" radius={[6, 6, 0, 0]}>
+                <Bar
+                  dataKey="count"
+                  radius={[6, 6, 0, 0]}
+                  isAnimationActive={false}
+                  onClick={(_, index) => {
+                    const matched = data[index];
+                    if (matched && onSelectItem) {
+                      onSelectItem(matched);
+                    }
+                  }}
+                >
                   {chartData.map((entry, idx) => (
                     <Cell
-                      key={entry.name}
+                      key={entry.key}
                       fill={CHART_COLORS[idx % CHART_COLORS.length]}
+                      opacity={activeKey && activeKey !== entry.key ? 0.45 : 1}
+                      className={onSelectItem ? "cursor-pointer" : undefined}
                     />
                   ))}
                 </Bar>
@@ -142,15 +184,40 @@ export function DistributionChartWidget({
 
         {/* Accessible tabular breakdown */}
         <ul className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-          {data.map((item) => (
-            <li
-              key={item.key}
-              className="flex items-center justify-between rounded-md border px-2.5 py-1.5 text-xs"
-            >
-              <StatusBadge label={item.label} tone={item.tone} />
-              <span className="font-mono font-semibold">{item.count}</span>
-            </li>
-          ))}
+          {data.map((item) => {
+            const pct =
+              totalCount > 0 ? Math.round((item.count / totalCount) * 1000) / 10 : 0;
+            const selected = activeKey === item.key;
+
+            return (
+              <li key={item.key}>
+                {onSelectItem ? (
+                  <button
+                    type="button"
+                    onClick={() => onSelectItem(item)}
+                    aria-pressed={selected}
+                    className={`flex w-full items-center justify-between rounded-md border px-2.5 py-1.5 text-left text-xs transition-colors hover:border-primary/50 hover:bg-muted/60 ${
+                      selected ? "border-primary bg-primary/8" : ""
+                    }`}
+                  >
+                    <StatusBadge label={item.label} tone={item.tone} />
+                    <span className="font-mono font-semibold text-foreground">
+                      {item.count}
+                      {showPercentages ? ` (${pct}%)` : ""}
+                    </span>
+                  </button>
+                ) : (
+                  <div className="flex items-center justify-between rounded-md border px-2.5 py-1.5 text-xs">
+                    <StatusBadge label={item.label} tone={item.tone} />
+                    <span className="font-mono font-semibold text-foreground">
+                      {item.count}
+                      {showPercentages ? ` (${pct}%)` : ""}
+                    </span>
+                  </div>
+                )}
+              </li>
+            );
+          })}
         </ul>
       </div>
     </ChartCardContainer>
