@@ -264,6 +264,7 @@ export function AuditorDashboard() {
         0,
       description: "Read-only centralized audit log",
       icon: <Activity className="size-4" aria-hidden="true" />,
+      accent: "orange",
       href: "#audit-logs",
     },
   ];

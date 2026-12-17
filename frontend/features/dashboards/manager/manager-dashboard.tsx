@@ -159,6 +159,7 @@ export function ManagerDashboard() {
       value: totalPending,
       description: "Across transfers, maintenance, and disposals",
       icon: <CheckSquare className="size-4" aria-hidden="true" />,
+      accent: "orange",
       href: "#approval-queue",
     },
     {
@@ -195,7 +196,7 @@ export function ManagerDashboard() {
       requestedBy: t.requestedBySubjectId,
       requestedAt: formatTimestamp(t.requestedAt),
       status: t.status,
-      actionNote: "Approval workflow in P4",
+      actionNote: "Review & decide in Transfer Approvals",
     }));
 
     const maintenance = (pendingMaintApprovalsQuery.data?.content ?? []).map(
@@ -206,7 +207,7 @@ export function ManagerDashboard() {
         requestedBy: m.requestedBySubjectId,
         requestedAt: formatTimestamp(m.requestedAt),
         status: m.approvalStatus,
-        actionNote: "Approval workflow in P4",
+        actionNote: "Review diagnosis & decide in Maintenance Approvals",
       }),
     );
 
@@ -218,7 +219,7 @@ export function ManagerDashboard() {
         requestedBy: d.requestedBySubjectId,
         requestedAt: d.requestedDate,
         status: d.status,
-        actionNote: "Approval workflow in P4",
+        actionNote: "Review & decide in Disposal Approvals",
       }),
     );
 

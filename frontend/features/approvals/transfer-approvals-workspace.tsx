@@ -14,7 +14,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import type { AssetTransfer } from "@/entities/transfer/model/transfer.types";
 import { useAuth } from "@/features/authentication/hooks/use-auth";
-import { hasPermission } from "@/features/authentication/utils/roles";
+import { hasUserPermission } from "@/features/authentication/utils/roles";
 import { resolveErrorMessage as formatQueryError } from "@/features/dashboards/shared/format-error";
 import { assetServiceClient } from "@/services/asset-service";
 import {
@@ -23,6 +23,11 @@ import {
 } from "@/shared/components/data-display/data-table";
 import { FeedbackBanner } from "@/shared/components/feedback/feedback-banner";
 import { ConfirmationDialog } from "@/shared/components/overlays/confirmation-dialog";
+import {
+  Pagination,
+  paginateClientItems,
+  usePagination,
+} from "@/shared/components/pagination";
 import { WorkflowStatusBadge } from "@/shared/components/workflow/status-helpers";
 import { useTransfersQuery } from "@/shared/hooks/use-dashboard-queries";
 import { useToast } from "@/shared/providers/ToastProvider";
@@ -31,21 +36,28 @@ export function TransferApprovalsWorkspace() {
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const { notify } = useToast();
-  const canDecide = hasPermission(user?.roles ?? [], "TRANSFER_APPROVE");
+  const canDecide = hasUserPermission(user, "TRANSFER_APPROVE");
 
   const [notesById, setNotesById] = useState<Record<number, string>>({});
   const [busyId, setBusyId] = useState<number | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const pendingPagination = usePagination(10);
+  const historyPagination = usePagination(10);
 
   const pendingQuery = useTransfersQuery({
     status: "PENDING_APPROVAL",
-    page: 0,
-    size: 40,
+    page: pendingPagination.page,
+    size: pendingPagination.size,
   });
-  const historyQuery = useTransfersQuery({ page: 0, size: 40 });
+  const historyQuery = useTransfersQuery({ page: 0, size: 50 });
 
   const decidedTransfers = (historyQuery.data?.content ?? []).filter(
     (tr) => tr.status !== "PENDING_APPROVAL",
+  );
+  const paginatedHistory = paginateClientItems(
+    decidedTransfers,
+    historyPagination.page,
+    historyPagination.size,
   );
 
   const handleDecision = async (transfer: AssetTransfer, approved: boolean) => {
@@ -77,8 +89,11 @@ export function TransferApprovalsWorkspace() {
           ? `${res.data.assetTag} ready for Asset Officer processing.`
           : `${res.data.assetTag} transfer rejected.`,
       });
-      await queryClient.invalidateQueries({ queryKey: ["dashboard", "transfers"] });
-      await queryClient.invalidateQueries({ queryKey: ["dashboard", "assets"] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["dashboard", "transfers"] }),
+        queryClient.invalidateQueries({ queryKey: ["dashboard", "assets"] }),
+        queryClient.invalidateQueries({ queryKey: ["dashboard", "asset"] }),
+      ]);
     } catch (err) {
       const msg = formatQueryError(err);
       setErrorMsg(msg);
@@ -239,7 +254,7 @@ export function TransferApprovalsWorkspace() {
             `POST /api/v1/transfers/&#123;id&#125;/approval` — approved transfers hand off to Asset Officer for processing.
           </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-4">
           <DataTable
             columns={pendingColumns}
             data={pendingQuery.data?.content ?? []}
@@ -252,6 +267,16 @@ export function TransferApprovalsWorkspace() {
             emptyTitle="No pending transfer approvals"
             emptyDescription="All submitted transfer requests have been decided."
           />
+          <Pagination
+            page={pendingPagination.page}
+            pageSize={pendingPagination.size}
+            totalPages={pendingQuery.data?.totalPages ?? 0}
+            totalElements={pendingQuery.data?.totalElements ?? 0}
+            onPageChange={pendingPagination.setPage}
+            onPageSizeChange={pendingPagination.setSize}
+            itemLabel="pending transfers"
+            isLoading={pendingQuery.isFetching}
+          />
         </CardContent>
       </Card>
 
@@ -259,10 +284,10 @@ export function TransferApprovalsWorkspace() {
         <CardHeader>
           <CardTitle className="text-base">Recent Transfer Decision History</CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-4">
           <DataTable
             columns={historyColumns}
-            data={decidedTransfers}
+            data={paginatedHistory.items}
             rowKey={(row) => `hist-${row.id}`}
             isLoading={historyQuery.isLoading}
             errorMessage={
@@ -271,6 +296,16 @@ export function TransferApprovalsWorkspace() {
             onRetry={() => void historyQuery.refetch()}
             emptyTitle="No prior transfer decisions"
             emptyDescription="Decided transfers will appear here."
+          />
+          <Pagination
+            page={paginatedHistory.page}
+            pageSize={paginatedHistory.size}
+            totalPages={paginatedHistory.totalPages}
+            totalElements={paginatedHistory.totalElements}
+            onPageChange={historyPagination.setPage}
+            onPageSizeChange={historyPagination.setSize}
+            itemLabel="transfer decisions"
+            isLoading={historyQuery.isFetching}
           />
         </CardContent>
       </Card>

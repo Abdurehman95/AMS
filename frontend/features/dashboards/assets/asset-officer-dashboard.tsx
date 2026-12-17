@@ -190,6 +190,7 @@ export function AssetOfficerDashboard() {
       value: countByStatus.get("UNDER_MAINTENANCE") ?? 0,
       description: "In internal workshop repair",
       icon: <Wrench className="size-4" aria-hidden="true" />,
+      accent: "orange",
       href: "/maintenance",
     },
     {

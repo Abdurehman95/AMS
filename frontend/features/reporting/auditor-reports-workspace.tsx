@@ -25,6 +25,10 @@ import {
   type DataTableColumn,
 } from "@/shared/components/data-display/data-table";
 import { FeedbackBanner } from "@/shared/components/feedback/feedback-banner";
+import {
+  Pagination,
+  usePagination,
+} from "@/shared/components/pagination";
 import { useReportHistoryQuery } from "@/shared/hooks/use-dashboard-queries";
 
 type ReportEndpointKey =
@@ -38,58 +42,48 @@ type ReportEndpointKey =
 export function AuditorReportsWorkspace() {
   const [selectedReport, setSelectedReport] =
     useState<ReportEndpointKey>("inventory");
+  const reportPagination = usePagination(10);
+  const historyPagination = usePagination(10);
 
   const reportQuery = useQuery({
-    queryKey: ["dashboard", "reports", "explorer", selectedReport],
+    queryKey: [
+      "dashboard",
+      "reports",
+      "explorer",
+      selectedReport,
+      reportPagination.page,
+      reportPagination.size,
+    ],
     queryFn: async () => {
+      const params = {
+        page: reportPagination.page,
+        size: reportPagination.size,
+      };
       switch (selectedReport) {
         case "inventory":
           return (
-            await reportingServiceClient.getAssetInventoryReport({
-              page: 0,
-              size: 25,
-            })
+            await reportingServiceClient.getAssetInventoryReport(params)
           ).data;
         case "assignments":
-          return (
-            await reportingServiceClient.getAssignmentReport({
-              page: 0,
-              size: 25,
-            })
-          ).data;
+          return (await reportingServiceClient.getAssignmentReport(params))
+            .data;
         case "transfers":
-          return (
-            await reportingServiceClient.getTransferReport({
-              page: 0,
-              size: 25,
-            })
-          ).data;
+          return (await reportingServiceClient.getTransferReport(params)).data;
         case "conditions":
-          return (
-            await reportingServiceClient.getConditionReport({
-              page: 0,
-              size: 25,
-            })
-          ).data;
+          return (await reportingServiceClient.getConditionReport(params)).data;
         case "maintenance":
-          return (
-            await reportingServiceClient.getMaintenanceReport({
-              page: 0,
-              size: 25,
-            })
-          ).data;
+          return (await reportingServiceClient.getMaintenanceReport(params))
+            .data;
         case "disposals":
-          return (
-            await reportingServiceClient.getDisposalReport({
-              page: 0,
-              size: 25,
-            })
-          ).data;
+          return (await reportingServiceClient.getDisposalReport(params)).data;
       }
     },
   });
 
-  const historyQuery = useReportHistoryQuery({ page: 0, size: 20 });
+  const historyQuery = useReportHistoryQuery({
+    page: historyPagination.page,
+    size: historyPagination.size,
+  });
 
   const rows = reportQuery.data?.content ?? [];
   const dynamicColumns: readonly DataTableColumn<Record<string, unknown>>[] =
@@ -136,7 +130,10 @@ export function AuditorReportsWorkspace() {
           </div>
           <Select
             value={selectedReport}
-            onValueChange={(v) => setSelectedReport(v as ReportEndpointKey)}
+            onValueChange={(v) => {
+              setSelectedReport(v as ReportEndpointKey);
+              reportPagination.resetPage();
+            }}
           >
             <SelectTrigger className="w-64">
               <SelectValue />
@@ -151,7 +148,7 @@ export function AuditorReportsWorkspace() {
             </SelectContent>
           </Select>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-4">
           <DataTable
             columns={dynamicColumns}
             data={rows}
@@ -166,6 +163,16 @@ export function AuditorReportsWorkspace() {
             emptyTitle="No report rows returned"
             emptyDescription="No matching records exist for this report category yet."
           />
+          <Pagination
+            page={reportPagination.page}
+            pageSize={reportPagination.size}
+            totalPages={reportQuery.data?.totalPages ?? 0}
+            totalElements={reportQuery.data?.totalElements ?? 0}
+            onPageChange={reportPagination.setPage}
+            onPageSizeChange={reportPagination.setSize}
+            itemLabel="report records"
+            isLoading={reportQuery.isFetching}
+          />
         </CardContent>
       </Card>
 
@@ -176,7 +183,7 @@ export function AuditorReportsWorkspace() {
             Audited log of generated compliance reports (`GET /api/v1/reports/history`).
           </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-4">
           <DataTable
             columns={[
               {
@@ -213,6 +220,16 @@ export function AuditorReportsWorkspace() {
             onRetry={() => void historyQuery.refetch()}
             emptyTitle="No generated reports"
             emptyDescription="Compliance report audit entries appear here."
+          />
+          <Pagination
+            page={historyPagination.page}
+            pageSize={historyPagination.size}
+            totalPages={historyQuery.data?.totalPages ?? 0}
+            totalElements={historyQuery.data?.totalElements ?? 0}
+            onPageChange={historyPagination.setPage}
+            onPageSizeChange={historyPagination.setSize}
+            itemLabel="report runs"
+            isLoading={historyQuery.isFetching}
           />
         </CardContent>
       </Card>

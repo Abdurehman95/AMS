@@ -45,7 +45,7 @@ function AccessBadge({ mod }: { mod: ResolvedWorkspaceModule }) {
   return (
     <Badge
       variant="outline"
-      className="gap-1 border-warning/50 text-[10px] text-warning"
+      className="gap-1 border-brand-orange/50 bg-brand-orange/12 text-[10px] text-brand-orange-text"
     >
       <Lock className="size-3" aria-hidden="true" />
       <span>Requires {mod.role}</span>
@@ -86,13 +86,19 @@ export function ModuleLauncher({
 
   return (
     <div className="space-y-6">
-      <div className="rounded-xl border bg-card p-5 shadow-xs">
+      <div className="rounded-xl border border-border/90 bg-card p-5 shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-primary">
-              Asset-ERP Integrated Workspaces
-            </p>
-            <h2 className="mt-1 text-xl font-semibold tracking-tight text-foreground">
+            <div className="flex items-center gap-2">
+              <span
+                className="h-2.5 w-2.5 rounded-full bg-brand-orange"
+                aria-hidden="true"
+              />
+              <p className="text-xs font-semibold uppercase tracking-wider text-primary">
+                Asset-ERP Integrated Workspaces
+              </p>
+            </div>
+            <h2 className="mt-1 text-xl font-bold tracking-tight text-foreground">
               Welcome to Asset-ERP. Select a workspace to continue.
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">

@@ -134,6 +134,7 @@ export function CustodianDashboard({
       value: pendingConfirmations.length,
       description: "Assignments awaiting your confirmation",
       icon: <ClipboardCheck className="size-4" aria-hidden="true" />,
+      accent: "orange",
       href: "#pending-confirmations",
     },
     {
@@ -142,6 +143,7 @@ export function CustodianDashboard({
       value: damagedCount,
       description: "Assets in POOR or DAMAGED condition",
       icon: <AlertTriangle className="size-4" aria-hidden="true" />,
+      accent: "orange",
       href: "#condition",
     },
     {

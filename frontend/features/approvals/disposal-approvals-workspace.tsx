@@ -14,7 +14,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import type { DisposalRequest } from "@/entities/disposal/model/disposal.types";
 import { useAuth } from "@/features/authentication/hooks/use-auth";
-import { hasPermission } from "@/features/authentication/utils/roles";
+import { hasUserPermission } from "@/features/authentication/utils/roles";
 import { resolveErrorMessage as formatQueryError } from "@/features/dashboards/shared/format-error";
 import { assetServiceClient } from "@/services/asset-service";
 import {
@@ -23,6 +23,11 @@ import {
 } from "@/shared/components/data-display/data-table";
 import { FeedbackBanner } from "@/shared/components/feedback/feedback-banner";
 import { ConfirmationDialog } from "@/shared/components/overlays/confirmation-dialog";
+import {
+  Pagination,
+  paginateClientItems,
+  usePagination,
+} from "@/shared/components/pagination";
 import { WorkflowStatusBadge } from "@/shared/components/workflow/status-helpers";
 import {
   useDisposalRequestsQuery,
@@ -34,17 +39,27 @@ export function DisposalApprovalsWorkspace() {
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const { notify } = useToast();
-  const canDecide = hasPermission(user?.roles ?? [], "DISPOSAL_APPROVE");
+  const canDecide = hasUserPermission(user, "DISPOSAL_APPROVE");
 
   const [notesById, setNotesById] = useState<Record<number, string>>({});
   const [busyId, setBusyId] = useState<number | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const pendingPagination = usePagination(10);
+  const historyPagination = usePagination(10);
 
-  const pendingQuery = usePendingDisposalApprovalsQuery({ page: 0, size: 40 });
-  const allDisposalsQuery = useDisposalRequestsQuery({ page: 0, size: 40 });
+  const pendingQuery = usePendingDisposalApprovalsQuery({
+    page: pendingPagination.page,
+    size: pendingPagination.size,
+  });
+  const allDisposalsQuery = useDisposalRequestsQuery({ page: 0, size: 50 });
 
   const history = (allDisposalsQuery.data?.content ?? []).filter(
     (d) => d.status !== "PENDING_APPROVAL" && d.status !== "DRAFT",
+  );
+  const paginatedHistory = paginateClientItems(
+    history,
+    historyPagination.page,
+    historyPagination.size,
   );
 
   const handleDecision = async (req: DisposalRequest, approve: boolean) => {
@@ -73,8 +88,11 @@ export function DisposalApprovalsWorkspace() {
           ? `${res.data.assetTag} ready for Asset Officer disposal completion.`
           : `${res.data.assetTag} restored to pool status.`,
       });
-      await queryClient.invalidateQueries({ queryKey: ["dashboard", "disposals"] });
-      await queryClient.invalidateQueries({ queryKey: ["dashboard", "assets"] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["dashboard", "disposals"] }),
+        queryClient.invalidateQueries({ queryKey: ["dashboard", "assets"] }),
+        queryClient.invalidateQueries({ queryKey: ["dashboard", "asset"] }),
+      ]);
     } catch (err) {
       const msg = formatQueryError(err);
       setErrorMsg(msg);
@@ -232,7 +250,7 @@ export function DisposalApprovalsWorkspace() {
             `PATCH /api/v1/disposals/approvals/&#123;id&#125;/approve|reject`.
           </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-4">
           <DataTable
             columns={pendingColumns}
             data={pendingQuery.data?.content ?? []}
@@ -245,6 +263,16 @@ export function DisposalApprovalsWorkspace() {
             emptyTitle="No pending disposal approvals"
             emptyDescription="No disposal requests are waiting for Authorized Manager review."
           />
+          <Pagination
+            page={pendingPagination.page}
+            pageSize={pendingPagination.size}
+            totalPages={pendingQuery.data?.totalPages ?? 0}
+            totalElements={pendingQuery.data?.totalElements ?? 0}
+            onPageChange={pendingPagination.setPage}
+            onPageSizeChange={pendingPagination.setSize}
+            itemLabel="pending disposals"
+            isLoading={pendingQuery.isFetching}
+          />
         </CardContent>
       </Card>
 
@@ -252,10 +280,10 @@ export function DisposalApprovalsWorkspace() {
         <CardHeader>
           <CardTitle className="text-base">Recent Disposal Decisions</CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-4">
           <DataTable
             columns={historyColumns}
-            data={history}
+            data={paginatedHistory.items}
             rowKey={(row) => `hist-${row.id}`}
             isLoading={allDisposalsQuery.isLoading}
             errorMessage={
@@ -266,6 +294,16 @@ export function DisposalApprovalsWorkspace() {
             onRetry={() => void allDisposalsQuery.refetch()}
             emptyTitle="No prior disposal decisions"
             emptyDescription="Approved, rejected, and completed disposal decisions appear here."
+          />
+          <Pagination
+            page={paginatedHistory.page}
+            pageSize={paginatedHistory.size}
+            totalPages={paginatedHistory.totalPages}
+            totalElements={paginatedHistory.totalElements}
+            onPageChange={historyPagination.setPage}
+            onPageSizeChange={historyPagination.setSize}
+            itemLabel="disposal decisions"
+            isLoading={allDisposalsQuery.isFetching}
           />
         </CardContent>
       </Card>

@@ -15,7 +15,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import type { MaintenanceApproval } from "@/entities/approval/model/approval.types";
 import { useAuth } from "@/features/authentication/hooks/use-auth";
-import { hasPermission } from "@/features/authentication/utils/roles";
+import { hasUserPermission } from "@/features/authentication/utils/roles";
 import { resolveErrorMessage as formatQueryError } from "@/features/dashboards/shared/format-error";
 import { maintenanceServiceClient } from "@/services/maintenance-service";
 import {
@@ -24,6 +24,10 @@ import {
 } from "@/shared/components/data-display/data-table";
 import { FeedbackBanner } from "@/shared/components/feedback/feedback-banner";
 import { ConfirmationDialog } from "@/shared/components/overlays/confirmation-dialog";
+import {
+  Pagination,
+  usePagination,
+} from "@/shared/components/pagination";
 import { WorkflowStatusBadge } from "@/shared/components/workflow/status-helpers";
 import { usePendingMaintenanceApprovalsQuery } from "@/shared/hooks/use-dashboard-queries";
 import { useToast } from "@/shared/providers/ToastProvider";
@@ -32,17 +36,18 @@ export function MaintenanceApprovalsWorkspace() {
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const { notify } = useToast();
-  const canDecide = hasPermission(user?.roles ?? [], "MAINTENANCE_APPROVE");
+  const canDecide = hasUserPermission(user, "MAINTENANCE_APPROVE");
 
   const [selectedApproval, setSelectedApproval] =
     useState<MaintenanceApproval | null>(null);
   const [remarksById, setRemarksById] = useState<Record<number, string>>({});
   const [busyId, setBusyId] = useState<number | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const { page, size: pageSize, setPage, setSize: setPageSize } = usePagination(10);
 
   const pendingQuery = usePendingMaintenanceApprovalsQuery({
-    page: 0,
-    size: 40,
+    page,
+    size: pageSize,
   });
 
   const inspectedRequestId = selectedApproval?.maintenanceRequestId ?? 0;
@@ -100,9 +105,10 @@ export function MaintenanceApprovalsWorkspace() {
           ? "Workshop Technician can now log repair work and complete the order."
           : "Workshop Technician notified of rejection.",
       });
-      await queryClient.invalidateQueries({
-        queryKey: ["dashboard", "maintenance"],
-      });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["dashboard", "maintenance"] }),
+        queryClient.invalidateQueries({ queryKey: ["dashboard", "asset"] }),
+      ]);
     } catch (err) {
       const msg = formatQueryError(err);
       setErrorMsg(msg);
@@ -249,7 +255,7 @@ export function MaintenanceApprovalsWorkspace() {
             `PATCH /api/v1/maintenance/approvals/&#123;id&#125;/approve|reject`. Inspect underlying diagnosis findings before approving.
           </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-4">
           <DataTable
             columns={columns}
             data={pendingQuery.data?.content ?? []}
@@ -261,6 +267,16 @@ export function MaintenanceApprovalsWorkspace() {
             onRetry={() => void pendingQuery.refetch()}
             emptyTitle="No pending major maintenance approvals"
             emptyDescription="Major maintenance approval requests appear here once submitted from the internal workshop."
+          />
+          <Pagination
+            page={page}
+            pageSize={pageSize}
+            totalPages={pendingQuery.data?.totalPages ?? 0}
+            totalElements={pendingQuery.data?.totalElements ?? 0}
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
+            itemLabel="maintenance approvals"
+            isLoading={pendingQuery.isFetching}
           />
         </CardContent>
       </Card>

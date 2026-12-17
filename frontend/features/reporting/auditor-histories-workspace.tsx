@@ -19,6 +19,10 @@ import {
   DataTable,
   type DataTableColumn,
 } from "@/shared/components/data-display/data-table";
+import {
+  Pagination,
+  usePagination,
+} from "@/shared/components/pagination";
 import { WorkflowStatusBadge } from "@/shared/components/workflow/status-helpers";
 import {
   useAssignmentsQuery,
@@ -29,11 +33,27 @@ import {
 
 export function AuditorHistoriesWorkspace() {
   const [tab, setTab] = useState("assignments");
+  const assignPagination = usePagination(10);
+  const transferPagination = usePagination(10);
+  const disposalPagination = usePagination(10);
+  const maintPagination = usePagination(10);
 
-  const assignmentsQuery = useAssignmentsQuery({ page: 0, size: 40 });
-  const transfersQuery = useTransfersQuery({ page: 0, size: 40 });
-  const disposalsQuery = useDisposalRequestsQuery({ page: 0, size: 40 });
-  const maintenanceQuery = useMaintenanceRequestsQuery({ page: 0, size: 40 });
+  const assignmentsQuery = useAssignmentsQuery({
+    page: assignPagination.page,
+    size: assignPagination.size,
+  });
+  const transfersQuery = useTransfersQuery({
+    page: transferPagination.page,
+    size: transferPagination.size,
+  });
+  const disposalsQuery = useDisposalRequestsQuery({
+    page: disposalPagination.page,
+    size: disposalPagination.size,
+  });
+  const maintenanceQuery = useMaintenanceRequestsQuery({
+    page: maintPagination.page,
+    size: maintPagination.size,
+  });
 
   const assignmentCols: readonly DataTableColumn<AssetAssignment>[] = [
     {
@@ -191,7 +211,7 @@ export function AuditorHistoriesWorkspace() {
             <CardTitle className="text-base">Read-Only Assignment History</CardTitle>
             <CardDescription>Click any asset tag to open its full lifecycle audit page.</CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="space-y-4">
             <DataTable
               columns={assignmentCols}
               data={assignmentsQuery.data?.content ?? []}
@@ -202,6 +222,16 @@ export function AuditorHistoriesWorkspace() {
               emptyTitle="No assignments recorded"
               emptyDescription="Assignment records will appear here."
             />
+            <Pagination
+              page={assignPagination.page}
+              pageSize={assignPagination.size}
+              totalPages={assignmentsQuery.data?.totalPages ?? 0}
+              totalElements={assignmentsQuery.data?.totalElements ?? 0}
+              onPageChange={assignPagination.setPage}
+              onPageSizeChange={assignPagination.setSize}
+              itemLabel="assignments"
+              isLoading={assignmentsQuery.isFetching}
+            />
           </CardContent>
         </Card>
       </TabsContent>
@@ -211,7 +241,7 @@ export function AuditorHistoriesWorkspace() {
           <CardHeader>
             <CardTitle className="text-base">Read-Only Transfer History</CardTitle>
           </CardHeader>
-          <CardContent>
+          <CardContent className="space-y-4">
             <DataTable
               columns={transferCols}
               data={transfersQuery.data?.content ?? []}
@@ -222,6 +252,16 @@ export function AuditorHistoriesWorkspace() {
               emptyTitle="No transfer records"
               emptyDescription="Inter-departmental transfer records appear here."
             />
+            <Pagination
+              page={transferPagination.page}
+              pageSize={transferPagination.size}
+              totalPages={transfersQuery.data?.totalPages ?? 0}
+              totalElements={transfersQuery.data?.totalElements ?? 0}
+              onPageChange={transferPagination.setPage}
+              onPageSizeChange={transferPagination.setSize}
+              itemLabel="transfers"
+              isLoading={transfersQuery.isFetching}
+            />
           </CardContent>
         </Card>
       </TabsContent>
@@ -231,7 +271,7 @@ export function AuditorHistoriesWorkspace() {
           <CardHeader>
             <CardTitle className="text-base">Read-Only Disposal History</CardTitle>
           </CardHeader>
-          <CardContent>
+          <CardContent className="space-y-4">
             <DataTable
               columns={disposalCols}
               data={disposalsQuery.data?.content ?? []}
@@ -242,6 +282,16 @@ export function AuditorHistoriesWorkspace() {
               emptyTitle="No disposal records"
               emptyDescription="Disposal authorizations and completions appear here."
             />
+            <Pagination
+              page={disposalPagination.page}
+              pageSize={disposalPagination.size}
+              totalPages={disposalsQuery.data?.totalPages ?? 0}
+              totalElements={disposalsQuery.data?.totalElements ?? 0}
+              onPageChange={disposalPagination.setPage}
+              onPageSizeChange={disposalPagination.setSize}
+              itemLabel="disposals"
+              isLoading={disposalsQuery.isFetching}
+            />
           </CardContent>
         </Card>
       </TabsContent>
@@ -251,7 +301,7 @@ export function AuditorHistoriesWorkspace() {
           <CardHeader>
             <CardTitle className="text-base">Read-Only Maintenance History</CardTitle>
           </CardHeader>
-          <CardContent>
+          <CardContent className="space-y-4">
             <DataTable
               columns={maintenanceCols}
               data={maintenanceQuery.data?.content ?? []}
@@ -261,6 +311,16 @@ export function AuditorHistoriesWorkspace() {
               onRetry={() => void maintenanceQuery.refetch()}
               emptyTitle="No maintenance requests"
               emptyDescription="Internal workshop maintenance history appears here."
+            />
+            <Pagination
+              page={maintPagination.page}
+              pageSize={maintPagination.size}
+              totalPages={maintenanceQuery.data?.totalPages ?? 0}
+              totalElements={maintenanceQuery.data?.totalElements ?? 0}
+              onPageChange={maintPagination.setPage}
+              onPageSizeChange={maintPagination.setSize}
+              itemLabel="maintenance requests"
+              isLoading={maintenanceQuery.isFetching}
             />
           </CardContent>
         </Card>

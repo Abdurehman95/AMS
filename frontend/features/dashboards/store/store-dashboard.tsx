@@ -207,6 +207,7 @@ export function StoreDashboard() {
       value: pendingVerifyTotal,
       description: "Received items pending verification",
       icon: <Clock className="size-4" aria-hidden="true" />,
+      accent: "orange",
       href: "#verification",
     },
     {
