@@ -42,6 +42,11 @@ import {
 import { FeedbackBanner } from "@/shared/components/feedback/feedback-banner";
 import { FormField } from "@/shared/components/forms/form-field";
 import { SubjectIdInput } from "@/shared/components/forms/subject-id-input";
+import {
+  Pagination,
+  paginateClientItems,
+  usePagination,
+} from "@/shared/components/pagination";
 import { WorkflowStatusBadge } from "@/shared/components/workflow/status-helpers";
 import {
   useAssetsQuery,
@@ -116,6 +121,8 @@ export function CustodianRequestsWorkspace({
   const [submittingTransfer, setSubmittingTransfer] = useState(false);
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const maintPagination = usePagination(10);
+  const transferPagination = usePagination(10);
 
   const myAssetsQuery = useAssetsQuery(
     { custodianSubjectId: user?.id, page: 0, size: 60 },
@@ -128,7 +135,10 @@ export function CustodianRequestsWorkspace({
     size: 100,
   });
   const maintenanceQuery = useMaintenanceRequestsQuery({ page: 0, size: 50 });
-  const transfersQuery = useTransfersQuery({ page: 0, size: 30 });
+  const transfersQuery = useTransfersQuery({
+    page: transferPagination.page,
+    size: transferPagination.size,
+  });
 
   const myAssets = useMemo(
     () => myAssetsQuery.data?.content ?? [],
@@ -178,11 +188,38 @@ export function CustodianRequestsWorkspace({
       ),
     [maintenanceQuery.data, myAssetIds, user?.id],
   );
+  const paginatedMaintenance = useMemo(
+    () =>
+      paginateClientItems(
+        myMaintenance,
+        maintPagination.page,
+        maintPagination.size,
+      ),
+    [myMaintenance, maintPagination.page, maintPagination.size],
+  );
   const selectedRequest = useMemo(
     () => myMaintenance.find((r) => r.id === selectedRequestId) ?? null,
     [myMaintenance, selectedRequestId],
   );
 
+  const pendingAssignmentAssetIds = useMemo(
+    () => new Set((myPendingQuery.data ?? []).map((a) => a.assetId)),
+    [myPendingQuery.data],
+  );
+  const confirmedAssignedAssets = useMemo(
+    () =>
+      myAssets.filter(
+        (a) =>
+          a.status === "ASSIGNED" && !pendingAssignmentAssetIds.has(a.id),
+      ),
+    [myAssets, pendingAssignmentAssetIds],
+  );
+  const selectedTransferAsset = useMemo(
+    () =>
+      confirmedAssignedAssets.find((a) => String(a.id) === transferAssetId) ??
+      null,
+    [confirmedAssignedAssets, transferAssetId],
+  );
   const pendingConfirmCount = myPendingQuery.data?.length ?? 0;
 
   const handleSubmitIssue = async (event: FormEvent) => {
@@ -213,6 +250,9 @@ export function CustodianRequestsWorkspace({
         }),
         queryClient.invalidateQueries({
           queryKey: ["dashboard", "assets"],
+        }),
+        queryClient.invalidateQueries({
+          queryKey: ["dashboard", "asset"],
         }),
       ]);
     } catch (err) {
@@ -255,7 +295,11 @@ export function CustodianRequestsWorkspace({
         title: `Transfer #${res.data.id} submitted`,
         description: `Sent to Authorized Manager for approval (${res.data.status}).`,
       });
-      await queryClient.invalidateQueries({ queryKey: ["dashboard", "transfers"] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["dashboard", "transfers"] }),
+        queryClient.invalidateQueries({ queryKey: ["dashboard", "assets"] }),
+        queryClient.invalidateQueries({ queryKey: ["dashboard", "asset"] }),
+      ]);
     } catch (err) {
       const msg = resolveErrorMessage(err);
       setErrorMsg(msg);
@@ -512,10 +556,10 @@ export function CustodianRequestsWorkspace({
                 Select any request to inspect current workshop status and next workflow step.
               </CardDescription>
             </CardHeader>
-            <CardContent>
+            <CardContent className="space-y-4">
               <DataTable
                 columns={issueColumns}
-                data={myMaintenance}
+                data={paginatedMaintenance.items}
                 rowKey={(row) => String(row.id)}
                 isLoading={maintenanceQuery.isLoading}
                 errorMessage={
@@ -526,6 +570,16 @@ export function CustodianRequestsWorkspace({
                 onRetry={() => void maintenanceQuery.refetch()}
                 emptyTitle="No maintenance requests yet"
                 emptyDescription="Submitted maintenance requests for your custody assets appear here."
+              />
+              <Pagination
+                page={paginatedMaintenance.page}
+                pageSize={paginatedMaintenance.size}
+                totalPages={paginatedMaintenance.totalPages}
+                totalElements={paginatedMaintenance.totalElements}
+                onPageChange={maintPagination.setPage}
+                onPageSizeChange={maintPagination.setSize}
+                itemLabel="maintenance requests"
+                isLoading={maintenanceQuery.isFetching}
               />
             </CardContent>
           </Card>
@@ -598,13 +652,11 @@ export function CustodianRequestsWorkspace({
                       <SelectValue placeholder="Select assigned asset" />
                     </SelectTrigger>
                     <SelectContent>
-                      {myAssets
-                        .filter((a) => a.status === "ASSIGNED")
-                        .map((a) => (
-                          <SelectItem key={a.id} value={String(a.id)}>
-                            {a.assetTag} — {a.name} ({a.currentDepartmentCode ?? "Assigned"})
-                          </SelectItem>
-                        ))}
+                      {confirmedAssignedAssets.map((a) => (
+                        <SelectItem key={a.id} value={String(a.id)}>
+                          {a.assetTag} — {a.name} ({a.currentDepartmentCode ?? "Assigned"})
+                        </SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                 </FormField>
@@ -615,11 +667,17 @@ export function CustodianRequestsWorkspace({
                       <SelectValue placeholder="Select target department" />
                     </SelectTrigger>
                     <SelectContent>
-                      {activeDepartments.map((d) => (
-                        <SelectItem key={d.id} value={String(d.id)}>
-                          {d.code} — {d.name}
-                        </SelectItem>
-                      ))}
+                      {activeDepartments
+                        .filter(
+                          (d) =>
+                            !selectedTransferAsset?.currentDepartmentId ||
+                            d.id !== selectedTransferAsset.currentDepartmentId,
+                        )
+                        .map((d) => (
+                          <SelectItem key={d.id} value={String(d.id)}>
+                            {d.code} — {d.name}
+                          </SelectItem>
+                        ))}
                     </SelectContent>
                   </Select>
                 </FormField>
@@ -661,7 +719,7 @@ export function CustodianRequestsWorkspace({
             <CardHeader>
               <CardTitle className="text-base">My Submitted Transfers</CardTitle>
             </CardHeader>
-            <CardContent>
+            <CardContent className="space-y-4">
               <DataTable
                 columns={transferColumns}
                 data={transfersQuery.data?.content ?? []}
@@ -675,6 +733,16 @@ export function CustodianRequestsWorkspace({
                 onRetry={() => void transfersQuery.refetch()}
                 emptyTitle="No submitted transfers"
                 emptyDescription="Transfer requests submitted from your custodian account appear here."
+              />
+              <Pagination
+                page={transferPagination.page}
+                pageSize={transferPagination.size}
+                totalPages={transfersQuery.data?.totalPages ?? 0}
+                totalElements={transfersQuery.data?.totalElements ?? 0}
+                onPageChange={transferPagination.setPage}
+                onPageSizeChange={transferPagination.setSize}
+                itemLabel="transfers"
+                isLoading={transfersQuery.isFetching}
               />
             </CardContent>
           </Card>

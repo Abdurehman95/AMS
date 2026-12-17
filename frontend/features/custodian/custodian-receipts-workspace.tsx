@@ -24,6 +24,11 @@ import {
 import { FeedbackBanner } from "@/shared/components/feedback/feedback-banner";
 import { FormField } from "@/shared/components/forms/form-field";
 import { ConfirmationDialog } from "@/shared/components/overlays/confirmation-dialog";
+import {
+  Pagination,
+  paginateClientItems,
+  usePagination,
+} from "@/shared/components/pagination";
 import { WorkflowStatusBadge } from "@/shared/components/workflow/status-helpers";
 import {
   useMyPendingAssignmentsQuery,
@@ -44,12 +49,23 @@ export function CustodianReceiptsWorkspace() {
   const [lookingUp, setLookingUp] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const pendingAssignmentsQuery = useMyPendingAssignmentsQuery();
-  const myTransfersQuery = useTransfersQuery({ page: 0, size: 30 });
+  const assignPagination = usePagination(10);
+  const transferPagination = usePagination(10);
 
-  const processedTransfers = (myTransfersQuery.data?.content ?? []).filter(
-    (tr) => tr.status === "PROCESSED",
+  const pendingAssignmentsQuery = useMyPendingAssignmentsQuery();
+  const myTransfersQuery = useTransfersQuery({
+    status: "PROCESSED",
+    page: transferPagination.page,
+    size: transferPagination.size,
+  });
+
+  const paginatedAssignments = paginateClientItems(
+    pendingAssignmentsQuery.data ?? [],
+    assignPagination.page,
+    assignPagination.size,
   );
+
+  const processedTransfers = myTransfersQuery.data?.content ?? [];
 
   const handleConfirmAssignment = async (assignment: AssetAssignment) => {
     setErrorMsg(null);
@@ -61,10 +77,11 @@ export function CustodianReceiptsWorkspace() {
         title: "Custody confirmed",
         description: `${res.data.assetTag} assignment is now ACTIVE under your custody.`,
       });
-      await queryClient.invalidateQueries({
-        queryKey: ["dashboard", "assignments"],
-      });
-      await queryClient.invalidateQueries({ queryKey: ["dashboard", "assets"] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["dashboard", "assignments"] }),
+        queryClient.invalidateQueries({ queryKey: ["dashboard", "assets"] }),
+        queryClient.invalidateQueries({ queryKey: ["dashboard", "asset"] }),
+      ]);
     } catch (err) {
       const msg = resolveErrorMessage(err);
       setErrorMsg(msg);
@@ -91,11 +108,12 @@ export function CustodianReceiptsWorkspace() {
         title: "Transfer receipt confirmed",
         description: `Transfer #${res.data.id} (${res.data.assetTag}) marked RECEIVED and custody activated.`,
       });
-      await queryClient.invalidateQueries({ queryKey: ["dashboard", "transfers"] });
-      await queryClient.invalidateQueries({ queryKey: ["dashboard", "assets"] });
-      await queryClient.invalidateQueries({
-        queryKey: ["dashboard", "assignments"],
-      });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["dashboard", "transfers"] }),
+        queryClient.invalidateQueries({ queryKey: ["dashboard", "assets"] }),
+        queryClient.invalidateQueries({ queryKey: ["dashboard", "asset"] }),
+        queryClient.invalidateQueries({ queryKey: ["dashboard", "assignments"] }),
+      ]);
     } catch (err) {
       const msg = resolveErrorMessage(err);
       setErrorMsg(msg);
@@ -270,10 +288,10 @@ export function CustodianReceiptsWorkspace() {
             Assignments issued to your Keycloak subject (`{user?.id ?? "—"}`) awaiting confirmation (`GET /api/v1/assignments/my-pending`).
           </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-4">
           <DataTable
             columns={assignmentColumns}
-            data={pendingAssignmentsQuery.data ?? []}
+            data={paginatedAssignments.items}
             rowKey={(row) => String(row.id)}
             isLoading={pendingAssignmentsQuery.isLoading}
             errorMessage={
@@ -284,6 +302,16 @@ export function CustodianReceiptsWorkspace() {
             onRetry={() => void pendingAssignmentsQuery.refetch()}
             emptyTitle="No assignments awaiting confirmation"
             emptyDescription="When an Asset Officer assigns an asset or processes a transfer to you, confirm receipt here."
+          />
+          <Pagination
+            page={paginatedAssignments.page}
+            pageSize={paginatedAssignments.size}
+            totalPages={paginatedAssignments.totalPages}
+            totalElements={paginatedAssignments.totalElements}
+            onPageChange={assignPagination.setPage}
+            onPageSizeChange={assignPagination.setSize}
+            itemLabel="pending assignments"
+            isLoading={pendingAssignmentsQuery.isFetching}
           />
         </CardContent>
       </Card>
@@ -375,6 +403,16 @@ export function CustodianReceiptsWorkspace() {
             onRetry={() => void myTransfersQuery.refetch()}
             emptyTitle="No processed transfers in your list"
             emptyDescription="Processed incoming transfers will appear here if requested by your account."
+          />
+          <Pagination
+            page={transferPagination.page}
+            pageSize={transferPagination.size}
+            totalPages={myTransfersQuery.data?.totalPages ?? 0}
+            totalElements={myTransfersQuery.data?.totalElements ?? 0}
+            onPageChange={transferPagination.setPage}
+            onPageSizeChange={transferPagination.setSize}
+            itemLabel="transfers"
+            isLoading={myTransfersQuery.isFetching}
           />
         </CardContent>
       </Card>
