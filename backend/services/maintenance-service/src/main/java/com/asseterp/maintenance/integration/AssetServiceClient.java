@@ -63,8 +63,14 @@ public class AssetServiceClient {
             String newCondition,
             String reason,
             String sourceReference) {
+        String normalizedCondition = newCondition != null && !newCondition.isBlank()
+                ? newCondition.trim().toUpperCase(java.util.Locale.ROOT)
+                : null;
+        String safeReason = reason != null && reason.trim().length() > 500
+                ? reason.trim().substring(0, 500)
+                : reason;
         AssetStatusTransitionRequest body = new AssetStatusTransitionRequest(
-                targetStatus, newCondition, reason, sourceReference);
+                targetStatus, normalizedCondition, safeReason, sourceReference);
         try {
             restClient.post()
                     .uri(assetServiceUrl + "/internal/v1/assets/{assetId}/status-transitions", assetId)
@@ -79,6 +85,15 @@ public class AssetServiceClient {
             throw new ResourceConflictException(
                     "ASSET_STATUS_CONFLICT",
                     "Asset status transition to " + targetStatus + " was rejected by Asset Service.");
+        } catch (HttpClientErrorException.BadRequest ex) {
+            throw new BusinessRuleException(
+                    "ASSET_TRANSITION_INVALID",
+                    HttpStatus.BAD_REQUEST,
+                    "Asset Service rejected transition payload for asset " + assetId + ".");
+        } catch (HttpClientErrorException.Forbidden ex) {
+            throw new com.asseterp.common.error.ForbiddenOperationException(
+                    "ASSET_TRANSITION_FORBIDDEN",
+                    "Caller is not authorized to transition asset status in Asset Service.");
         } catch (Exception ex) {
             throw new BusinessRuleException(
                     ErrorCode.SERVICE_UNAVAILABLE.name(),
