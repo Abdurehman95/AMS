@@ -37,7 +37,6 @@ import { hasRole } from "@/features/authentication/utils/roles";
 import { formatQueryError, resolveErrorMessage } from "@/features/dashboards/shared/format-error";
 import { assetServiceClient } from "@/services/asset-service";
 import { maintenanceServiceClient } from "@/services/maintenance-service";
-import { reportingServiceClient } from "@/services/reporting-service";
 import {
   DataTable,
   type DataTableColumn,
@@ -47,6 +46,11 @@ import { ErrorState } from "@/shared/components/feedback/error-state";
 import { FeedbackBanner } from "@/shared/components/feedback/feedback-banner";
 import { LoadingState } from "@/shared/components/feedback/loading-state";
 import { FormField } from "@/shared/components/forms/form-field";
+import {
+  Pagination,
+  paginateClientItems,
+  usePagination,
+} from "@/shared/components/pagination";
 import {
   WorkflowStatusBadge,
   describeAssetStatus,
@@ -95,6 +99,12 @@ export function AssetDetailView({
         hasRole(roles, "SYSTEM_ADMIN")
       : false;
 
+  const condPagination = usePagination(10);
+  const assignPagination = usePagination(10);
+  const docsPagination = usePagination(10);
+  const maintPagination = usePagination(10);
+  const lifecyclePagination = usePagination(10);
+
   const assetQuery = useAssetQuery(assetId);
   const documentsQuery = useQuery({
     queryKey: dashboardQueryKeys.assetDocuments(assetId),
@@ -104,28 +114,28 @@ export function AssetDetailView({
   });
   const conditionQuery = useQuery({
     queryKey: dashboardQueryKeys.assetConditionHistory(assetId, {
-      page: 0,
-      size: 20,
+      page: condPagination.page,
+      size: condPagination.size,
     }),
     queryFn: async () =>
       (
         await assetServiceClient.listConditionHistory(assetId, {
-          page: 0,
-          size: 20,
+          page: condPagination.page,
+          size: condPagination.size,
         })
       ).data,
     enabled: Number.isFinite(assetId) && assetId > 0,
   });
   const assignmentsQuery = useQuery({
     queryKey: dashboardQueryKeys.assetAssignments(assetId, {
-      page: 0,
-      size: 20,
+      page: assignPagination.page,
+      size: assignPagination.size,
     }),
     queryFn: async () =>
       (
         await assetServiceClient.listAssetAssignments(assetId, {
-          page: 0,
-          size: 20,
+          page: assignPagination.page,
+          size: assignPagination.size,
         })
       ).data,
     enabled: Number.isFinite(assetId) && assetId > 0,
@@ -142,12 +152,22 @@ export function AssetDetailView({
       (await assetServiceClient.getLifecycleHistory(assetId)).data,
     enabled: canViewLifecycle && Number.isFinite(assetId) && assetId > 0,
   });
-  const auditorReportQuery = useQuery({
-    queryKey: ["dashboard", "reports", "lifecycle", assetId],
-    queryFn: async () =>
-      (await reportingServiceClient.getAssetLifecycleReport(assetId)).data,
-    enabled: mode === "auditor" && Number.isFinite(assetId) && assetId > 0,
-  });
+  const paginatedDocs = paginateClientItems(
+    documentsQuery.data ?? [],
+    docsPagination.page,
+    docsPagination.size,
+  );
+  const paginatedMaint = paginateClientItems(
+    maintenanceQuery.data ?? [],
+    maintPagination.page,
+    maintPagination.size,
+  );
+  const paginatedLifecycle = paginateClientItems(
+    lifecycleQuery.data ?? [],
+    lifecyclePagination.page,
+    lifecyclePagination.size,
+  );
+  const auditorReportQuery = { isLoading: false };
 
   // Officer metadata edit state
   const [metaName, setMetaName] = useState("");
@@ -256,15 +276,20 @@ export function AssetDetailView({
         title: "Condition updated",
         description: `Asset condition transitioned to ${newCondition}.`,
       });
-      await queryClient.invalidateQueries({
-        queryKey: dashboardQueryKeys.asset(asset.id),
-      });
-      await queryClient.invalidateQueries({
-        queryKey: dashboardQueryKeys.assetConditionHistory(asset.id),
-      });
-      await queryClient.invalidateQueries({
-        queryKey: dashboardQueryKeys.assetLifecycleHistory(asset.id),
-      });
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: dashboardQueryKeys.asset(asset.id),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: ["dashboard", "assets"],
+        }),
+        queryClient.invalidateQueries({
+          queryKey: dashboardQueryKeys.assetConditionHistory(asset.id),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: dashboardQueryKeys.assetLifecycleHistory(asset.id),
+        }),
+      ]);
     } catch (err) {
       const msg = resolveErrorMessage(err);
       setActionError(msg);
@@ -624,7 +649,7 @@ export function AssetDetailView({
 
           <DataTable
             columns={documentColumns}
-            data={documentsQuery.data ?? []}
+            data={paginatedDocs.items}
             rowKey={(row) => String(row.id)}
             isLoading={documentsQuery.isLoading}
             errorMessage={
@@ -636,6 +661,15 @@ export function AssetDetailView({
             emptyTitle="No attached documents"
             emptyDescription="No documents have been uploaded to this asset record yet."
           />
+          <Pagination
+            page={paginatedDocs.page}
+            pageSize={paginatedDocs.size}
+            totalPages={paginatedDocs.totalPages}
+            totalElements={paginatedDocs.totalElements}
+            onPageChange={docsPagination.setPage}
+            onPageSizeChange={docsPagination.setSize}
+            itemLabel="documents"
+          />
         </CardContent>
       </Card>
 
@@ -645,7 +679,7 @@ export function AssetDetailView({
           <CardHeader>
             <CardTitle className="text-base">Condition History</CardTitle>
           </CardHeader>
-          <CardContent>
+          <CardContent className="space-y-4">
             {conditionQuery.isLoading ? (
               <LoadingState label="Loading condition history..." />
             ) : (conditionQuery.data?.content.length ?? 0) === 0 ? (
@@ -654,22 +688,34 @@ export function AssetDetailView({
                 description="No condition history entries recorded yet."
               />
             ) : (
-              <ul className="space-y-2.5 text-xs">
-                {conditionQuery.data?.content.map((entry) => (
-                  <li key={entry.id} className="rounded-lg border p-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-semibold">
-                        {entry.previousCondition ?? "INITIAL"} → {entry.newCondition}
-                      </span>
-                      <WorkflowStatusBadge status={entry.source} />
-                    </div>
-                    <p className="mt-1 text-foreground">{entry.remarks}</p>
-                    <p className="mt-1 font-mono text-[11px] text-muted-foreground">
-                      {new Date(entry.changedAt).toLocaleString()} · {entry.changedBySubjectId}
-                    </p>
-                  </li>
-                ))}
-              </ul>
+              <>
+                <ul className="space-y-2.5 text-xs">
+                  {conditionQuery.data?.content.map((entry) => (
+                    <li key={entry.id} className="rounded-lg border p-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-semibold">
+                          {entry.previousCondition ?? "INITIAL"} → {entry.newCondition}
+                        </span>
+                        <WorkflowStatusBadge status={entry.source} />
+                      </div>
+                      <p className="mt-1 text-foreground">{entry.remarks}</p>
+                      <p className="mt-1 font-mono text-[11px] text-muted-foreground">
+                        {new Date(entry.changedAt).toLocaleString()} · {entry.changedBySubjectId}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+                <Pagination
+                  page={condPagination.page}
+                  pageSize={condPagination.size}
+                  totalPages={conditionQuery.data?.totalPages ?? 0}
+                  totalElements={conditionQuery.data?.totalElements ?? 0}
+                  onPageChange={condPagination.setPage}
+                  onPageSizeChange={condPagination.setSize}
+                  itemLabel="condition entries"
+                  isLoading={conditionQuery.isFetching}
+                />
+              </>
             )}
           </CardContent>
         </Card>
@@ -678,7 +724,7 @@ export function AssetDetailView({
           <CardHeader>
             <CardTitle className="text-base">Assignment History</CardTitle>
           </CardHeader>
-          <CardContent>
+          <CardContent className="space-y-4">
             {assignmentsQuery.isLoading ? (
               <LoadingState label="Loading assignments..." />
             ) : (assignmentsQuery.data?.content.length ?? 0) === 0 ? (
@@ -687,25 +733,37 @@ export function AssetDetailView({
                 description="This asset has not been assigned to a department custodian."
               />
             ) : (
-              <ul className="space-y-2.5 text-xs">
-                {assignmentsQuery.data?.content.map((entry) => (
-                  <li key={entry.id} className="rounded-lg border p-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-semibold">
-                        {entry.departmentCode} — {entry.departmentName}
-                      </span>
-                      <WorkflowStatusBadge status={entry.status} />
-                    </div>
-                    <p className="mt-1 font-mono text-[11px] text-muted-foreground">
-                      Custodian: {entry.custodianSubjectId}
-                    </p>
-                    <p className="mt-1 text-muted-foreground">
-                      Assigned {new Date(entry.assignedAt).toLocaleString()}
-                      {entry.endReason ? ` · Ended: ${entry.endReason}` : ""}
-                    </p>
-                  </li>
-                ))}
-              </ul>
+              <>
+                <ul className="space-y-2.5 text-xs">
+                  {assignmentsQuery.data?.content.map((entry) => (
+                    <li key={entry.id} className="rounded-lg border p-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-semibold">
+                          {entry.departmentCode} — {entry.departmentName}
+                        </span>
+                        <WorkflowStatusBadge status={entry.status} />
+                      </div>
+                      <p className="mt-1 font-mono text-[11px] text-muted-foreground">
+                        Custodian: {entry.custodianSubjectId}
+                      </p>
+                      <p className="mt-1 text-muted-foreground">
+                        Assigned {new Date(entry.assignedAt).toLocaleString()}
+                        {entry.endReason ? ` · Ended: ${entry.endReason}` : ""}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+                <Pagination
+                  page={assignPagination.page}
+                  pageSize={assignPagination.size}
+                  totalPages={assignmentsQuery.data?.totalPages ?? 0}
+                  totalElements={assignmentsQuery.data?.totalElements ?? 0}
+                  onPageChange={assignPagination.setPage}
+                  onPageSizeChange={assignPagination.setSize}
+                  itemLabel="assignments"
+                  isLoading={assignmentsQuery.isFetching}
+                />
+              </>
             )}
           </CardContent>
         </Card>
@@ -717,7 +775,7 @@ export function AssetDetailView({
           <CardHeader>
             <CardTitle className="text-base">Internal Workshop History</CardTitle>
           </CardHeader>
-          <CardContent>
+          <CardContent className="space-y-4">
             {maintenanceQuery.isLoading ? (
               <LoadingState label="Loading workshop history..." />
             ) : (maintenanceQuery.data?.length ?? 0) === 0 ? (
@@ -726,25 +784,36 @@ export function AssetDetailView({
                 description="No internal workshop requests have been filed for this asset."
               />
             ) : (
-              <ul className="space-y-2.5 text-xs">
-                {maintenanceQuery.data?.map((req) => (
-                  <li key={req.id} className="rounded-lg border p-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-mono font-semibold">
-                        {req.requestReference}
-                      </span>
-                      <WorkflowStatusBadge status={req.status} />
-                    </div>
-                    <p className="mt-1 text-foreground">{req.problemDescription}</p>
-                    <p className="mt-1 text-muted-foreground">
-                      Priority: {req.priority}
-                      {req.totalMaterialCost !== null
-                        ? ` · Material Cost: ${req.totalMaterialCost}`
-                        : ""}
-                    </p>
-                  </li>
-                ))}
-              </ul>
+              <>
+                <ul className="space-y-2.5 text-xs">
+                  {paginatedMaint.items.map((req) => (
+                    <li key={req.id} className="rounded-lg border p-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-mono font-semibold">
+                          {req.requestReference}
+                        </span>
+                        <WorkflowStatusBadge status={req.status} />
+                      </div>
+                      <p className="mt-1 text-foreground">{req.problemDescription}</p>
+                      <p className="mt-1 text-muted-foreground">
+                        Priority: {req.priority}
+                        {req.totalMaterialCost !== null
+                          ? ` · Material Cost: ${req.totalMaterialCost}`
+                          : ""}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+                <Pagination
+                  page={paginatedMaint.page}
+                  pageSize={paginatedMaint.size}
+                  totalPages={paginatedMaint.totalPages}
+                  totalElements={paginatedMaint.totalElements}
+                  onPageChange={maintPagination.setPage}
+                  onPageSizeChange={maintPagination.setSize}
+                  itemLabel="maintenance records"
+                />
+              </>
             )}
           </CardContent>
         </Card>
@@ -757,7 +826,7 @@ export function AssetDetailView({
                 <span>Consolidated Lifecycle Timeline</span>
               </CardTitle>
             </CardHeader>
-            <CardContent>
+            <CardContent className="space-y-4">
               {lifecycleQuery.isLoading || (mode === "auditor" && auditorReportQuery.isLoading) ? (
                 <LoadingState label="Loading consolidated lifecycle timeline..." />
               ) : (lifecycleQuery.data?.length ?? 0) === 0 ? (
@@ -766,27 +835,38 @@ export function AssetDetailView({
                   description="Lifecycle timeline entries will appear as events are recorded."
                 />
               ) : (
-                <ul className="space-y-2.5 text-xs">
-                  {lifecycleQuery.data?.map((ev, idx) => (
-                    <li
-                      key={`${ev.eventType}-${ev.timestamp}-${idx}`}
-                      className="rounded-lg border p-3"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <WorkflowStatusBadge status={ev.eventType} />
-                        <span className="font-mono text-[11px] text-muted-foreground">
-                          {new Date(ev.timestamp).toLocaleString()}
-                        </span>
-                      </div>
-                      <p className="mt-1 text-foreground">{ev.summary}</p>
-                      {ev.actorSubjectId ? (
-                        <p className="mt-0.5 font-mono text-[11px] text-muted-foreground">
-                          Actor: {ev.actorSubjectId}
-                        </p>
-                      ) : null}
-                    </li>
-                  ))}
-                </ul>
+                <>
+                  <ul className="space-y-2.5 text-xs">
+                    {paginatedLifecycle.items.map((ev, idx) => (
+                      <li
+                        key={`${ev.eventType}-${ev.timestamp}-${idx}`}
+                        className="rounded-lg border p-3"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <WorkflowStatusBadge status={ev.eventType} />
+                          <span className="font-mono text-[11px] text-muted-foreground">
+                            {new Date(ev.timestamp).toLocaleString()}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-foreground">{ev.summary}</p>
+                        {ev.actorSubjectId ? (
+                          <p className="mt-0.5 font-mono text-[11px] text-muted-foreground">
+                            Actor: {ev.actorSubjectId}
+                          </p>
+                        ) : null}
+                      </li>
+                    ))}
+                  </ul>
+                  <Pagination
+                    page={paginatedLifecycle.page}
+                    pageSize={paginatedLifecycle.size}
+                    totalPages={paginatedLifecycle.totalPages}
+                    totalElements={paginatedLifecycle.totalElements}
+                    onPageChange={lifecyclePagination.setPage}
+                    onPageSizeChange={lifecyclePagination.setSize}
+                    itemLabel="lifecycle events"
+                  />
+                </>
               )}
             </CardContent>
           </Card>

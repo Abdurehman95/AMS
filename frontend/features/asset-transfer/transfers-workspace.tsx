@@ -24,7 +24,7 @@ import type {
   TransferStatus,
 } from "@/entities/transfer/model/transfer.types";
 import { useAuth } from "@/features/authentication/hooks/use-auth";
-import { hasPermission } from "@/features/authentication/utils/roles";
+import { hasUserPermission } from "@/features/authentication/utils/roles";
 import { formatQueryError, resolveErrorMessage } from "@/features/dashboards/shared/format-error";
 import { assetServiceClient } from "@/services/asset-service";
 import {
@@ -34,6 +34,10 @@ import {
 import { FeedbackBanner } from "@/shared/components/feedback/feedback-banner";
 import { FormField } from "@/shared/components/forms/form-field";
 import { SubjectIdInput } from "@/shared/components/forms/subject-id-input";
+import {
+  Pagination,
+  usePagination,
+} from "@/shared/components/pagination";
 import { WorkflowStatusBadge } from "@/shared/components/workflow/status-helpers";
 import { WorkflowStepper } from "@/shared/components/workflow/workflow-stepper";
 import {
@@ -47,14 +51,13 @@ export function TransfersWorkspace() {
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const { notify } = useToast();
-  const roles = user?.roles ?? [];
-
-  const canSubmit = hasPermission(roles, "TRANSFER_SUBMIT");
-  const canProcess = hasPermission(roles, "TRANSFER_PROCESS");
+  const canSubmit = hasUserPermission(user, "TRANSFER_SUBMIT");
+  const canProcess = hasUserPermission(user, "TRANSFER_PROCESS");
 
   const [statusFilter, setStatusFilter] = useState<"ALL" | TransferStatus>(
     "ALL",
   );
+  const { page, size: pageSize, setPage, setSize: setPageSize } = usePagination(10);
   const [selectedAssetId, setSelectedAssetId] = useState("");
   const [toDepartmentId, setToDepartmentId] = useState("");
   const [toCustodianSubjectId, setToCustodianSubjectId] = useState("");
@@ -67,8 +70,8 @@ export function TransfersWorkspace() {
 
   const transfersQuery = useTransfersQuery({
     status: statusFilter === "ALL" ? undefined : statusFilter,
-    page: 0,
-    size: 40,
+    page,
+    size: pageSize,
   });
   const assignedAssetsQuery = useAssetsQuery({
     status: "ASSIGNED",
@@ -139,9 +142,12 @@ export function TransfersWorkspace() {
         title: "Transfer processed",
         description: `Transfer #${res.data.id} moved to PROCESSED. Next step: destination custodian receipt confirmation.`,
       });
-      await queryClient.invalidateQueries({ queryKey: ["dashboard", "transfers"] });
-      await queryClient.invalidateQueries({ queryKey: ["dashboard", "assets"] });
-      await queryClient.invalidateQueries({ queryKey: ["dashboard", "assignments"] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["dashboard", "transfers"] }),
+        queryClient.invalidateQueries({ queryKey: ["dashboard", "assets"] }),
+        queryClient.invalidateQueries({ queryKey: ["dashboard", "asset"] }),
+        queryClient.invalidateQueries({ queryKey: ["dashboard", "assignments"] }),
+      ]);
     } catch (err) {
       const msg = resolveErrorMessage(err);
       setErrorMsg(msg);
@@ -389,7 +395,10 @@ export function TransfersWorkspace() {
           </div>
           <Select
             value={statusFilter}
-            onValueChange={(v) => setStatusFilter(v as "ALL" | TransferStatus)}
+            onValueChange={(v) => {
+              setStatusFilter(v as "ALL" | TransferStatus);
+              setPage(0);
+            }}
           >
             <SelectTrigger className="w-52">
               <SelectValue />
@@ -404,7 +413,7 @@ export function TransfersWorkspace() {
             </SelectContent>
           </Select>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-4">
           <DataTable
             columns={columns}
             data={transfersQuery.data?.content ?? []}
@@ -416,6 +425,16 @@ export function TransfersWorkspace() {
             onRetry={() => void transfersQuery.refetch()}
             emptyTitle="No transfer requests found"
             emptyDescription="Submit a departmental transfer request above."
+          />
+          <Pagination
+            page={page}
+            pageSize={pageSize}
+            totalPages={transfersQuery.data?.totalPages ?? 0}
+            totalElements={transfersQuery.data?.totalElements ?? 0}
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
+            itemLabel="transfers"
+            isLoading={transfersQuery.isFetching}
           />
         </CardContent>
       </Card>

@@ -3,7 +3,6 @@
 import { useState } from "react";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -30,6 +29,10 @@ import {
   type DataTableColumn,
 } from "@/shared/components/data-display/data-table";
 import { SearchInput } from "@/shared/components/forms/search-input";
+import {
+  Pagination,
+  usePagination,
+} from "@/shared/components/pagination";
 import { WorkflowStatusBadge } from "@/shared/components/workflow/status-helpers";
 import {
   useAssetsQuery,
@@ -74,7 +77,7 @@ export function AssetRegisterTable({
     "ALL" | AssetCondition
   >("ALL");
   const [categoryFilter, setCategoryFilter] = useState<string>("ALL");
-  const [page, setPage] = useState(0);
+  const { page, size: pageSize, setPage, setSize: setPageSize } = usePagination(10);
 
   const assetsQuery = useAssetsQuery(
     {
@@ -84,7 +87,7 @@ export function AssetRegisterTable({
       condition: conditionFilter === "ALL" ? undefined : conditionFilter,
       categoryId: categoryFilter === "ALL" ? undefined : Number(categoryFilter),
       page,
-      size: 20,
+      size: pageSize,
     },
     !custodianScoped || Boolean(user?.id),
   );
@@ -268,33 +271,16 @@ export function AssetRegisterTable({
           }
         />
 
-        {totalPages > 1 ? (
-          <div className="flex items-center justify-between text-xs text-muted-foreground">
-            <span>
-              Page {page + 1} of {totalPages} ({assetsQuery.data?.totalElements ?? 0} total)
-            </span>
-            <div className="flex gap-2">
-              <Button
-                type="button"
-                size="xs"
-                variant="outline"
-                disabled={page === 0}
-                onClick={() => setPage((p) => Math.max(0, p - 1))}
-              >
-                Previous
-              </Button>
-              <Button
-                type="button"
-                size="xs"
-                variant="outline"
-                disabled={page + 1 >= totalPages}
-                onClick={() => setPage((p) => p + 1)}
-              >
-                Next
-              </Button>
-            </div>
-          </div>
-        ) : null}
+        <Pagination
+          page={page}
+          pageSize={pageSize}
+          totalPages={totalPages}
+          totalElements={assetsQuery.data?.totalElements ?? 0}
+          onPageChange={setPage}
+          onPageSizeChange={setPageSize}
+          itemLabel="assets"
+          isLoading={assetsQuery.isFetching}
+        />
       </CardContent>
     </Card>
   );

@@ -30,7 +30,7 @@ import type {
   ReceivedItem,
 } from "@/entities/receiving/model/receiving.types";
 import { useAuth } from "@/features/authentication/hooks/use-auth";
-import { hasPermission } from "@/features/authentication/utils/roles";
+import { hasUserPermission } from "@/features/authentication/utils/roles";
 import { formatQueryError, resolveErrorMessage } from "@/features/dashboards/shared/format-error";
 import { assetServiceClient } from "@/services/asset-service";
 import {
@@ -40,6 +40,10 @@ import {
 import { FeedbackBanner } from "@/shared/components/feedback/feedback-banner";
 import { FormField } from "@/shared/components/forms/form-field";
 import { ConfirmationDialog } from "@/shared/components/overlays/confirmation-dialog";
+import {
+  Pagination,
+  usePagination,
+} from "@/shared/components/pagination";
 import { WorkflowStatusBadge } from "@/shared/components/workflow/status-helpers";
 import {
   useCategoriesQuery,
@@ -59,10 +63,8 @@ export function RegistrationWorkspace() {
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const { notify } = useToast();
-  const roles = user?.roles ?? [];
-
-  const canQualify = hasPermission(roles, "ITEM_QUALIFY");
-  const canRegister = hasPermission(roles, "ASSET_REGISTER_UPDATE");
+  const canQualify = hasUserPermission(user, "ITEM_QUALIFY");
+  const canRegister = hasUserPermission(user, "ASSET_REGISTER_UPDATE");
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [notesByItem, setNotesByItem] = useState<Record<number, string>>({});
@@ -86,19 +88,21 @@ export function RegistrationWorkspace() {
   const [notes, setNotes] = useState("");
   const [registering, setRegistering] = useState(false);
   const [createdAsset, setCreatedAsset] = useState<Asset | null>(null);
+  const qualPagination = usePagination(10);
+  const regPagination = usePagination(10);
 
   const awaitingQualificationQuery = useReceivedItemsQuery({
     verificationStatus: "VERIFIED",
     qualificationStatus: "PENDING",
-    page: 0,
-    size: 30,
+    page: qualPagination.page,
+    size: qualPagination.size,
   });
 
   const qualifiedFixedQuery = useReceivedItemsQuery({
     verificationStatus: "VERIFIED",
     qualificationStatus: "FIXED_ASSET",
-    page: 0,
-    size: 50,
+    page: regPagination.page,
+    size: regPagination.size,
   });
 
   const categoriesQuery = useCategoriesQuery({ active: true, page: 0, size: 100 });
@@ -406,7 +410,7 @@ export function RegistrationWorkspace() {
             Store items verified as acceptable await Asset Officer classification (`FIXED_ASSET`, `INVENTORY_ITEM`, or `REJECTED`).
           </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-4">
           <DataTable
             columns={qualificationColumns}
             data={awaitingQualificationQuery.data?.content ?? []}
@@ -421,6 +425,16 @@ export function RegistrationWorkspace() {
             emptyTitle="No verified items awaiting qualification"
             emptyDescription="Store Officer must create and verify intake items in Store Operations first."
           />
+          <Pagination
+            page={qualPagination.page}
+            pageSize={qualPagination.size}
+            totalPages={awaitingQualificationQuery.data?.totalPages ?? 0}
+            totalElements={awaitingQualificationQuery.data?.totalElements ?? 0}
+            onPageChange={qualPagination.setPage}
+            onPageSizeChange={qualPagination.setSize}
+            itemLabel="items awaiting qualification"
+            isLoading={awaitingQualificationQuery.isFetching}
+          />
         </CardContent>
       </Card>
 
@@ -433,7 +447,7 @@ export function RegistrationWorkspace() {
             Items qualified as `FIXED_ASSET` without a linked asset ID yet.
           </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-4">
           <DataTable
             columns={registrationQueueColumns}
             data={eligibleForRegistration}
@@ -447,6 +461,16 @@ export function RegistrationWorkspace() {
             onRetry={() => void qualifiedFixedQuery.refetch()}
             emptyTitle="No qualified items awaiting registration"
             emptyDescription="Qualify a verified store item as FIXED_ASSET above to register it."
+          />
+          <Pagination
+            page={regPagination.page}
+            pageSize={regPagination.size}
+            totalPages={qualifiedFixedQuery.data?.totalPages ?? 0}
+            totalElements={qualifiedFixedQuery.data?.totalElements ?? 0}
+            onPageChange={regPagination.setPage}
+            onPageSizeChange={regPagination.setSize}
+            itemLabel="qualified items"
+            isLoading={qualifiedFixedQuery.isFetching}
           />
         </CardContent>
       </Card>

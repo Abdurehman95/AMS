@@ -24,7 +24,7 @@ import type {
   AssignmentStatus,
 } from "@/entities/assignment/model/assignment.types";
 import { useAuth } from "@/features/authentication/hooks/use-auth";
-import { hasPermission } from "@/features/authentication/utils/roles";
+import { hasUserPermission } from "@/features/authentication/utils/roles";
 import { resolveErrorMessage as formatQueryError } from "@/features/dashboards/shared/format-error";
 import { assetServiceClient } from "@/services/asset-service";
 import {
@@ -35,6 +35,10 @@ import { FeedbackBanner } from "@/shared/components/feedback/feedback-banner";
 import { FormField } from "@/shared/components/forms/form-field";
 import { SubjectIdInput } from "@/shared/components/forms/subject-id-input";
 import { ConfirmationDialog } from "@/shared/components/overlays/confirmation-dialog";
+import {
+  Pagination,
+  usePagination,
+} from "@/shared/components/pagination";
 import { WorkflowStatusBadge } from "@/shared/components/workflow/status-helpers";
 import { WorkflowStepper } from "@/shared/components/workflow/workflow-stepper";
 import {
@@ -48,11 +52,12 @@ export function AssignmentsWorkspace() {
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const { notify } = useToast();
-  const canManage = hasPermission(user?.roles ?? [], "ASSIGNMENT_MANAGE");
+  const canManage = hasUserPermission(user, "ASSIGNMENT_MANAGE");
 
   const [statusFilter, setStatusFilter] = useState<"ALL" | AssignmentStatus>(
     "ALL",
   );
+  const { page, size: pageSize, setPage, setSize: setPageSize } = usePagination(10);
   const [selectedAssetId, setSelectedAssetId] = useState("");
   const [selectedDepartmentId, setSelectedDepartmentId] = useState("");
   const [custodianSubjectId, setCustodianSubjectId] = useState("");
@@ -65,8 +70,8 @@ export function AssignmentsWorkspace() {
 
   const assignmentsQuery = useAssignmentsQuery({
     status: statusFilter === "ALL" ? undefined : statusFilter,
-    page: 0,
-    size: 40,
+    page,
+    size: pageSize,
   });
   const eligibleAssetsQuery = useAssetsQuery({
     page: 0,
@@ -110,8 +115,11 @@ export function AssignmentsWorkspace() {
         title: "Assignment created (PENDING_CONFIRMATION)",
         description: `${res.data.assetTag} assigned to ${res.data.departmentCode}. Awaiting custodian receipt confirmation.`,
       });
-      await queryClient.invalidateQueries({ queryKey: ["dashboard", "assignments"] });
-      await queryClient.invalidateQueries({ queryKey: ["dashboard", "assets"] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["dashboard", "assignments"] }),
+        queryClient.invalidateQueries({ queryKey: ["dashboard", "assets"] }),
+        queryClient.invalidateQueries({ queryKey: ["dashboard", "asset"] }),
+      ]);
     } catch (err) {
       const msg = formatQueryError(err);
       setErrorMsg(msg);
@@ -141,8 +149,11 @@ export function AssignmentsWorkspace() {
         title: "Assignment ended",
         description: `${res.data.assetTag} returned to AVAILABLE status.`,
       });
-      await queryClient.invalidateQueries({ queryKey: ["dashboard", "assignments"] });
-      await queryClient.invalidateQueries({ queryKey: ["dashboard", "assets"] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["dashboard", "assignments"] }),
+        queryClient.invalidateQueries({ queryKey: ["dashboard", "assets"] }),
+        queryClient.invalidateQueries({ queryKey: ["dashboard", "asset"] }),
+      ]);
     } catch (err) {
       const msg = formatQueryError(err);
       setErrorMsg(msg);
@@ -402,7 +413,10 @@ export function AssignmentsWorkspace() {
           </div>
           <Select
             value={statusFilter}
-            onValueChange={(v) => setStatusFilter(v as "ALL" | AssignmentStatus)}
+            onValueChange={(v) => {
+              setStatusFilter(v as "ALL" | AssignmentStatus);
+              setPage(0);
+            }}
           >
             <SelectTrigger className="w-52">
               <SelectValue />
@@ -415,7 +429,7 @@ export function AssignmentsWorkspace() {
             </SelectContent>
           </Select>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-4">
           <DataTable
             columns={columns}
             data={assignmentsQuery.data?.content ?? []}
@@ -429,6 +443,16 @@ export function AssignmentsWorkspace() {
             onRetry={() => void assignmentsQuery.refetch()}
             emptyTitle="No assignments found"
             emptyDescription="Issue an assignment for a registered or available asset above."
+          />
+          <Pagination
+            page={page}
+            pageSize={pageSize}
+            totalPages={assignmentsQuery.data?.totalPages ?? 0}
+            totalElements={assignmentsQuery.data?.totalElements ?? 0}
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
+            itemLabel="assignments"
+            isLoading={assignmentsQuery.isFetching}
           />
         </CardContent>
       </Card>

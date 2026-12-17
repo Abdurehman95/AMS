@@ -25,7 +25,7 @@ import type {
   DisposalRequestStatus,
 } from "@/entities/disposal/model/disposal.types";
 import { useAuth } from "@/features/authentication/hooks/use-auth";
-import { hasPermission } from "@/features/authentication/utils/roles";
+import { hasUserPermission } from "@/features/authentication/utils/roles";
 import { resolveErrorMessage as formatQueryError } from "@/features/dashboards/shared/format-error";
 import { assetServiceClient } from "@/services/asset-service";
 import {
@@ -35,6 +35,10 @@ import {
 import { FeedbackBanner } from "@/shared/components/feedback/feedback-banner";
 import { FormField } from "@/shared/components/forms/form-field";
 import { ConfirmationDialog } from "@/shared/components/overlays/confirmation-dialog";
+import {
+  Pagination,
+  usePagination,
+} from "@/shared/components/pagination";
 import { WorkflowStatusBadge } from "@/shared/components/workflow/status-helpers";
 import { WorkflowStepper } from "@/shared/components/workflow/workflow-stepper";
 import {
@@ -47,11 +51,12 @@ export function DisposalsWorkspace() {
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const { notify } = useToast();
-  const canManage = hasPermission(user?.roles ?? [], "DISPOSAL_MANAGE");
+  const canManage = hasUserPermission(user, "DISPOSAL_MANAGE");
 
   const [statusFilter, setStatusFilter] = useState<
     "ALL" | DisposalRequestStatus
   >("ALL");
+  const { page, size: pageSize, setPage, setSize: setPageSize } = usePagination(10);
   const [selectedAssetId, setSelectedAssetId] = useState("");
   const [reason, setReason] = useState("");
   const [requestedDate, setRequestedDate] = useState(() =>
@@ -76,8 +81,8 @@ export function DisposalsWorkspace() {
 
   const disposalsQuery = useDisposalRequestsQuery({
     status: statusFilter === "ALL" ? undefined : statusFilter,
-    page: 0,
-    size: 40,
+    page,
+    size: pageSize,
   });
   const assetsQuery = useAssetsQuery({ page: 0, size: 80 });
 
@@ -113,8 +118,11 @@ export function DisposalsWorkspace() {
           : "Disposal draft created",
         description: `${res.data.assetTag} disposal request #${res.data.id} (${res.data.status}).`,
       });
-      await queryClient.invalidateQueries({ queryKey: ["dashboard", "disposals"] });
-      await queryClient.invalidateQueries({ queryKey: ["dashboard", "assets"] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["dashboard", "disposals"] }),
+        queryClient.invalidateQueries({ queryKey: ["dashboard", "assets"] }),
+        queryClient.invalidateQueries({ queryKey: ["dashboard", "asset"] }),
+      ]);
     } catch (err) {
       const msg = formatQueryError(err);
       setErrorMsg(msg);
@@ -139,8 +147,11 @@ export function DisposalsWorkspace() {
         title: "Disposal request submitted",
         description: `Request #${res.data.id} moved to PENDING_APPROVAL.`,
       });
-      await queryClient.invalidateQueries({ queryKey: ["dashboard", "disposals"] });
-      await queryClient.invalidateQueries({ queryKey: ["dashboard", "assets"] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["dashboard", "disposals"] }),
+        queryClient.invalidateQueries({ queryKey: ["dashboard", "assets"] }),
+        queryClient.invalidateQueries({ queryKey: ["dashboard", "asset"] }),
+      ]);
     } catch (err) {
       const msg = formatQueryError(err);
       setErrorMsg(msg);
@@ -175,8 +186,11 @@ export function DisposalsWorkspace() {
         title: "Disposal completed",
         description: `${rec.data.assetTag} is now permanently DISPOSED (${rec.data.disposalMethod}).`,
       });
-      await queryClient.invalidateQueries({ queryKey: ["dashboard", "disposals"] });
-      await queryClient.invalidateQueries({ queryKey: ["dashboard", "assets"] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["dashboard", "disposals"] }),
+        queryClient.invalidateQueries({ queryKey: ["dashboard", "assets"] }),
+        queryClient.invalidateQueries({ queryKey: ["dashboard", "asset"] }),
+      ]);
     } catch (err) {
       const msg = formatQueryError(err);
       setErrorMsg(msg);
@@ -501,9 +515,10 @@ export function DisposalsWorkspace() {
           </div>
           <Select
             value={statusFilter}
-            onValueChange={(v) =>
-              setStatusFilter(v as "ALL" | DisposalRequestStatus)
-            }
+            onValueChange={(v) => {
+              setStatusFilter(v as "ALL" | DisposalRequestStatus);
+              setPage(0);
+            }}
           >
             <SelectTrigger className="w-52">
               <SelectValue />
@@ -518,7 +533,7 @@ export function DisposalsWorkspace() {
             </SelectContent>
           </Select>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-4">
           <DataTable
             columns={columns}
             data={disposalsQuery.data?.content ?? []}
@@ -530,6 +545,16 @@ export function DisposalsWorkspace() {
             onRetry={() => void disposalsQuery.refetch()}
             emptyTitle="No disposal requests found"
             emptyDescription="Create a disposal request above when retiring an eligible asset."
+          />
+          <Pagination
+            page={page}
+            pageSize={pageSize}
+            totalPages={disposalsQuery.data?.totalPages ?? 0}
+            totalElements={disposalsQuery.data?.totalElements ?? 0}
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
+            itemLabel="disposal requests"
+            isLoading={disposalsQuery.isFetching}
           />
         </CardContent>
       </Card>
