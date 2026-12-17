@@ -24,7 +24,7 @@ import type {
   VerificationStatus,
 } from "@/entities/receiving/model/receiving.types";
 import { useAuth } from "@/features/authentication/hooks/use-auth";
-import { hasPermission } from "@/features/authentication/utils/roles";
+import { hasUserPermission } from "@/features/authentication/utils/roles";
 import { formatQueryError, resolveErrorMessage } from "@/features/dashboards/shared/format-error";
 import { assetServiceClient } from "@/services/asset-service";
 import {
@@ -35,6 +35,10 @@ import { FeedbackBanner } from "@/shared/components/feedback/feedback-banner";
 import { FormField } from "@/shared/components/forms/form-field";
 import { SearchInput } from "@/shared/components/forms/search-input";
 import { ConfirmationDialog } from "@/shared/components/overlays/confirmation-dialog";
+import {
+  Pagination,
+  usePagination,
+} from "@/shared/components/pagination";
 import { WorkflowStatusBadge } from "@/shared/components/workflow/status-helpers";
 import { useReceivedItemsQuery } from "@/shared/hooks/use-dashboard-queries";
 import { useToast } from "@/shared/providers/ToastProvider";
@@ -43,12 +47,13 @@ export function VerificationQueue() {
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const { notify } = useToast();
-  const canVerify = hasPermission(user?.roles ?? [], "RECEIVING_VERIFY");
+  const canVerify = hasUserPermission(user, "RECEIVING_VERIFY");
 
   const [statusFilter, setStatusFilter] = useState<
     "ALL" | VerificationStatus
   >("PENDING");
   const [search, setSearch] = useState("");
+  const { page, size: pageSize, setPage, setSize: setPageSize } = usePagination(10);
   const [notesByItem, setNotesByItem] = useState<Record<number, string>>({});
   const [busyId, setBusyId] = useState<number | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -56,8 +61,8 @@ export function VerificationQueue() {
   const itemsQuery = useReceivedItemsQuery({
     verificationStatus: statusFilter === "ALL" ? undefined : statusFilter,
     query: search.trim() || undefined,
-    page: 0,
-    size: 30,
+    page,
+    size: pageSize,
   });
 
   const handleDecision = async (
@@ -241,9 +246,10 @@ export function VerificationQueue() {
           <div className="flex flex-wrap gap-2">
             <Select
               value={statusFilter}
-              onValueChange={(v) =>
-                setStatusFilter(v as "ALL" | VerificationStatus)
-              }
+              onValueChange={(v) => {
+                setStatusFilter(v as "ALL" | VerificationStatus);
+                setPage(0);
+              }}
             >
               <SelectTrigger className="w-36">
                 <SelectValue />
@@ -257,13 +263,16 @@ export function VerificationQueue() {
             </Select>
             <SearchInput
               value={search}
-              onChange={setSearch}
+              onChange={(value) => {
+                setSearch(value);
+                setPage(0);
+              }}
               placeholder="Search items..."
               className="w-56"
             />
           </div>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-4">
           <DataTable
             columns={columns}
             data={itemsQuery.data?.content ?? []}
@@ -275,6 +284,16 @@ export function VerificationQueue() {
             onRetry={() => void itemsQuery.refetch()}
             emptyTitle="No matching items"
             emptyDescription="No received items match the current verification filter."
+          />
+          <Pagination
+            page={page}
+            pageSize={pageSize}
+            totalPages={itemsQuery.data?.totalPages ?? 0}
+            totalElements={itemsQuery.data?.totalElements ?? 0}
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
+            itemLabel="received items"
+            isLoading={itemsQuery.isFetching}
           />
         </CardContent>
       </Card>

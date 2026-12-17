@@ -25,7 +25,7 @@ import type {
   SparePartStatus,
 } from "@/entities/maintenance/model/maintenance.types";
 import { useAuth } from "@/features/authentication/hooks/use-auth";
-import { hasPermission } from "@/features/authentication/utils/roles";
+import { hasUserPermission } from "@/features/authentication/utils/roles";
 import { formatQueryError, resolveErrorMessage } from "@/features/dashboards/shared/format-error";
 import { maintenanceServiceClient } from "@/services/maintenance-service";
 import {
@@ -35,6 +35,10 @@ import {
 import { FeedbackBanner } from "@/shared/components/feedback/feedback-banner";
 import { FormField } from "@/shared/components/forms/form-field";
 import { SearchInput } from "@/shared/components/forms/search-input";
+import {
+  Pagination,
+  usePagination,
+} from "@/shared/components/pagination";
 import { WorkflowStatusBadge } from "@/shared/components/workflow/status-helpers";
 import { useSparePartsQuery } from "@/shared/hooks/use-dashboard-queries";
 import { useToast } from "@/shared/providers/ToastProvider";
@@ -43,12 +47,13 @@ export function SparePartsManager() {
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const { notify } = useToast();
-  const canCreate = hasPermission(user?.roles ?? [], "SPARE_PARTS_CREATE");
+  const canCreate = hasUserPermission(user, "SPARE_PARTS_CREATE");
 
   const [statusFilter, setStatusFilter] = useState<"ALL" | SparePartStatus>(
     "ALL",
   );
   const [search, setSearch] = useState("");
+  const { page, size: pageSize, setPage, setSize: setPageSize } = usePagination(10);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const [partCode, setPartCode] = useState("");
@@ -63,8 +68,8 @@ export function SparePartsManager() {
   const partsQuery = useSparePartsQuery({
     status: statusFilter === "ALL" ? undefined : statusFilter,
     query: search.trim() || undefined,
-    page: 0,
-    size: 40,
+    page,
+    size: pageSize,
   });
 
   const handleCreate = async (event: FormEvent) => {
@@ -287,7 +292,10 @@ export function SparePartsManager() {
           <div className="flex flex-wrap gap-2">
             <Select
               value={statusFilter}
-              onValueChange={(v) => setStatusFilter(v as "ALL" | SparePartStatus)}
+              onValueChange={(v) => {
+                setStatusFilter(v as "ALL" | SparePartStatus);
+                setPage(0);
+              }}
             >
               <SelectTrigger className="w-32">
                 <SelectValue />
@@ -300,24 +308,37 @@ export function SparePartsManager() {
             </Select>
             <SearchInput
               value={search}
-              onChange={setSearch}
+              onChange={(value) => {
+                setSearch(value);
+                setPage(0);
+              }}
               placeholder="Search part code or name..."
               className="w-56"
             />
           </div>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-4">
           <DataTable
             columns={columns}
             data={partsQuery.data?.content ?? []}
             rowKey={(row) => String(row.id)}
-            isLoading={partsQuery.isLoading}
-            errorMessage={
+            loading={partsQuery.isLoading}
+            error={
               partsQuery.isError ? formatQueryError(partsQuery.error) : null
             }
             onRetry={() => void partsQuery.refetch()}
             emptyTitle="No spare parts registered"
             emptyDescription="Register a spare part above to support internal workshop repairs."
+          />
+          <Pagination
+            page={page}
+            pageSize={pageSize}
+            totalPages={partsQuery.data?.totalPages ?? 0}
+            totalElements={partsQuery.data?.totalElements ?? 0}
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
+            itemLabel="spare parts"
+            isLoading={partsQuery.isFetching}
           />
         </CardContent>
       </Card>

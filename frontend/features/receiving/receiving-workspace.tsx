@@ -26,7 +26,7 @@ import type {
   ReceivingType,
 } from "@/entities/receiving/model/receiving.types";
 import { useAuth } from "@/features/authentication/hooks/use-auth";
-import { hasPermission } from "@/features/authentication/utils/roles";
+import { hasUserPermission } from "@/features/authentication/utils/roles";
 import { formatQueryError, resolveErrorMessage } from "@/features/dashboards/shared/format-error";
 import { assetServiceClient } from "@/services/asset-service";
 import {
@@ -38,6 +38,11 @@ import { FeedbackBanner } from "@/shared/components/feedback/feedback-banner";
 import { LoadingState } from "@/shared/components/feedback/loading-state";
 import { FormField } from "@/shared/components/forms/form-field";
 import { SearchInput } from "@/shared/components/forms/search-input";
+import {
+  Pagination,
+  paginateClientItems,
+  usePagination,
+} from "@/shared/components/pagination";
 import { WorkflowStatusBadge } from "@/shared/components/workflow/status-helpers";
 import { WorkflowStepper } from "@/shared/components/workflow/workflow-stepper";
 import {
@@ -64,10 +69,12 @@ export function ReceivingWorkspace() {
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const { notify } = useToast();
-  const canCreate = hasPermission(user?.roles ?? [], "RECEIVING_CREATE");
+  const canCreate = hasUserPermission(user, "RECEIVING_CREATE");
 
   const [typeFilter, setTypeFilter] = useState<"ALL" | ReceivingType>("ALL");
   const [search, setSearch] = useState("");
+  const { page, size: pageSize, setPage, setSize: setPageSize } = usePagination(10);
+  const itemsPagination = usePagination(10);
   const [selectedRecordId, setSelectedRecordId] = useState<number | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -94,11 +101,16 @@ export function ReceivingWorkspace() {
   const recordsQuery = useReceivingRecordsQuery({
     receivingType: typeFilter === "ALL" ? undefined : typeFilter,
     query: search.trim() || undefined,
-    page: 0,
-    size: 25,
+    page,
+    size: pageSize,
   });
 
   const detailQuery = useReceivingRecordQuery(selectedRecordId ?? 0, Boolean(selectedRecordId));
+  const paginatedLineItems = paginateClientItems(
+    detailQuery.data?.items ?? [],
+    itemsPagination.page,
+    itemsPagination.size,
+  );
 
   const handleDraftItemChange = (
     index: number,
@@ -190,12 +202,17 @@ export function ReceivingWorkspace() {
         title: "Item added to receipt",
         description: "Item entered verification queue as PENDING.",
       });
-      await queryClient.invalidateQueries({
-        queryKey: ["dashboard", "receiving-record", selectedRecordId],
-      });
-      await queryClient.invalidateQueries({
-        queryKey: ["dashboard", "received-items"],
-      });
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: ["dashboard", "receiving-record", selectedRecordId],
+        }),
+        queryClient.invalidateQueries({
+          queryKey: ["dashboard", "receiving-records"],
+        }),
+        queryClient.invalidateQueries({
+          queryKey: ["dashboard", "received-items"],
+        }),
+      ]);
     } catch (err) {
       const msg = resolveErrorMessage(err);
       setErrorMsg(msg);
@@ -518,7 +535,10 @@ export function ReceivingWorkspace() {
           <div className="flex flex-wrap gap-2">
             <Select
               value={typeFilter}
-              onValueChange={(v) => setTypeFilter(v as "ALL" | ReceivingType)}
+              onValueChange={(v) => {
+                setTypeFilter(v as "ALL" | ReceivingType);
+                setPage(0);
+              }}
             >
               <SelectTrigger className="w-36">
                 <SelectValue />
@@ -531,13 +551,16 @@ export function ReceivingWorkspace() {
             </Select>
             <SearchInput
               value={search}
-              onChange={setSearch}
+              onChange={(value) => {
+                setSearch(value);
+                setPage(0);
+              }}
               placeholder="Search reference or source..."
               className="w-56"
             />
           </div>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-4">
           <DataTable
             columns={recordColumns}
             data={recordsQuery.data?.content ?? []}
@@ -549,6 +572,16 @@ export function ReceivingWorkspace() {
             onRetry={() => void recordsQuery.refetch()}
             emptyTitle="No receiving records found"
             emptyDescription="Record a purchase or donation intake above to begin asset onboarding."
+          />
+          <Pagination
+            page={page}
+            pageSize={pageSize}
+            totalPages={recordsQuery.data?.totalPages ?? 0}
+            totalElements={recordsQuery.data?.totalElements ?? 0}
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
+            itemLabel="receiving records"
+            isLoading={recordsQuery.isFetching}
           />
         </CardContent>
       </Card>
@@ -618,10 +651,19 @@ export function ReceivingWorkspace() {
 
                 <DataTable
                   columns={itemColumns}
-                  data={detailQuery.data.items}
+                  data={paginatedLineItems.items}
                   rowKey={(row) => String(row.id)}
                   emptyTitle="No line items in record"
                   emptyDescription="Add an item line below."
+                />
+                <Pagination
+                  page={paginatedLineItems.page}
+                  pageSize={paginatedLineItems.size}
+                  totalPages={paginatedLineItems.totalPages}
+                  totalElements={paginatedLineItems.totalElements}
+                  onPageChange={itemsPagination.setPage}
+                  onPageSizeChange={itemsPagination.setSize}
+                  itemLabel="line items"
                 />
 
                 {canCreate ? (
@@ -629,7 +671,7 @@ export function ReceivingWorkspace() {
                     onSubmit={handleAddItem}
                     className="grid gap-3 rounded-lg border bg-muted/20 p-3 sm:grid-cols-12 sm:items-end"
                   >
-                    <div className="sm:col-span-4">
+                    <div className="sm:col-span-3">
                       <FormField htmlFor="extra-name" label="Add Item to Receipt" required>
                         <Input
                           id="extra-name"
@@ -676,7 +718,25 @@ export function ReceivingWorkspace() {
                         />
                       </FormField>
                     </div>
-                    <div className="sm:col-span-3">
+                    <div className="sm:col-span-2">
+                      <FormField htmlFor="extra-cost" label="Unit Cost">
+                        <Input
+                          id="extra-cost"
+                          type="number"
+                          min={0}
+                          step="0.01"
+                          value={extraItem.unitCost}
+                          onChange={(e) =>
+                            setExtraItem((p) => ({
+                              ...p,
+                              unitCost: e.target.value,
+                            }))
+                          }
+                          placeholder="0.00"
+                        />
+                      </FormField>
+                    </div>
+                    <div className="sm:col-span-2">
                       <Button type="submit" disabled={addingItem} className="w-full">
                         <Plus className="size-4" aria-hidden="true" />
                         <span>{addingItem ? "Adding..." : "Add Item"}</span>
