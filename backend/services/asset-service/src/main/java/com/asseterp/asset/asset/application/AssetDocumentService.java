@@ -3,6 +3,7 @@ package com.asseterp.asset.asset.application;
 import com.asseterp.asset.asset.api.dto.AssetDocumentResponse;
 import com.asseterp.asset.asset.domain.Asset;
 import com.asseterp.asset.asset.domain.AssetDocument;
+import com.asseterp.asset.asset.domain.AssetStatus;
 import com.asseterp.asset.asset.persistence.AssetDocumentRepository;
 import com.asseterp.asset.assignment.domain.AssetAssignment;
 import com.asseterp.asset.assignment.domain.AssignmentStatus;
@@ -10,6 +11,7 @@ import com.asseterp.asset.assignment.persistence.AssetAssignmentRepository;
 import com.asseterp.asset.audit.AuditPublisher;
 import com.asseterp.common.error.BusinessRuleException;
 import com.asseterp.common.error.ForbiddenOperationException;
+import com.asseterp.common.error.ResourceConflictException;
 import com.asseterp.common.error.ResourceNotFoundException;
 import com.asseterp.common.security.SecuritySubjectUtils;
 import java.io.IOException;
@@ -66,6 +68,11 @@ public class AssetDocumentService {
             MultipartFile file,
             String actorSubjectId) {
         Asset asset = assetService.requireAssetWithDetails(assetId);
+        if (asset.getStatus() == AssetStatus.DISPOSED) {
+            throw new ResourceConflictException(
+                    "ASSET_DISPOSED",
+                    "Documents cannot be uploaded to a disposed asset.");
+        }
         if (file == null || file.isEmpty()) {
             throw new BusinessRuleException("EMPTY_DOCUMENT", HttpStatus.BAD_REQUEST, "Uploaded file must not be empty.");
         }

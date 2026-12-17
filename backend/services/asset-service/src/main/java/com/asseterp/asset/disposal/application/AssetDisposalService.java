@@ -104,6 +104,11 @@ public class AssetDisposalService {
         if (asset.getStatus() == AssetStatus.DISPOSED) {
             throw new ResourceConflictException("ASSET_ALREADY_DISPOSED", "Asset is already disposed.");
         }
+        if (asset.getStatus() == AssetStatus.UNDER_MAINTENANCE) {
+            throw new ResourceConflictException(
+                    "ASSET_UNDER_MAINTENANCE",
+                    "Cannot submit disposal while asset is under maintenance.");
+        }
 
         disposalRequest.submitForApproval();
         AssetDisposalRequest saved = disposalRequestRepository.saveAndFlush(disposalRequest);
@@ -154,6 +159,11 @@ public class AssetDisposalService {
                     "DISPOSAL_NOT_PENDING_APPROVAL",
                     "Only PENDING_APPROVAL disposal requests can be rejected.");
         }
+        if (managerSubjectId.equals(disposalRequest.getRequestedBySubjectId())) {
+            throw new ForbiddenOperationException(
+                    "SELF_APPROVAL_FORBIDDEN",
+                    "Requester cannot reject their own disposal request.");
+        }
 
         disposalRequest.reject(managerSubjectId, notes);
         AssetDisposalRequest saved = disposalRequestRepository.saveAndFlush(disposalRequest);
@@ -187,6 +197,11 @@ public class AssetDisposalService {
                 .orElseThrow(() -> new ResourceNotFoundException("Asset not found"));
         if (asset.getStatus() == AssetStatus.DISPOSED || disposalRecordRepository.existsByAssetId(asset.getId())) {
             throw new ResourceConflictException("ASSET_ALREADY_DISPOSED", "Asset is already disposed.");
+        }
+        if (asset.getStatus() == AssetStatus.UNDER_MAINTENANCE) {
+            throw new ResourceConflictException(
+                    "ASSET_UNDER_MAINTENANCE",
+                    "Cannot finalize disposal while asset is under maintenance.");
         }
 
         assignmentRepository.findFirstByAssetIdAndStatusIn(
