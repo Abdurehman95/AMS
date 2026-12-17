@@ -34,7 +34,7 @@ function SidebarBrand({
         collapsed && "justify-center px-2",
       )}
     >
-      <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
+      <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground shadow-xs">
         <Building2 className="size-4" aria-hidden="true" />
       </span>
       {!collapsed ? (
@@ -67,10 +67,16 @@ function SidebarWorkspaceHeader({
     );
   }
   return (
-    <div className="border-b border-sidebar-border px-4 py-3">
-      <p className="text-[11px] font-semibold uppercase tracking-wider text-sidebar-foreground/70">
-        Current Workspace
-      </p>
+    <div className="border-b border-sidebar-border bg-muted/60 px-4 py-3">
+      <div className="flex items-center gap-1.5">
+        <span
+          className="size-2 shrink-0 rounded-full bg-brand-orange"
+          aria-hidden="true"
+        />
+        <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+          Current Workspace
+        </p>
+      </div>
       <p className="mt-0.5 truncate text-sm font-semibold text-sidebar-foreground">
         {title}
       </p>

@@ -13,7 +13,7 @@ async function LauncherShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex min-h-screen w-full flex-col bg-background text-foreground">
-      <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-3 border-b bg-surface px-4 sm:px-6">
+      <header className="sticky top-0 z-30 flex h-(--header-height) shrink-0 items-center justify-between gap-3 border-b border-border bg-surface px-4 shadow-[0_1px_2px_rgba(37,43,53,0.04)] sm:px-6">
         <Link
           href="/workspaces"
           className="flex items-center gap-2.5 rounded-md font-semibold tracking-tight text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"

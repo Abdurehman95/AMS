@@ -93,7 +93,7 @@ export function SidebarNavigation({
                         "flex items-center gap-3 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                         collapsed && "justify-center px-2",
                         isActive
-                          ? "bg-sidebar-primary text-sidebar-primary-foreground"
+                          ? "bg-sidebar-primary text-sidebar-primary-foreground shadow-xs"
                           : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
                       )}
                     >
@@ -121,7 +121,7 @@ export function SidebarNavigation({
                           {isActive &&
                           item.children &&
                           item.children.length > 0 ? (
-                            <ul className="mt-1 ml-6 space-y-0.5 border-l pl-2.5">
+                            <ul className="mt-1 ml-6 space-y-0.5 border-l border-sidebar-border pl-2.5">
                               {item.children.map((sub) => {
                                 const childActive =
                                   sub.href === item.href
@@ -137,7 +137,7 @@ export function SidebarNavigation({
                                       className={cn(
                                         "block rounded-md px-2 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                                         childActive
-                                          ? "bg-sidebar-accent text-sidebar-accent-foreground font-semibold"
+                                          ? "bg-sidebar-accent font-semibold text-sidebar-accent-foreground"
                                           : "text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
                                       )}
                                     >

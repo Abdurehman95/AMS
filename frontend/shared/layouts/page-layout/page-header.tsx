@@ -21,16 +21,23 @@ export function PageHeader({
   actions,
 }: PageHeaderProps) {
   return (
-    <div className="flex flex-col gap-3 border-b pb-4 sm:flex-row sm:items-start sm:justify-between">
+    <div className="flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-start sm:justify-between">
       <div className="space-y-1.5">
         {breadcrumbs && breadcrumbs.length > 0 ? (
           <AppBreadcrumbs items={breadcrumbs} />
         ) : null}
         <div className="flex flex-wrap items-center gap-2.5">
-          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+          <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
             {title}
           </h1>
-          {badge ? <Badge variant="secondary">{badge}</Badge> : null}
+          {badge ? (
+            <Badge
+              variant="outline"
+              className="border-primary/25 bg-primary/10 font-mono text-xs font-semibold text-primary"
+            >
+              {badge}
+            </Badge>
+          ) : null}
         </div>
         {description ? (
           <p className="max-w-3xl text-sm text-muted-foreground">

@@ -77,7 +77,7 @@ export function AppHeader({
   const primaryWorkspace = getDefaultDashboardRoute(roles);
 
   return (
-    <header className="sticky top-0 z-30 flex h-(--header-height) shrink-0 items-center justify-between gap-3 border-b bg-surface px-4 sm:px-6">
+    <header className="sticky top-0 z-30 flex h-(--header-height) shrink-0 items-center justify-between gap-3 border-b border-border bg-surface px-4 shadow-[0_1px_2px_rgba(37,43,53,0.04)] sm:px-6">
       <div className="flex min-w-0 items-center gap-2 sm:gap-3">
         {/* Mobile Drawer Trigger */}
         <Button
@@ -116,9 +116,9 @@ export function AppHeader({
         {roles.includes("SYSTEM_ADMIN") || roles.length > 1 ? (
           <Link
             href="/workspaces"
-            className="hidden items-center gap-1.5 rounded-md border bg-background px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:inline-flex"
+            className="hidden items-center gap-1.5 rounded-md border border-border bg-surface px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-primary/40 hover:bg-muted/70 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:inline-flex"
           >
-            <LayoutGrid className="size-3.5" aria-hidden="true" />
+            <LayoutGrid className="size-3.5 text-primary" aria-hidden="true" />
             <span>Workspaces</span>
           </Link>
         ) : null}
@@ -160,7 +160,7 @@ export function AppHeader({
                     {displayName}
                   </span>
                   <Badge variant="outline" className="gap-1 text-[10px]">
-                    <ShieldCheck className="size-3 text-emerald-600" aria-hidden="true" />
+                    <ShieldCheck className="size-3 text-success" aria-hidden="true" />
                     <span>Keycloak SSO</span>
                   </Badge>
                 </div>
