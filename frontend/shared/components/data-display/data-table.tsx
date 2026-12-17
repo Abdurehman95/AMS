@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Pagination } from "@/shared/components/pagination";
 import {
   Table,
   TableBody,
@@ -63,7 +62,7 @@ export function DataTable<T>({
   }
 
   return (
-    <div className="w-full overflow-x-auto rounded-lg border bg-card">
+    <div className="w-full overflow-x-auto rounded-xl border border-border/90 bg-card shadow-xs">
       <Table>
         {caption ? <caption className="sr-only">{caption}</caption> : null}
         <TableHeader>
@@ -93,44 +92,42 @@ export function DataTable<T>({
 
 interface PaginationControlsProps {
   page: number;
+  pageSize?: number;
   totalPages: number;
   totalElements: number;
   onPageChange: (nextPage: number) => void;
+  onPageSizeChange?: (nextSize: number) => void;
+  pageSizeOptions?: readonly number[];
+  itemLabel?: string;
+  isLoading?: boolean;
+  showWhenEmpty?: boolean;
 }
 
 export function PaginationControls({
   page,
+  pageSize,
   totalPages,
   totalElements,
   onPageChange,
+  onPageSizeChange,
+  pageSizeOptions,
+  itemLabel,
+  isLoading,
+  showWhenEmpty,
 }: PaginationControlsProps) {
-  const safeTotalPages = Math.max(totalPages, 1);
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 pt-2 text-sm text-muted-foreground">
-      <span>
-        Page {page + 1} of {safeTotalPages} ({totalElements} total)
-      </span>
-      <div className="flex items-center gap-2">
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={page <= 0}
-          onClick={() => onPageChange(page - 1)}
-        >
-          <ChevronLeft className="size-4" aria-hidden="true" />
-          Previous
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={page + 1 >= safeTotalPages}
-          onClick={() => onPageChange(page + 1)}
-        >
-          Next
-          <ChevronRight className="size-4" aria-hidden="true" />
-        </Button>
-      </div>
-    </div>
+    <Pagination
+      page={page}
+      pageSize={pageSize}
+      totalPages={totalPages}
+      totalElements={totalElements}
+      onPageChange={onPageChange}
+      onPageSizeChange={onPageSizeChange}
+      pageSizeOptions={pageSizeOptions}
+      itemLabel={itemLabel}
+      isLoading={isLoading}
+      showWhenEmpty={showWhenEmpty}
+    />
   );
 }
 
