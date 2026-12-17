@@ -5,16 +5,26 @@ import { PageContainer, PageHeader } from "@/shared/layouts";
 export default async function AdminDashboardPage() {
   const session = await requireAuthorizedRoles(["SYSTEM_ADMIN"], "/admin");
   const displayName =
-    session.user.name ?? session.user.username ?? "Administrator";
+    session.user.name ?? session.user.username ?? "System Administrator";
+  const currentDateLabel = new Intl.DateTimeFormat("en-US", {
+    weekday: "long",
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  }).format(new Date());
 
   return (
     <PageContainer>
       <PageHeader
-        title="System Administration Workspace"
+        title="System Administration Dashboard"
         badge="SYSTEM_ADMIN"
-        description={`Welcome, ${displayName}. Monitor system-wide asset inventory, departments, workshop activity, and audit governance.`}
+        breadcrumbs={[
+          { label: "Asset-ERP", href: "/" },
+          { label: "System Administration" },
+        ]}
+        description={`Welcome back, ${displayName}! Here's what's happening across your organization today (${currentDateLabel}).`}
       />
-      <AdminDashboard />
+      <AdminDashboard currentDateLabel={currentDateLabel} />
     </PageContainer>
   );
 }

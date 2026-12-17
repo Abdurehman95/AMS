@@ -1,29 +1,29 @@
 "use client";
 
+import { useMemo, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { AdminAnalyticsToolbar } from "@/features/dashboards/admin/components/admin-analytics-toolbar";
+import { AdminKpiGrid } from "@/features/dashboards/admin/components/admin-kpi-grid";
+import { AdminMaintenanceAndLifecyclePanel } from "@/features/dashboards/admin/components/admin-maintenance-panel";
 import {
-  Activity,
-  Boxes,
-  Building2,
-  ClipboardCheck,
-  ShieldCheck,
-  Wrench,
-} from "lucide-react";
+  AdminMonitoringRow,
+  type AdminPendingActivityItem,
+} from "@/features/dashboards/admin/components/admin-monitoring-row";
+import { AdminOrgAccessRow } from "@/features/dashboards/admin/components/admin-org-access-row";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+  formatQueryError,
+  formatTimestamp,
+} from "@/features/dashboards/shared/format-error";
+import { fetchKeycloakDirectoryUsers } from "@/services/rbac-service";
 import { ResponsiveCardGrid } from "@/shared/components/data-display/responsive-card-grid";
-import { DataTable, type DataTableColumn } from "@/shared/components/data-display/data-table";
-import { StatusBadge } from "@/shared/components/data-display/status-badge";
 import { FeedbackBanner } from "@/shared/components/feedback/feedback-banner";
 import {
   useAssetsQuery,
+  useAssignmentsQuery,
   useAuditLogsQuery,
   useCategoriesQuery,
   useDepartmentsQuery,
+  useDisposalRequestsQuery,
   useEmployeesQuery,
   useMaintenanceRequestsQuery,
   useManagementSummaryQuery,
@@ -32,155 +32,445 @@ import {
   useTransfersQuery,
 } from "@/shared/hooks/use-dashboard-queries";
 import {
+  aggregateActorCategoryDistribution,
   aggregateAssetCategoryDistribution,
   aggregateAssetConditionDistribution,
   aggregateAssetStatusDistribution,
+  aggregateDepartmentAssetDistribution,
   aggregateMaintenanceStatusDistribution,
+  buildDepartmentAnalytics,
+  computeMaintenancePerformance,
+  isWithinDateRange,
+  type AnalyticsDateRange,
+  type ChartDatum,
 } from "@/shared/utils/dashboard-metrics";
-import type { Department } from "@/entities/department/model/department.types";
-import { AssetSummaryWidget, RecentAssetsTableWidget } from "@/widgets/asset-summary";
+import { RecentAssetsTableWidget } from "@/widgets/asset-summary";
 import { DistributionChartWidget } from "@/widgets/charts";
 import {
   DashboardSectionHeading,
   QuickActionsPanel,
-  StatsOverviewGrid,
-  type DashboardStatItem,
 } from "@/widgets/dashboard-stats";
-import { MaintenanceSummaryWidget } from "@/widgets/maintenance-summary";
-import { RecentActivitiesWidget } from "@/widgets/recent-activities";
-import {
-  formatQueryError,
-  formatTimestamp,
-} from "@/features/dashboards/shared/format-error";
 
-const DEPT_COLUMNS: readonly DataTableColumn<Department>[] = [
-  {
-    key: "code",
-    header: "Code",
-    cell: (row) => <span className="font-mono text-xs font-semibold">{row.code}</span>,
-  },
-  {
-    key: "name",
-    header: "Department",
-    cell: (row) => row.name,
-  },
-  {
-    key: "status",
-    header: "Status",
-    cell: (row) => (
-      <StatusBadge
-        label={row.active ? "ACTIVE" : "INACTIVE"}
-        tone={row.active ? "success" : "neutral"}
-      />
-    ),
-  },
-];
+type ChartFilter =
+  | { kind: "category"; value: string; label: string }
+  | { kind: "condition"; value: string; label: string }
+  | { kind: "status"; value: string; label: string }
+  | { kind: "department"; value: string; label: string }
+  | null;
 
-export function AdminDashboard() {
+interface AdminDashboardProps {
+  currentDateLabel?: string;
+}
+
+export function AdminDashboard({ currentDateLabel }: AdminDashboardProps) {
+  const queryClient = useQueryClient();
+  const [departmentFilter, setDepartmentFilter] = useState<string>("ALL");
+  const [dateRange, setDateRange] = useState<AnalyticsDateRange>("ALL");
+  const [chartFilter, setChartFilter] = useState<ChartFilter>(null);
+  const [seenNotificationIds, setSeenNotificationIds] = useState<Set<number>>(
+    () => new Set(),
+  );
+
+  const fallbackDateLabel = useMemo(
+    () =>
+      currentDateLabel ??
+      new Intl.DateTimeFormat("en-US", {
+        weekday: "long",
+        year: "numeric",
+        month: "long",
+        day: "numeric",
+      }).format(new Date()),
+    [currentDateLabel],
+  );
+
   const summaryQuery = useManagementSummaryQuery();
-  const departmentsQuery = useDepartmentsQuery({ page: 0, size: 50 });
+  const departmentsQuery = useDepartmentsQuery({ page: 0, size: 100 });
   const employeesQuery = useEmployeesQuery({ page: 0, size: 100 });
-  const categoriesQuery = useCategoriesQuery({ page: 0, size: 50 });
-  const assetsQuery = useAssetsQuery({ page: 0, size: 100 });
+  const categoriesQuery = useCategoriesQuery({ page: 0, size: 100 });
+  const assetsQuery = useAssetsQuery({ page: 0, size: 200 });
+  const assignmentsQuery = useAssignmentsQuery({ page: 0, size: 100 });
   const maintenanceQuery = useMaintenanceRequestsQuery({ page: 0, size: 100 });
+  const transfersQuery = useTransfersQuery({ page: 0, size: 100 });
+  const disposalsQuery = useDisposalRequestsQuery({ page: 0, size: 100 });
   const pendingTransfersQuery = useTransfersQuery({
     status: "PENDING_APPROVAL",
     page: 0,
-    size: 5,
+    size: 10,
   });
   const pendingMaintApprovalsQuery = usePendingMaintenanceApprovalsQuery({
     page: 0,
-    size: 5,
+    size: 10,
   });
   const pendingDisposalApprovalsQuery = usePendingDisposalApprovalsQuery({
     page: 0,
-    size: 5,
+    size: 10,
   });
-  const auditLogsQuery = useAuditLogsQuery({ page: 0, size: 8 });
+  const auditLogsQuery = useAuditLogsQuery({ page: 0, size: 12 });
 
-  const assets = assetsQuery.data?.content ?? [];
-  const maintenanceRequests = maintenanceQuery.data?.content ?? [];
-  const departments = departmentsQuery.data?.content ?? [];
-  const employees = employeesQuery.data?.content ?? [];
-  const categories = categoriesQuery.data?.content ?? [];
+  const keycloakUsersQuery = useQuery({
+    queryKey: ["admin", "dashboard", "keycloak-users"],
+    queryFn: () => fetchKeycloakDirectoryUsers(),
+    retry: false,
+    staleTime: 60_000,
+  });
 
-  const totalPendingApprovals =
-    (pendingTransfersQuery.data?.totalElements ?? 0) +
-    (pendingMaintApprovalsQuery.data?.totalElements ?? 0) +
-    (pendingDisposalApprovalsQuery.data?.totalElements ?? 0);
+  const departments = useMemo(
+    () => departmentsQuery.data?.content ?? [],
+    [departmentsQuery.data],
+  );
+  const employees = useMemo(
+    () => employeesQuery.data?.content ?? [],
+    [employeesQuery.data],
+  );
+  const categories = useMemo(
+    () => categoriesQuery.data?.content ?? [],
+    [categoriesQuery.data],
+  );
+  const allAssets = useMemo(
+    () => assetsQuery.data?.content ?? [],
+    [assetsQuery.data],
+  );
+  const allAssignments = useMemo(
+    () => assignmentsQuery.data?.content ?? [],
+    [assignmentsQuery.data],
+  );
+  const allMaintenance = useMemo(
+    () => maintenanceQuery.data?.content ?? [],
+    [maintenanceQuery.data],
+  );
+  const allTransfers = useMemo(
+    () => transfersQuery.data?.content ?? [],
+    [transfersQuery.data],
+  );
+  const allDisposals = useMemo(
+    () => disposalsQuery.data?.content ?? [],
+    [disposalsQuery.data],
+  );
+  const auditLogs = useMemo(
+    () => auditLogsQuery.data?.content ?? [],
+    [auditLogsQuery.data],
+  );
+  const keycloakUsers = useMemo(
+    () => keycloakUsersQuery.data ?? [],
+    [keycloakUsersQuery.data],
+  );
 
-  const activeWorkOrders = maintenanceRequests.filter((r) =>
-    ["ASSIGNED", "INSPECTED", "DIAGNOSED", "APPROVED", "IN_PROGRESS"].includes(
-      r.status,
-    ),
+  // Scoped datasets honoring interactive department, date range, and chart filters
+  const scopedAssets = useMemo(() => {
+    return allAssets.filter((asset) => {
+      if (
+        departmentFilter !== "ALL" &&
+        String(asset.currentDepartmentId ?? "") !== departmentFilter
+      ) {
+        return false;
+      }
+      if (!isWithinDateRange(asset.createdAt, dateRange)) {
+        return false;
+      }
+      if (chartFilter) {
+        if (
+          chartFilter.kind === "category" &&
+          (asset.categoryName || asset.categoryCode || "Uncategorized") !==
+            chartFilter.value
+        ) {
+          return false;
+        }
+        if (
+          chartFilter.kind === "condition" &&
+          asset.currentCondition !== chartFilter.value
+        ) {
+          return false;
+        }
+        if (chartFilter.kind === "status" && asset.status !== chartFilter.value) {
+          return false;
+        }
+        if (
+          chartFilter.kind === "department" &&
+          (asset.currentDepartmentCode ?? "Unassigned") !== chartFilter.value
+        ) {
+          return false;
+        }
+      }
+      return true;
+    });
+  }, [allAssets, chartFilter, dateRange, departmentFilter]);
+
+  const scopedAssetIds = useMemo(
+    () => new Set(scopedAssets.map((a) => a.id)),
+    [scopedAssets],
+  );
+
+  const scopedMaintenance = useMemo(() => {
+    const hasAssetFilter = departmentFilter !== "ALL" || chartFilter !== null;
+    return allMaintenance.filter((req) => {
+      if (!isWithinDateRange(req.createdAt || req.requestDate, dateRange)) {
+        return false;
+      }
+      if (hasAssetFilter && !scopedAssetIds.has(req.assetId)) {
+        return false;
+      }
+      return true;
+    });
+  }, [allMaintenance, chartFilter, dateRange, departmentFilter, scopedAssetIds]);
+
+  const hasFiltersActive =
+    departmentFilter !== "ALL" || dateRange !== "ALL" || chartFilter !== null;
+
+  // Authoritative KPI calculations
+  const activeAssetsCount = scopedAssets.filter((a) =>
+    ["REGISTERED", "AVAILABLE", "ASSIGNED"].includes(a.status),
   ).length;
+  const maintenanceAssetsCount = scopedAssets.filter(
+    (a) => a.status === "UNDER_MAINTENANCE",
+  ).length;
+  const availableAssetsCount = scopedAssets.filter(
+    (a) => a.status === "AVAILABLE",
+  ).length;
+
+  const totalAssetsCount = hasFiltersActive
+    ? scopedAssets.length
+    : (summaryQuery.data?.totalAssets ??
+      assetsQuery.data?.totalElements ??
+      allAssets.length);
+
+  const maintPerf = useMemo(
+    () => computeMaintenancePerformance(scopedMaintenance),
+    [scopedMaintenance],
+  );
+
+  const pendingTransfersCount =
+    pendingTransfersQuery.data?.totalElements ??
+    allTransfers.filter((t) => t.status === "PENDING_APPROVAL").length;
+  const pendingDisposalsCount =
+    pendingDisposalApprovalsQuery.data?.totalElements ??
+    allDisposals.filter((d) => d.status === "PENDING_APPROVAL").length;
+  const pendingMaintCount = hasFiltersActive
+    ? maintPerf.pending
+    : Math.max(
+        pendingMaintApprovalsQuery.data?.totalElements ?? 0,
+        maintPerf.pending,
+      );
+
+  const userCounts = useMemo(() => {
+    if (keycloakUsersQuery.isError) {
+      return { available: false, total: 0, active: 0, inactive: 0 };
+    }
+    const total = keycloakUsers.length;
+    const active = keycloakUsers.filter((u) => u.enabled).length;
+    const inactive = total - active;
+    return {
+      available: !keycloakUsersQuery.isError && keycloakUsersQuery.isSuccess,
+      total,
+      active,
+      inactive,
+    };
+  }, [keycloakUsers, keycloakUsersQuery.isError, keycloakUsersQuery.isSuccess]);
+
+  const recentUsersSorted = useMemo(() => {
+    return [...keycloakUsers].sort(
+      (a, b) => (b.createdTimestamp ?? 0) - (a.createdTimestamp ?? 0),
+    );
+  }, [keycloakUsers]);
+
+  // Chart datasets
+  const statusDist = useMemo(
+    () => aggregateAssetStatusDistribution(scopedAssets),
+    [scopedAssets],
+  );
+  const categoryDist = useMemo(
+    () => aggregateAssetCategoryDistribution(scopedAssets),
+    [scopedAssets],
+  );
+  const conditionDist = useMemo(
+    () => aggregateAssetConditionDistribution(scopedAssets),
+    [scopedAssets],
+  );
+  const departmentAssetDist = useMemo(
+    () => aggregateDepartmentAssetDistribution(scopedAssets),
+    [scopedAssets],
+  );
+  const maintenanceDist = useMemo(
+    () => aggregateMaintenanceStatusDistribution(scopedMaintenance),
+    [scopedMaintenance],
+  );
+  const actorDistribution = useMemo(
+    () => aggregateActorCategoryDistribution(keycloakUsers),
+    [keycloakUsers],
+  );
+  const departmentRows = useMemo(
+    () => buildDepartmentAnalytics(departments, scopedAssets, employees),
+    [departments, employees, scopedAssets],
+  );
+
+  // Lifecycle state counters (strict workflow separation)
+  const lifecycleCounts = useMemo(
+    () => ({
+      registrations: totalAssetsCount,
+      activeAssignments: allAssignments.filter((a) => a.status === "ACTIVE")
+        .length,
+      pendingAssignments: allAssignments.filter(
+        (a) => a.status === "PENDING_CONFIRMATION",
+      ).length,
+      transfersSubmitted: allTransfers.filter(
+        (t) => t.status === "PENDING_APPROVAL",
+      ).length,
+      transfersApproved: allTransfers.filter(
+        (t) =>
+          t.status === "APPROVED" ||
+          t.status === "PROCESSED" ||
+          t.status === "RECEIVED",
+      ).length,
+      transfersRejected: allTransfers.filter((t) => t.status === "REJECTED")
+        .length,
+      disposalsPending: pendingDisposalsCount,
+      disposalsCompleted:
+        allDisposals.filter((d) => d.status === "COMPLETED").length ||
+        (summaryQuery.data?.totalDisposals ?? 0),
+    }),
+    [
+      allAssignments,
+      allDisposals,
+      allTransfers,
+      pendingDisposalsCount,
+      summaryQuery.data?.totalDisposals,
+      totalAssetsCount,
+    ],
+  );
+
+  // Combined Pending Activities & Approvals monitoring queue
+  const pendingItems: AdminPendingActivityItem[] = useMemo(() => {
+    const transfers: AdminPendingActivityItem[] = (
+      pendingTransfersQuery.data?.content ?? []
+    ).map((t) => ({
+      id: `transfer-${t.id}`,
+      reference: `TRF-${t.id}`,
+      type: "TRANSFER",
+      relatedAsset: t.assetTag,
+      ownerOrDept: `${t.fromDepartmentCode} → ${t.toDepartmentCode}`,
+      status: t.status,
+      submittedAt: formatTimestamp(t.requestedAt),
+      href: "/manager/transfers",
+    }));
+
+    const disposals: AdminPendingActivityItem[] = (
+      pendingDisposalApprovalsQuery.data?.content ?? []
+    ).map((d) => ({
+      id: `disposal-${d.id}`,
+      reference: `DSP-${d.id}`,
+      type: "DISPOSAL",
+      relatedAsset: `${d.assetTag} (${d.assetName})`,
+      ownerOrDept: d.requestedBySubjectId,
+      status: d.status,
+      submittedAt: d.requestedDate,
+      href: "/manager/disposals",
+    }));
+
+    const maintApprovals: AdminPendingActivityItem[] = (
+      pendingMaintApprovalsQuery.data?.content ?? []
+    ).map((m) => ({
+      id: `maint-${m.id}`,
+      reference: `MNT-APR-${m.id}`,
+      type: "MAINTENANCE",
+      relatedAsset: `Request #${m.maintenanceRequestId}`,
+      ownerOrDept: m.requestedBySubjectId,
+      status: m.approvalStatus,
+      submittedAt: formatTimestamp(m.requestedAt),
+      href: `/maintenance/${m.maintenanceRequestId}`,
+    }));
+
+    const unconfirmedAssignments: AdminPendingActivityItem[] = allAssignments
+      .filter((a) => a.status === "PENDING_CONFIRMATION")
+      .slice(0, 5)
+      .map((a) => ({
+        id: `assign-${a.id}`,
+        reference: `ASN-${a.id}`,
+        type: "ASSIGNMENT",
+        relatedAsset: `${a.assetTag} (${a.assetName})`,
+        ownerOrDept: `${a.departmentCode} · ${a.custodianSubjectId}`,
+        status: a.status,
+        submittedAt: a.assignedAt,
+        href: "/assets/assignments",
+      }));
+
+    return [...transfers, ...disposals, ...maintApprovals, ...unconfirmedAssignments];
+  }, [
+    allAssignments,
+    pendingDisposalApprovalsQuery.data,
+    pendingMaintApprovalsQuery.data,
+    pendingTransfersQuery.data,
+  ]);
+
+  const filteredAuditLogs = useMemo(
+    () =>
+      auditLogs.filter((log) =>
+        isWithinDateRange(log.eventTimestamp, dateRange),
+      ),
+    [auditLogs, dateRange],
+  );
+
+  const unreadCount = filteredAuditLogs.filter(
+    (log) => !seenNotificationIds.has(log.id),
+  ).length;
+
+  const handleMarkAllRead = () => {
+    setSeenNotificationIds(new Set(filteredAuditLogs.map((l) => l.id)));
+  };
+
+  const handleMarkNotificationSeen = (id: number) => {
+    setSeenNotificationIds((prev) => {
+      const next = new Set(prev);
+      next.add(id);
+      return next;
+    });
+  };
+
+  const toggleChartFilter = (
+    kind: NonNullable<ChartFilter>["kind"],
+    item: ChartDatum,
+  ) => {
+    setChartFilter((prev) =>
+      prev && prev.kind === kind && prev.value === item.key
+        ? null
+        : { kind, value: item.key, label: item.label },
+    );
+  };
+
+  const handleRefreshAll = () => {
+    void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+    void queryClient.invalidateQueries({
+      queryKey: ["admin", "dashboard", "keycloak-users"],
+    });
+  };
 
   const activeDeptsCount = departments.filter((d) => d.active).length;
   const activeEmployeesCount = employees.filter((e) => e.active).length;
-  const activeCategoriesCount = categories.filter((c) => c.active).length;
-
-  const stats: DashboardStatItem[] = [
-    {
-      id: "total-assets",
-      title: "Total Registered Assets",
-      value:
-        summaryQuery.data?.totalAssets ?? assetsQuery.data?.totalElements ?? 0,
-      description: "Across all active departments",
-      icon: <Boxes className="size-4" aria-hidden="true" />,
-      href: "/assets",
-    },
-    {
-      id: "total-departments",
-      title: "Departments & Classifications",
-      value: `${activeDeptsCount} / ${activeCategoriesCount}`,
-      description: `${departmentsQuery.data?.totalElements ?? 0} depts · ${categoriesQuery.data?.totalElements ?? 0} categories`,
-      icon: <Building2 className="size-4" aria-hidden="true" />,
-      href: "/admin/departments",
-    },
-    {
-      id: "active-work-orders",
-      title: "Active Workshop Orders",
-      value: activeWorkOrders,
-      description: `${summaryQuery.data?.totalMaintenanceRequests ?? maintenanceQuery.data?.totalElements ?? 0} total requests`,
-      icon: <Wrench className="size-4" aria-hidden="true" />,
-      href: "/maintenance",
-    },
-    {
-      id: "pending-approvals",
-      title: "Pending Approvals",
-      value: totalPendingApprovals,
-      description: "Transfers, major repairs, disposals",
-      icon: <ClipboardCheck className="size-4" aria-hidden="true" />,
-      href: "/manager",
-    },
-  ];
-
-  const statusDist = aggregateAssetStatusDistribution(assets);
-  const categoryDist = aggregateAssetCategoryDistribution(assets);
-  const conditionDist = aggregateAssetConditionDistribution(assets);
-  const maintenanceDist =
-    aggregateMaintenanceStatusDistribution(maintenanceRequests);
-
-  const activities = (auditLogsQuery.data?.content ?? []).map((log) => ({
-    id: String(log.id),
-    title: `${log.action} · ${log.entityType} #${log.entityId}`,
-    actor: log.performedBySubjectId,
-    serviceName: log.serviceName,
-    result: log.result,
-    timestamp: formatTimestamp(log.eventTimestamp),
-  }));
-
   const statsLoading =
     summaryQuery.isLoading &&
     assetsQuery.isLoading &&
     departmentsQuery.isLoading;
+  const anyRefreshing =
+    assetsQuery.isFetching ||
+    maintenanceQuery.isFetching ||
+    summaryQuery.isFetching;
 
   return (
     <div className="space-y-8">
-      <DashboardSectionHeading
-        id="overview"
-        title="System Overview"
-        description="Consolidated enterprise metrics across Asset, Maintenance, and Reporting microservices."
+      {/* Row 1 Controls: Date, Department/Date-Range Filters, Notifications & Refresh */}
+      <AdminAnalyticsToolbar
+        currentDateLabel={fallbackDateLabel}
+        departmentFilter={departmentFilter}
+        onDepartmentFilterChange={setDepartmentFilter}
+        departments={departments}
+        dateRange={dateRange}
+        onDateRangeChange={setDateRange}
+        activeChartFilterLabel={chartFilter?.label ?? null}
+        onClearChartFilter={() => setChartFilter(null)}
+        onRefresh={handleRefreshAll}
+        refreshing={anyRefreshing}
+        recentLogs={filteredAuditLogs}
+        unreadCount={unreadCount}
+        seenIds={seenNotificationIds}
+        onMarkAllRead={handleMarkAllRead}
       />
 
       {summaryQuery.isError ? (
@@ -194,175 +484,186 @@ export function AdminDashboard() {
         />
       ) : null}
 
-      <StatsOverviewGrid items={stats} loading={statsLoading} columns={4} />
-
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <ShieldCheck className="size-4 text-primary" aria-hidden="true" />
-              <span>Enterprise Lifecycle Counters</span>
-            </CardTitle>
-            <CardDescription>
-              Authoritative totals reported by reporting-service.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="rounded-lg border p-3">
-              <p className="text-xs text-muted-foreground">Assignments</p>
-              <p className="mt-1 font-mono text-lg font-semibold">
-                {summaryQuery.data?.totalAssignments ?? "—"}
-              </p>
-            </div>
-            <div className="rounded-lg border p-3">
-              <p className="text-xs text-muted-foreground">Transfers</p>
-              <p className="mt-1 font-mono text-lg font-semibold">
-                {summaryQuery.data?.totalTransfers ?? "—"}
-              </p>
-            </div>
-            <div className="rounded-lg border p-3">
-              <p className="text-xs text-muted-foreground">Disposals</p>
-              <p className="mt-1 font-mono text-lg font-semibold">
-                {summaryQuery.data?.totalDisposals ?? "—"}
-              </p>
-            </div>
-            <div className="rounded-lg border p-3">
-              <p className="text-xs text-muted-foreground">Audit Events</p>
-              <p className="mt-1 font-mono text-lg font-semibold">
-                {summaryQuery.data?.totalAuditEvents ?? "—"}
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="border-dashed">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Activity className="size-4 text-muted-foreground" aria-hidden="true" />
-              <span>Configuration &amp; User Directory Status</span>
-            </CardTitle>
-            <CardDescription>
-              Readiness &amp; backend endpoint coverage
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-2 text-xs text-muted-foreground">
-            <p className="text-foreground">
-              <span className="font-semibold">Registered Employees:</span>{" "}
-              {employeesQuery.data?.totalElements ?? 0} total (
-              {activeEmployeesCount} active) via{" "}
-              <code>/api/v1/employees</code>.
-            </p>
-            <p className="text-foreground">
-              <span className="font-semibold">System Readiness:</span>{" "}
-              {activeDeptsCount > 0 && activeCategoriesCount > 0
-                ? "Active departments and classifications configured."
-                : "Configure active departments & classifications to onboard assets."}
-            </p>
-            <p>
-              Keycloak Admin API user provisioning (<code>/api/v1/users</code>)
-              and cross-user realm role mutations remain managed in Keycloak (7
-              realm roles active in config).
-            </p>
-          </CardContent>
-        </Card>
-      </div>
-
-      <DashboardSectionHeading
-        id="departments"
-        title="Departments & Asset Overview"
-        description="Organizational departments, categories, and asset distribution."
-      />
-
-      <ResponsiveCardGrid columns={2}>
-        <DistributionChartWidget
-          title="Asset Status Distribution"
-          description="Live status breakdown from /api/v1/assets."
-          data={statusDist}
-          variant="donut"
-          loading={assetsQuery.isLoading}
-          error={formatQueryError(assetsQuery.error)}
-          onRetry={() => void assetsQuery.refetch()}
+      {/* Row 2 — System-Wide KPI Cards */}
+      <section className="space-y-4">
+        <DashboardSectionHeading
+          id="overview"
+          title="System Overview"
+          description="Live system-wide KPIs aggregated across Asset, Maintenance, Reporting, and Keycloak directories."
         />
-        <DistributionChartWidget
-          title="Assets by Category"
-          description={`${categories.length} configured categories across registered assets.`}
-          data={categoryDist}
-          variant="bar"
-          loading={assetsQuery.isLoading}
-          error={formatQueryError(assetsQuery.error)}
-          onRetry={() => void assetsQuery.refetch()}
+        <AdminKpiGrid
+          loading={statsLoading}
+          totalAssets={totalAssetsCount}
+          activeAssets={activeAssetsCount}
+          maintenanceAssets={maintenanceAssetsCount}
+          availableAssets={availableAssetsCount}
+          pendingTransfers={pendingTransfersCount}
+          pendingDisposals={pendingDisposalsCount}
+          pendingMaintenance={pendingMaintCount}
+          completedMaintenance={maintPerf.completed}
+          totalDepartments={
+            departmentsQuery.data?.totalElements ?? departments.length
+          }
+          activeDepartments={activeDeptsCount}
+          userCounts={userCounts}
         />
-      </ResponsiveCardGrid>
+      </section>
 
-      <ResponsiveCardGrid columns={2}>
-        <AssetSummaryWidget
-          title="Asset Condition Summary"
-          description="Physical condition distribution across registered assets."
-          items={conditionDist.map((item) => ({
-            status: item.label,
-            count: item.count,
-            tone: item.tone,
-          }))}
-          loading={assetsQuery.isLoading}
-          error={formatQueryError(assetsQuery.error)}
-          onRetry={() => void assetsQuery.refetch()}
+      {/* Row 3 — Asset Analytics: Category & Condition */}
+      <section className="space-y-4">
+        <DashboardSectionHeading
+          id="asset-analytics"
+          title="Asset Analytics"
+          description="Click any chart bar or segment to filter dashboard analytics by category, condition, lifecycle status, or department."
         />
-        <Card>
-          <CardHeader>
-            <CardTitle>Departments Overview</CardTitle>
-            <CardDescription>
-              Configured organizational departments from /api/v1/departments.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <DataTable
-              columns={DEPT_COLUMNS}
-              data={departments.slice(0, 6)}
-              rowKey={(d) => d.id}
-              loading={departmentsQuery.isLoading}
-              error={formatQueryError(departmentsQuery.error)}
-              onRetry={() => void departmentsQuery.refetch()}
-              emptyTitle="No departments configured"
-              emptyDescription="No department records returned from asset-service."
-              caption="Departments overview"
+        <ResponsiveCardGrid columns={2}>
+          <DistributionChartWidget
+            title="Assets by Category"
+            description={`${categories.length} configured categories across registered assets.`}
+            data={categoryDist}
+            variant="bar"
+            showPercentages
+            activeKey={chartFilter?.kind === "category" ? chartFilter.value : null}
+            onSelectItem={(item) => toggleChartFilter("category", item)}
+            loading={assetsQuery.isLoading}
+            error={formatQueryError(assetsQuery.error)}
+            onRetry={() => void assetsQuery.refetch()}
+          />
+          <DistributionChartWidget
+            title="Assets by Condition"
+            description="Condition distribution across NEW, GOOD, FAIR, POOR, and DAMAGED assets."
+            data={conditionDist}
+            variant="donut"
+            showPercentages
+            activeKey={
+              chartFilter?.kind === "condition" ? chartFilter.value : null
+            }
+            onSelectItem={(item) => toggleChartFilter("condition", item)}
+            loading={assetsQuery.isLoading}
+            error={formatQueryError(assetsQuery.error)}
+            onRetry={() => void assetsQuery.refetch()}
+          />
+        </ResponsiveCardGrid>
+
+        {/* Row 4 — Asset Distribution: Lifecycle Status & Department */}
+        <ResponsiveCardGrid columns={2}>
+          <DistributionChartWidget
+            title="Assets by Lifecycle Status"
+            description="Live status breakdown from /api/v1/assets."
+            data={statusDist}
+            variant="donut"
+            showPercentages
+            activeKey={chartFilter?.kind === "status" ? chartFilter.value : null}
+            onSelectItem={(item) => toggleChartFilter("status", item)}
+            loading={assetsQuery.isLoading}
+            error={formatQueryError(assetsQuery.error)}
+            onRetry={() => void assetsQuery.refetch()}
+          />
+          <DistributionChartWidget
+            title="Assets by Department"
+            description="Asset distribution across organizational departments."
+            data={departmentAssetDist}
+            variant="bar"
+            showPercentages
+            activeKey={
+              chartFilter?.kind === "department" ? chartFilter.value : null
+            }
+            onSelectItem={(item) => toggleChartFilter("department", item)}
+            loading={assetsQuery.isLoading}
+            error={formatQueryError(assetsQuery.error)}
+            onRetry={() => void assetsQuery.refetch()}
+          />
+        </ResponsiveCardGrid>
+      </section>
+
+      {/* Row 5 — Operational Analytics: Maintenance Overview & Status Distribution */}
+      <section className="space-y-4">
+        <DashboardSectionHeading
+          id="maintenance"
+          title="Maintenance & Asset Lifecycle Analytics"
+          description="Workshop performance metrics, status distribution, and lifecycle stage totals."
+        />
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <AdminMaintenanceAndLifecyclePanel
+            performance={maintPerf}
+            recentRequests={scopedMaintenance}
+            lifecycleCounts={lifecycleCounts}
+          />
+          <div className="space-y-4">
+            <DistributionChartWidget
+              title="Maintenance Status Distribution"
+              description="Distribution of internal maintenance requests across workflow stages."
+              data={maintenanceDist}
+              variant="bar"
+              showPercentages
+              loading={maintenanceQuery.isLoading}
+              error={formatQueryError(maintenanceQuery.error)}
+              onRetry={() => void maintenanceQuery.refetch()}
             />
-          </CardContent>
-        </Card>
-      </ResponsiveCardGrid>
+            <RecentAssetsTableWidget
+              title="Recently Registered Assets"
+              description="Most recent records returned by /api/v1/assets."
+              assets={scopedAssets.slice(0, 5)}
+              loading={assetsQuery.isLoading}
+              error={formatQueryError(assetsQuery.error)}
+              onRetry={() => void assetsQuery.refetch()}
+            />
+          </div>
+        </div>
+      </section>
 
-      <RecentAssetsTableWidget
-        title="Recently Registered Assets"
-        description="Most recent records returned by /api/v1/assets."
-        assets={assets.slice(0, 5)}
-        loading={assetsQuery.isLoading}
-        error={formatQueryError(assetsQuery.error)}
-        onRetry={() => void assetsQuery.refetch()}
-      />
-
-      <DashboardSectionHeading
-        id="maintenance"
-        title="Workshop & Operational Activity"
-        description="Internal maintenance stages and immutable system audit trail."
-      />
-
-      <ResponsiveCardGrid columns={2}>
-        <MaintenanceSummaryWidget
-          items={maintenanceDist.map((item) => ({
-            label: item.label,
-            count: item.count,
-            tone: item.tone,
-          }))}
-          loading={maintenanceQuery.isLoading}
-          error={formatQueryError(maintenanceQuery.error)}
-          onRetry={() => void maintenanceQuery.refetch()}
+      {/* Row 6 — Organization and Access: Users by Actor Category & Department Overview */}
+      <section className="space-y-4">
+        <DashboardSectionHeading
+          id="departments"
+          title="Organization & Access Analytics"
+          description="Keycloak actor category distribution and per-department asset & employee metrics."
         />
-        <RecentActivitiesWidget
-          items={activities}
-          loading={auditLogsQuery.isLoading}
-          error={formatQueryError(auditLogsQuery.error)}
-          onRetry={() => void auditLogsQuery.refetch()}
+        <AdminOrgAccessRow
+          actorDistribution={actorDistribution}
+          usersLoading={keycloakUsersQuery.isLoading}
+          usersError={
+            keycloakUsersQuery.isError
+              ? formatQueryError(keycloakUsersQuery.error)
+              : null
+          }
+          onRetryUsers={() => void keycloakUsersQuery.refetch()}
+          recentUsers={recentUsersSorted}
+          userCounts={userCounts}
+          departmentRows={departmentRows}
+          departmentsLoading={departmentsQuery.isLoading}
+          departmentsError={formatQueryError(departmentsQuery.error)}
+          onRetryDepartments={() => void departmentsQuery.refetch()}
+          employeeTotal={
+            employeesQuery.data?.totalElements ?? employees.length
+          }
+          activeEmployeeTotal={activeEmployeesCount}
         />
-      </ResponsiveCardGrid>
+      </section>
+
+      {/* Row 7 — Operational Monitoring: Pending Activities & Recent Notifications */}
+      <section className="space-y-4">
+        <DashboardSectionHeading
+          id="monitoring"
+          title="Operational Monitoring & Notifications"
+          description="Unresolved cross-service workflow items and recent audit notifications."
+        />
+        <AdminMonitoringRow
+          pendingItems={pendingItems}
+          pendingLoading={
+            pendingTransfersQuery.isLoading &&
+            pendingDisposalApprovalsQuery.isLoading &&
+            pendingMaintApprovalsQuery.isLoading
+          }
+          auditLogs={filteredAuditLogs}
+          auditLoading={auditLogsQuery.isLoading}
+          auditError={formatQueryError(auditLogsQuery.error)}
+          onRetryAudit={() => void auditLogsQuery.refetch()}
+          seenNotificationIds={seenNotificationIds}
+          onMarkNotificationSeen={handleMarkNotificationSeen}
+          onMarkAllRead={handleMarkAllRead}
+        />
+      </section>
 
       <QuickActionsPanel
         actions={[
@@ -373,21 +674,21 @@ export function AdminDashboard() {
             href: "/admin/departments",
           },
           {
-            id: "qa-admin-cls",
-            label: "Asset Classifications",
-            description: "Create, update, and deactivate asset classifications",
-            href: "/admin/classifications",
+            id: "qa-admin-employees",
+            label: "Employees",
+            description: "Manage organizational staff directory & Keycloak links",
+            href: "/admin/employees",
           },
           {
-            id: "qa-admin-master",
-            label: "Master Data Catalog",
-            description: "Manage spare parts catalog and inspect domain enums",
-            href: "/admin/master-data",
+            id: "qa-admin-users",
+            label: "User Accounts",
+            description: "Create, enable, disable, and inspect Keycloak users",
+            href: "/admin/users",
           },
           {
             id: "qa-admin-roles",
-            label: "Role Management",
-            description: "Inspect all seven Asset-ERP realm roles & permissions",
+            label: "Roles & Permissions",
+            description: "Configure custom roles, permission grants & assignments",
             href: "/admin/roles",
           },
           {
@@ -403,15 +704,7 @@ export function AdminDashboard() {
             href: "/admin/system-info",
           },
         ]}
-        unavailableActions={[
-          {
-            id: "ua-employees",
-            label: "Employee & User Account CRUD",
-            note: "No backend /api/v1/employees, /api/v1/users, or Keycloak Admin proxy exists",
-          },
-        ]}
       />
     </div>
   );
 }
-
