@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowLeftRight, PlayCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -19,6 +20,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import type { AssetAssignment } from "@/entities/assignment/model/assignment.types";
 import type {
   AssetTransfer,
   TransferStatus,
@@ -42,6 +44,7 @@ import { WorkflowStatusBadge } from "@/shared/components/workflow/status-helpers
 import { WorkflowStepper } from "@/shared/components/workflow/workflow-stepper";
 import {
   useAssetsQuery,
+  useAssignmentsQuery,
   useDepartmentsQuery,
   useTransfersQuery,
 } from "@/shared/hooks/use-dashboard-queries";
@@ -76,7 +79,21 @@ export function TransfersWorkspace() {
   const assignedAssetsQuery = useAssetsQuery({
     status: "ASSIGNED",
     page: 0,
-    size: 60,
+    size: 100,
+  });
+  const activeAssignmentsQuery = useAssignmentsQuery({
+    status: "ACTIVE",
+    page: 0,
+    size: 100,
+  });
+  const pendingAssignmentsQuery = useAssignmentsQuery({
+    status: "PENDING_CONFIRMATION",
+    page: 0,
+    size: 100,
+  });
+  const openTransfersQuery = useTransfersQuery({
+    page: 0,
+    size: 100,
   });
   const departmentsQuery = useDepartmentsQuery({
     active: true,
@@ -84,7 +101,42 @@ export function TransfersWorkspace() {
     size: 100,
   });
 
-  const assignedAssets = assignedAssetsQuery.data?.content ?? [];
+  const openTransferAssetIds = useMemo(
+    () =>
+      new Set(
+        (openTransfersQuery.data?.content ?? [])
+          .filter(
+            (t) =>
+              t.status === "PENDING_APPROVAL" ||
+              t.status === "APPROVED" ||
+              t.status === "PROCESSED",
+          )
+          .map((t) => t.assetId),
+      ),
+    [openTransfersQuery.data],
+  );
+  const activeAssignmentByAssetId = useMemo(() => {
+    const map = new Map<number, AssetAssignment>();
+    for (const asg of activeAssignmentsQuery.data?.content ?? []) {
+      map.set(asg.assetId, asg);
+    }
+    return map;
+  }, [activeAssignmentsQuery.data]);
+  const assignedAssets = useMemo(
+    () =>
+      (assignedAssetsQuery.data?.content ?? []).filter(
+        (a) =>
+          activeAssignmentByAssetId.has(a.id) && !openTransferAssetIds.has(a.id),
+      ),
+    [activeAssignmentByAssetId, assignedAssetsQuery.data, openTransferAssetIds],
+  );
+  const pendingConfirmCount = pendingAssignmentsQuery.data?.totalElements ?? 0;
+  const selectedAssignedAsset = useMemo(
+    () => assignedAssets.find((a) => String(a.id) === selectedAssetId) ?? null,
+    [assignedAssets, selectedAssetId],
+  );
+  const assetsLoading =
+    assignedAssetsQuery.isLoading || activeAssignmentsQuery.isLoading;
   const activeDepartments = (departmentsQuery.data?.content ?? []).filter(
     (d) => d.active,
   );
@@ -317,19 +369,66 @@ export function TransfersWorkspace() {
               Requires an asset with an ACTIVE assignment and a destination department different from the current department.
             </CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="space-y-4">
+            {!assetsLoading && assignedAssets.length === 0 ? (
+              <div className="space-y-2.5">
+                <FeedbackBanner
+                  tone="warning"
+                  title="No assets with ACTIVE custody ready to transfer"
+                  description={
+                    pendingConfirmCount > 0
+                      ? `${pendingConfirmCount} asset assignment(s) are still PENDING_CONFIRMATION. The assigned Department Custodian must confirm receipt before a transfer request can be submitted.`
+                      : (assignedAssetsQuery.data?.content?.length ?? 0) > 0
+                        ? "All currently assigned assets already have an open transfer request in progress."
+                        : "No fixed assets are currently ASSIGNED with confirmed custody. Register and assign an asset first."
+                  }
+                />
+                <div className="flex flex-wrap gap-2">
+                  <Link
+                    href="/assets/assignments"
+                    className="inline-flex items-center rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90"
+                  >
+                    Go to Assignments
+                  </Link>
+                  <Link
+                    href="/assets/registration"
+                    className="inline-flex items-center rounded-md border bg-background px-3 py-1.5 text-xs font-medium hover:bg-accent"
+                  >
+                    Qualify &amp; Register Assets
+                  </Link>
+                </div>
+              </div>
+            ) : null}
             <form onSubmit={handleSubmit} className="grid gap-4 md:grid-cols-2">
               <FormField htmlFor="tr-asset" label="Assigned Asset" required>
-                <Select value={selectedAssetId} onValueChange={(v) => v && setSelectedAssetId(v)}>
+                <Select
+                  value={selectedAssetId}
+                  onValueChange={(v) => v && setSelectedAssetId(v)}
+                  disabled={assignedAssets.length === 0}
+                >
                   <SelectTrigger id="tr-asset">
-                    <SelectValue placeholder="Select assigned asset" />
+                    <SelectValue
+                      placeholder={
+                        assetsLoading
+                          ? "Loading assigned assets..."
+                          : assignedAssets.length === 0
+                            ? "No confirmed ASSIGNED assets found"
+                            : "Select assigned asset"
+                      }
+                    />
                   </SelectTrigger>
                   <SelectContent>
-                    {assignedAssets.map((a) => (
-                      <SelectItem key={a.id} value={String(a.id)}>
-                        {a.assetTag} — {a.name} ({a.currentDepartmentCode ?? "Assigned"})
+                    {assignedAssets.length === 0 ? (
+                      <SelectItem value="__none__" disabled>
+                        No ACTIVE assigned assets available for transfer
                       </SelectItem>
-                    ))}
+                    ) : (
+                      assignedAssets.map((a) => (
+                        <SelectItem key={a.id} value={String(a.id)}>
+                          {a.assetTag} — {a.name} ({a.currentDepartmentCode ?? "Assigned"})
+                        </SelectItem>
+                      ))
+                    )}
                   </SelectContent>
                 </Select>
               </FormField>
@@ -340,11 +439,17 @@ export function TransfersWorkspace() {
                     <SelectValue placeholder="Select destination department" />
                   </SelectTrigger>
                   <SelectContent>
-                    {activeDepartments.map((d) => (
-                      <SelectItem key={d.id} value={String(d.id)}>
-                        {d.code} — {d.name}
-                      </SelectItem>
-                    ))}
+                    {activeDepartments
+                      .filter(
+                        (d) =>
+                          !selectedAssignedAsset?.currentDepartmentId ||
+                          d.id !== selectedAssignedAsset.currentDepartmentId,
+                      )
+                      .map((d) => (
+                        <SelectItem key={d.id} value={String(d.id)}>
+                          {d.code} — {d.name}
+                        </SelectItem>
+                      ))}
                   </SelectContent>
                 </Select>
               </FormField>
@@ -400,7 +505,7 @@ export function TransfersWorkspace() {
               setPage(0);
             }}
           >
-            <SelectTrigger className="w-52">
+            <SelectTrigger className="w-full sm:w-52">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, CheckCircle2, FileCheck2, PlusCircle } from "lucide-react";
@@ -88,6 +88,7 @@ export function RegistrationWorkspace() {
   const [notes, setNotes] = useState("");
   const [registering, setRegistering] = useState(false);
   const [createdAsset, setCreatedAsset] = useState<Asset | null>(null);
+  const registrationFormRef = useRef<HTMLDivElement | null>(null);
   const qualPagination = usePagination(10);
   const regPagination = usePagination(10);
 
@@ -114,6 +115,8 @@ export function RegistrationWorkspace() {
   const activeCategories = (categoriesQuery.data?.content ?? []).filter(
     (cat) => cat.active,
   );
+  const effectiveCategoryId =
+    categoryId || (activeCategories[0] ? String(activeCategories[0].id) : "");
 
   const handleQualify = async (
     item: ReceivedItem,
@@ -170,11 +173,17 @@ export function RegistrationWorkspace() {
     if (!categoryId && activeCategories.length > 0) {
       setCategoryId(String(activeCategories[0].id));
     }
+    requestAnimationFrame(() => {
+      registrationFormRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "nearest",
+      });
+    });
   };
 
   const handleRegisterAsset = async (event: FormEvent) => {
     event.preventDefault();
-    if (!selectedItem || !categoryId) {
+    if (!selectedItem || !effectiveCategoryId) {
       setErrorMsg("Select an eligible received item and an active category.");
       return;
     }
@@ -185,7 +194,7 @@ export function RegistrationWorkspace() {
         receivedItemId: selectedItem.id,
         assetTag: assetTag.trim(),
         name: assetName.trim(),
-        categoryId: Number(categoryId),
+        categoryId: Number(effectiveCategoryId),
         description: description.trim() || undefined,
         serialNumber: serialNumber.trim() || undefined,
         model: model.trim() || undefined,
@@ -270,7 +279,7 @@ export function RegistrationWorkspace() {
         }
         const busy = qualifyBusyId === row.id;
         return (
-          <div className="space-y-2 min-w-60">
+          <div className="w-full space-y-2 sm:min-w-60">
             <Textarea
               rows={1}
               value={notesByItem[row.id] ?? ""}
@@ -448,6 +457,13 @@ export function RegistrationWorkspace() {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
+          {canRegister && eligibleForRegistration.length > 0 && !selectedItem ? (
+            <FeedbackBanner
+              tone="info"
+              title={`${eligibleForRegistration.length} qualified Fixed Asset item(s) ready to register`}
+              description="Qualified items do not enter the Asset Register (or Assignments / Transfers / Disposals) until you click 'Prepare Registration' and submit the registration form."
+            />
+          ) : null}
           <DataTable
             columns={registrationQueueColumns}
             data={eligibleForRegistration}
@@ -476,7 +492,8 @@ export function RegistrationWorkspace() {
       </Card>
 
       {canRegister && selectedItem ? (
-        <Card className="border-primary/40">
+        <div ref={registrationFormRef}>
+          <Card className="border-primary/40">
           <CardHeader>
             <CardTitle className="text-base">
               Register Fixed Asset from Item #{selectedItem.id} ({selectedItem.itemName})
@@ -507,7 +524,7 @@ export function RegistrationWorkspace() {
                   />
                 </FormField>
                 <FormField htmlFor="reg-category" label="Asset Category" required>
-                  <Select value={categoryId} onValueChange={(v) => v && setCategoryId(v)}>
+                  <Select value={effectiveCategoryId} onValueChange={(v) => v && setCategoryId(v)}>
                     <SelectTrigger id="reg-category">
                       <SelectValue placeholder="Select active category" />
                     </SelectTrigger>
@@ -631,6 +648,7 @@ export function RegistrationWorkspace() {
             </form>
           </CardContent>
         </Card>
+        </div>
       ) : null}
     </div>
   );

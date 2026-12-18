@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { useQueryClient } from "@tanstack/react-query";
 import { AlertOctagon, CheckCheck, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -44,6 +45,7 @@ import { WorkflowStepper } from "@/shared/components/workflow/workflow-stepper";
 import {
   useAssetsQuery,
   useDisposalRequestsQuery,
+  useReceivedItemsQuery,
 } from "@/shared/hooks/use-dashboard-queries";
 import { useToast } from "@/shared/providers/ToastProvider";
 
@@ -84,13 +86,46 @@ export function DisposalsWorkspace() {
     page,
     size: pageSize,
   });
-  const assetsQuery = useAssetsQuery({ page: 0, size: 80 });
+  const assetsQuery = useAssetsQuery({ page: 0, size: 100 });
+  const openDisposalsQuery = useDisposalRequestsQuery({ page: 0, size: 100 });
+  const qualifiedFixedQuery = useReceivedItemsQuery({
+    verificationStatus: "VERIFIED",
+    qualificationStatus: "FIXED_ASSET",
+    page: 0,
+    size: 100,
+  });
 
-  const eligibleAssets = (assetsQuery.data?.content ?? []).filter(
-    (a) =>
-      a.status !== "DISPOSED" &&
-      a.status !== "PENDING_DISPOSAL" &&
-      a.status !== "UNDER_MAINTENANCE",
+  const openDisposalAssetIds = useMemo(
+    () =>
+      new Set(
+        (openDisposalsQuery.data?.content ?? [])
+          .filter(
+            (d) =>
+              d.status === "DRAFT" ||
+              d.status === "PENDING_APPROVAL" ||
+              d.status === "APPROVED",
+          )
+          .map((d) => d.assetId),
+      ),
+    [openDisposalsQuery.data],
+  );
+  const eligibleAssets = useMemo(
+    () =>
+      (assetsQuery.data?.content ?? []).filter(
+        (a) =>
+          a.status !== "DISPOSED" &&
+          a.status !== "PENDING_DISPOSAL" &&
+          a.status !== "UNDER_MAINTENANCE" &&
+          !openDisposalAssetIds.has(a.id),
+      ),
+    [assetsQuery.data, openDisposalAssetIds],
+  );
+  const unregisteredFixedCount = useMemo(
+    () =>
+      (qualifiedFixedQuery.data?.content ?? []).filter(
+        (item) => item.qualifiedAssetId === null,
+      ).length,
+    [qualifiedFixedQuery.data],
   );
 
   const handleCreate = async (event: FormEvent) => {
@@ -361,19 +396,64 @@ export function DisposalsWorkspace() {
               Assets are never marked `DISPOSED` until Authorized Manager approves and final disposal details are recorded.
             </CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="space-y-4">
+            {!assetsQuery.isLoading && eligibleAssets.length === 0 ? (
+              <div className="space-y-2.5">
+                <FeedbackBanner
+                  tone="warning"
+                  title="No eligible assets available for a new disposal request"
+                  description={
+                    unregisteredFixedCount > 0
+                      ? `All currently registered assets already have an open disposal/maintenance lifecycle or are disposed, while ${unregisteredFixedCount} qualified FIXED_ASSET item(s) await Step 2 registration.`
+                      : "Assets that are already DISPOSED, PENDING_DISPOSAL, UNDER_MAINTENANCE, or linked to an open disposal request cannot open another disposal."
+                  }
+                />
+                <div className="flex flex-wrap gap-2">
+                  <Link
+                    href="/assets/registration"
+                    className="inline-flex items-center rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90"
+                  >
+                    Go to Qualify &amp; Register
+                  </Link>
+                  <Link
+                    href="/assets/register"
+                    className="inline-flex items-center rounded-md border bg-background px-3 py-1.5 text-xs font-medium hover:bg-accent"
+                  >
+                    Inspect Asset Register
+                  </Link>
+                </div>
+              </div>
+            ) : null}
             <form onSubmit={handleCreate} className="grid gap-4 md:grid-cols-2">
               <FormField htmlFor="disp-asset" label="Eligible Asset" required>
-                <Select value={selectedAssetId} onValueChange={(v) => v && setSelectedAssetId(v)}>
+                <Select
+                  value={selectedAssetId}
+                  onValueChange={(v) => v && setSelectedAssetId(v)}
+                  disabled={eligibleAssets.length === 0}
+                >
                   <SelectTrigger id="disp-asset">
-                    <SelectValue placeholder="Select asset not under maintenance or disposed" />
+                    <SelectValue
+                      placeholder={
+                        assetsQuery.isLoading
+                          ? "Loading eligible assets..."
+                          : eligibleAssets.length === 0
+                            ? "No eligible assets available"
+                            : "Select asset not under maintenance or disposed"
+                      }
+                    />
                   </SelectTrigger>
                   <SelectContent>
-                    {eligibleAssets.map((a) => (
-                      <SelectItem key={a.id} value={String(a.id)}>
-                        {a.assetTag} — {a.name} ({a.status})
+                    {eligibleAssets.length === 0 ? (
+                      <SelectItem value="__none__" disabled>
+                        No eligible assets available for disposal
                       </SelectItem>
-                    ))}
+                    ) : (
+                      eligibleAssets.map((a) => (
+                        <SelectItem key={a.id} value={String(a.id)}>
+                          {a.assetTag} — {a.name} ({a.status})
+                        </SelectItem>
+                      ))
+                    )}
                   </SelectContent>
                 </Select>
               </FormField>
@@ -520,7 +600,7 @@ export function DisposalsWorkspace() {
               setPage(0);
             }}
           >
-            <SelectTrigger className="w-52">
+            <SelectTrigger className="w-full sm:w-52">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
