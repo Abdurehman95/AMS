@@ -446,7 +446,7 @@ AMS/
 ├── .github/
 │   └── workflows/
 │       └── backend-ci.yml
-├── compose.yaml                      # Docker Compose configuration
+├── docker-compose.yml                # Docker Compose configuration
 ├── .env.example                      # Environment variables template
 ├── .gitignore                        # Git ignore rules
 └── README.md                         # This file
