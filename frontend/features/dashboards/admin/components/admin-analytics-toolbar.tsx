@@ -86,7 +86,7 @@ export function AdminAnalyticsToolbar({
         >
           <SelectTrigger
             aria-label="Filter analytics by department"
-            className="w-48"
+            className="w-full sm:w-48"
           >
             <SelectValue placeholder="All Departments" />
           </SelectTrigger>
@@ -106,7 +106,7 @@ export function AdminAnalyticsToolbar({
             onDateRangeChange((value ?? "ALL") as AnalyticsDateRange)
           }
         >
-          <SelectTrigger aria-label="Filter analytics by date range" className="w-40">
+          <SelectTrigger aria-label="Filter analytics by date range" className="w-full sm:w-40">
             <SelectValue placeholder="Date Range" />
           </SelectTrigger>
           <SelectContent>
@@ -137,7 +137,10 @@ export function AdminAnalyticsToolbar({
               </Badge>
             ) : null}
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-80">
+          <DropdownMenuContent
+            align="end"
+            className="w-[min(20rem,calc(100vw-1rem))] sm:w-80"
+          >
             <DropdownMenuGroup>
               <DropdownMenuLabel className="flex items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-foreground">
