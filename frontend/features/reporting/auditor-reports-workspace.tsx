@@ -135,7 +135,7 @@ export function AuditorReportsWorkspace() {
               reportPagination.resetPage();
             }}
           >
-            <SelectTrigger className="w-64">
+            <SelectTrigger className="w-full sm:w-64">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
