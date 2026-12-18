@@ -90,7 +90,7 @@ export function SidebarNavigation({
                       onClick={onNavigate}
                       aria-current={isActive ? "page" : undefined}
                       className={cn(
-                        "flex items-center gap-3 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        "flex items-center gap-3 rounded-lg px-2.5 py-2 text-[14.5px] leading-[1.4] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                         collapsed && "justify-center px-2",
                         isActive
                           ? "bg-sidebar-primary text-sidebar-primary-foreground shadow-xs"
@@ -135,7 +135,7 @@ export function SidebarNavigation({
                                       onClick={onNavigate}
                                       aria-current={childActive ? "page" : undefined}
                                       className={cn(
-                                        "block rounded-md px-2 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                                        "block rounded-md px-2 py-1 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                                         childActive
                                           ? "bg-sidebar-accent font-semibold text-sidebar-accent-foreground"
                                           : "text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",

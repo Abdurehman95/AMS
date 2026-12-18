@@ -104,10 +104,10 @@ export function AppSidebar({
       <aside
         aria-label="Application sidebar"
         className={cn(
-          "hidden shrink-0 border-r border-sidebar-border bg-sidebar transition-[width] duration-200 md:flex md:flex-col",
+          "sticky top-0 hidden h-screen shrink-0 border-r border-sidebar-border bg-sidebar transition-[width] duration-200 md:flex md:flex-col",
           collapsed
             ? "w-(--sidebar-collapsed-width)"
-            : "w-(--sidebar-width)",
+            : "w-60 lg:w-(--sidebar-width)",
         )}
       >
         <SidebarBrand collapsed={collapsed} workspaceTitle={workspaceTitle} />
@@ -120,7 +120,7 @@ export function AppSidebar({
         ) : (
           <Separator />
         )}
-        <ScrollArea className="flex-1">
+        <ScrollArea className="min-h-0 flex-1">
           <SidebarNavigation
             groups={groups}
             pathname={pathname}
@@ -131,7 +131,7 @@ export function AppSidebar({
 
       {/* Mobile Drawer Navigation */}
       <Sheet open={mobileOpen} onOpenChange={onMobileOpenChange}>
-        <SheetContent side="left" className="w-72 p-0">
+        <SheetContent side="left" className="w-72 max-w-[85vw] p-0">
           <SheetHeader className="border-b px-4 py-3 text-left">
             <SheetTitle className="flex items-center gap-2.5 text-base">
               <span className="flex size-7 items-center justify-center rounded-md bg-primary text-primary-foreground">
@@ -147,7 +147,7 @@ export function AppSidebar({
               collapsed={false}
             />
           ) : null}
-          <ScrollArea className="flex-1">
+          <ScrollArea className="min-h-0 flex-1">
             <SidebarNavigation
               groups={groups}
               pathname={pathname}
