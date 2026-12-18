@@ -9,6 +9,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import java.time.Instant;
 import java.util.Objects;
 
 @Entity
@@ -35,6 +36,18 @@ public class UserAccount extends AuditableEntity {
     @Column(name = "status", nullable = false, length = 20)
     private UserAccountStatus status = UserAccountStatus.ACTIVE;
 
+    @Column(name = "phone", length = 40)
+    private String phone;
+
+    @Column(name = "avatar_storage_key", length = 255)
+    private String avatarStorageKey;
+
+    @Column(name = "avatar_content_type", length = 100)
+    private String avatarContentType;
+
+    @Column(name = "avatar_updated_at")
+    private Instant avatarUpdatedAt;
+
     protected UserAccount() {
     }
 
@@ -54,6 +67,27 @@ public class UserAccount extends AuditableEntity {
         }
         this.email = email != null ? email.trim() : this.email;
         this.fullName = fullName != null ? fullName.trim() : this.fullName;
+    }
+
+    public void updatePhone(String phone) {
+        if (phone == null) {
+            this.phone = null;
+            return;
+        }
+        String trimmed = phone.trim();
+        this.phone = trimmed.isEmpty() ? null : trimmed;
+    }
+
+    public void updateAvatar(String storageKey, String contentType, Instant updatedAt) {
+        this.avatarStorageKey = storageKey;
+        this.avatarContentType = contentType;
+        this.avatarUpdatedAt = updatedAt;
+    }
+
+    public void clearAvatar() {
+        this.avatarStorageKey = null;
+        this.avatarContentType = null;
+        this.avatarUpdatedAt = null;
     }
 
     public void deactivate() {
@@ -82,6 +116,22 @@ public class UserAccount extends AuditableEntity {
 
     public UserAccountStatus getStatus() {
         return status;
+    }
+
+    public String getPhone() {
+        return phone;
+    }
+
+    public String getAvatarStorageKey() {
+        return avatarStorageKey;
+    }
+
+    public String getAvatarContentType() {
+        return avatarContentType;
+    }
+
+    public Instant getAvatarUpdatedAt() {
+        return avatarUpdatedAt;
     }
 }
 
