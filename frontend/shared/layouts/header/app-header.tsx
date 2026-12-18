@@ -1,14 +1,18 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
+import { useQuery } from "@tanstack/react-query";
 import {
   LayoutGrid,
+  Lock,
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
   ShieldCheck,
+  UserCircle,
 } from "lucide-react";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -23,12 +27,17 @@ import {
 import { LogoutButton } from "@/features/authentication/components/logout-button";
 import type { AuthenticatedUser } from "@/features/authentication/types/auth.types";
 import { getDefaultDashboardRoute } from "@/features/authentication/utils/roles";
+import { ChangePasswordDialog } from "@/features/profile/components/change-password-dialog";
+import { profileServiceClient } from "@/services/profile-service/client";
 import {
   AppBreadcrumbs,
   type BreadcrumbEntry,
 } from "@/shared/components/navigation/app-breadcrumbs";
 import { ThemeToggle } from "@/shared/components/ui/theme-toggle";
-import { getRouteBreadcrumbLabel } from "@/shared/constants/navigation";
+import {
+  getRouteBreadcrumbLabel,
+  getWorkspaceForPath,
+} from "@/shared/constants/navigation";
 import {
   ROLE_DASHBOARD_ROUTES,
   ROLE_LABELS,
@@ -64,27 +73,49 @@ export function AppHeader({
   user,
   roles,
 }: AppHeaderProps) {
+  const [changePasswordOpen, setChangePasswordOpen] = useState(false);
+
+  const selfProfileQuery = useQuery({
+    queryKey: ["user", "self-profile"],
+    queryFn: () => profileServiceClient.getMyProfile(),
+    enabled: Boolean(user?.id),
+    staleTime: 60_000,
+    retry: false,
+  });
+
   const pageLabel = getRouteBreadcrumbLabel(pathname);
   const breadcrumbs: BreadcrumbEntry[] = [
     { label: "Asset-ERP", href: "/" },
     { label: pageLabel },
   ];
 
-  const displayName = user?.name ?? user?.username ?? "Authenticated User";
+  const displayName =
+    selfProfileQuery.data?.fullName ??
+    user?.name ??
+    user?.username ??
+    "Authenticated User";
   const displaySub =
+    selfProfileQuery.data?.email ??
     user?.email ??
     (roles.length > 0 ? ROLE_LABELS[roles[0]] : "No role assigned");
+  const avatarSrc = selfProfileQuery.data?.picture ?? null;
   const primaryWorkspace = getDefaultDashboardRoute(roles);
+  const currentWorkspace = getWorkspaceForPath(pathname);
+  const profileHref = currentWorkspace
+    ? `${currentWorkspace.href}/profile`
+    : primaryWorkspace && primaryWorkspace !== "/workspaces"
+      ? `${primaryWorkspace}/profile`
+      : "/profile";
 
   return (
-    <header className="sticky top-0 z-30 flex h-(--header-height) shrink-0 items-center justify-between gap-3 border-b border-border bg-surface px-4 shadow-[0_1px_2px_rgba(37,43,53,0.04)] sm:px-6">
+    <header className="sticky top-0 z-30 flex min-h-(--header-height) shrink-0 items-center justify-between gap-2 border-b border-border bg-surface px-3 py-1.5 shadow-[0_1px_2px_rgba(37,43,53,0.04)] sm:gap-3 sm:px-6">
       <div className="flex min-w-0 items-center gap-2 sm:gap-3">
         {/* Mobile Drawer Trigger */}
         <Button
           type="button"
           variant="outline"
           size="icon-sm"
-          className="md:hidden"
+          className="size-9 shrink-0 md:hidden"
           aria-label="Open navigation menu"
           onClick={onOpenMobileNav}
         >
@@ -139,6 +170,9 @@ export function AppHeader({
             }
           >
             <Avatar className="size-7">
+              {avatarSrc ? (
+                <AvatarImage src={avatarSrc} alt={displayName} />
+              ) : null}
               <AvatarFallback className="bg-primary/10 text-xs font-semibold text-primary">
                 {resolveUserInitials(user)}
               </AvatarFallback>
@@ -152,20 +186,23 @@ export function AppHeader({
               </span>
             </span>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-72">
+          <DropdownMenuContent
+            align="end"
+            className="w-[min(18rem,calc(100vw-1rem))] sm:w-72"
+          >
             <DropdownMenuGroup>
               <DropdownMenuLabel className="space-y-1 font-normal">
                 <div className="flex items-center justify-between gap-2">
                   <span className="truncate font-semibold text-foreground">
                     {displayName}
                   </span>
-                  <Badge variant="outline" className="gap-1 text-[10px]">
+                  <Badge variant="outline" className="shrink-0 gap-1 text-[10px]">
                     <ShieldCheck className="size-3 text-success" aria-hidden="true" />
                     <span>Keycloak SSO</span>
                   </Badge>
                 </div>
                 {user?.username ? (
-                  <p className="font-mono text-[11px] text-muted-foreground">
+                  <p className="truncate font-mono text-[11px] text-muted-foreground">
                     @{user.username}
                   </p>
                 ) : null}
@@ -227,7 +264,24 @@ export function AppHeader({
                 </>
               ) : null}
 
+              {roles.includes("SYSTEM_ADMIN") || roles.length > 1 ? (
+                <DropdownMenuItem
+                  render={<Link href="/workspaces" />}
+                  className="sm:hidden"
+                >
+                  All Workspaces
+                </DropdownMenuItem>
+              ) : null}
+
               <DropdownMenuSeparator />
+              <DropdownMenuItem render={<Link href={profileHref} />}>
+                <UserCircle className="size-4 text-primary" aria-hidden="true" />
+                <span>My Profile</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setChangePasswordOpen(true)}>
+                <Lock className="size-4 text-muted-foreground" aria-hidden="true" />
+                <span>Change Password</span>
+              </DropdownMenuItem>
               <div className="p-1">
                 <LogoutButton variant="menu" />
               </div>
@@ -235,6 +289,11 @@ export function AppHeader({
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+
+      <ChangePasswordDialog
+        open={changePasswordOpen}
+        onOpenChange={setChangePasswordOpen}
+      />
     </header>
   );
 }
