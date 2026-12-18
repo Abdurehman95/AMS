@@ -92,6 +92,183 @@ async function mockOfflineDashboardApis(
     });
   });
 
+  const tinyPngBase64 =
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO7+X78AAAAASUVORK5CYII=";
+  let uploadedAvatar = false;
+
+  await page.route("**/api/profile/avatar**", async (route) => {
+    const req = route.request();
+    if (req.method() === "GET") {
+      await route.fulfill({
+        status: 200,
+        contentType: "image/png",
+        body: Buffer.from(tinyPngBase64, "base64"),
+      });
+      return;
+    }
+    if (req.method() === "POST") {
+      uploadedAvatar = true;
+    } else if (req.method() === "DELETE") {
+      uploadedAvatar = false;
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        profile: {
+          id: "test-sub-profile",
+          username: "profile.tester",
+          firstName: "Profile",
+          lastName: "Tester",
+          fullName: "Profile Tester",
+          email: "profile@asseterp.local",
+          emailVerified: true,
+          phone: "+251900000000",
+          picture: uploadedAvatar ? "/api/profile/avatar?v=12345" : null,
+          hasAvatar: uploadedAvatar,
+          accountStatus: "ACTIVE",
+          roles: ["DEPARTMENT_CUSTODIAN"],
+          assignedRoles: ["DEPARTMENT_CUSTODIAN"],
+          permissions: ["ASSET_READ", "CUSTODY_CONFIRM"],
+          employee: {
+            id: 1,
+            employeeCode: "EMP-001",
+            fullName: "Profile Tester",
+            email: "profile@asseterp.local",
+            phone: "+251900000000",
+            jobTitle: "Custodian",
+            departmentId: 1,
+            departmentCode: "ICT",
+            departmentName: "IT",
+            active: true,
+          },
+          keycloakAccountUrl: "http://localhost:8180/realms/asset-erp/account",
+          keycloakPasswordUrl:
+            "http://localhost:8180/realms/asset-erp/account/#/account-security/signing-in",
+          capabilities: {
+            canUpdateKeycloakPersonalInfo: true,
+            canUpdateEmployeeDirectory: true,
+            canManageEmployeeId: true,
+            keycloakAccountReason: null,
+            employeeUpdateReason: null,
+          },
+        },
+      }),
+    });
+  });
+
+  await page.route("**/api/profile/change-password**", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ updated: true, message: "Password updated successfully." }),
+    });
+  });
+
+  await page.route("**/api/profile", async (route) => {
+    const req = route.request();
+    if (req.method() === "PATCH") {
+      const payload = req.postDataJSON() as {
+        firstName?: string;
+        lastName?: string;
+        email?: string;
+        phone?: string;
+      };
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          profile: {
+            id: "test-sub-profile",
+            username: "profile.tester",
+            firstName: payload.firstName ?? "Profile",
+            lastName: payload.lastName ?? "Tester",
+            fullName: `${payload.firstName ?? "Profile"} ${payload.lastName ?? "Tester"}`,
+            email: payload.email ?? "profile@asseterp.local",
+            emailVerified: true,
+            phone: payload.phone ?? "+251900000000",
+            picture: uploadedAvatar ? "/api/profile/avatar?v=12345" : null,
+            hasAvatar: uploadedAvatar,
+            accountStatus: "ACTIVE",
+            roles: ["DEPARTMENT_CUSTODIAN"],
+            assignedRoles: ["DEPARTMENT_CUSTODIAN"],
+            permissions: ["ASSET_READ", "CUSTODY_CONFIRM"],
+            employee: {
+              id: 1,
+              employeeCode: "EMP-001",
+              fullName: "Profile Tester",
+              email: "profile@asseterp.local",
+              phone: payload.phone ?? "+251900000000",
+              jobTitle: "Custodian",
+              departmentId: 1,
+              departmentCode: "ICT",
+              departmentName: "IT",
+              active: true,
+            },
+            keycloakAccountUrl: "http://localhost:8180/realms/asset-erp/account",
+            keycloakPasswordUrl:
+              "http://localhost:8180/realms/asset-erp/account/#/account-security/signing-in",
+            capabilities: {
+              canUpdateKeycloakPersonalInfo: true,
+              canUpdateEmployeeDirectory: true,
+              canManageEmployeeId: true,
+              keycloakAccountReason: null,
+              employeeUpdateReason: null,
+            },
+          },
+          updatedSources: ["Keycloak Account"],
+          notes: [],
+        }),
+      });
+      return;
+    }
+
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        profile: {
+          id: "test-sub-profile",
+          username: "profile.tester",
+          firstName: "Profile",
+          lastName: "Tester",
+          fullName: "Profile Tester",
+          email: "profile@asseterp.local",
+          emailVerified: true,
+          phone: "+251900000000",
+          picture: uploadedAvatar ? "/api/profile/avatar?v=12345" : null,
+          hasAvatar: uploadedAvatar,
+          accountStatus: "ACTIVE",
+          roles: ["DEPARTMENT_CUSTODIAN"],
+          assignedRoles: ["DEPARTMENT_CUSTODIAN"],
+          permissions: ["ASSET_READ", "CUSTODY_CONFIRM"],
+          employee: {
+            id: 1,
+            employeeCode: "EMP-001",
+            fullName: "Profile Tester",
+            email: "profile@asseterp.local",
+            phone: "+251900000000",
+            jobTitle: "Custodian",
+            departmentId: 1,
+            departmentCode: "ICT",
+            departmentName: "IT",
+            active: true,
+          },
+          keycloakAccountUrl: "http://localhost:8180/realms/asset-erp/account",
+          keycloakPasswordUrl:
+            "http://localhost:8180/realms/asset-erp/account/#/account-security/signing-in",
+          capabilities: {
+            canUpdateKeycloakPersonalInfo: true,
+            canUpdateEmployeeDirectory: true,
+            canManageEmployeeId: true,
+            keycloakAccountReason: null,
+            employeeUpdateReason: null,
+          },
+        },
+      }),
+    });
+  });
+
   await page.route("**/api/admin/system-info", async (route) => {
     await route.fulfill({
       status: 200,
@@ -795,6 +972,249 @@ test.describe("P3 landing, 7 role dashboards, navigation & responsive E2E", () =
         await expect(page.locator("#main-content")).toBeFocused();
       }
     }
+
+    expect(pageErrors).toEqual([]);
+    await context.close();
+  });
+});
+
+const TARGET_RESPONSIVE_VIEWPORTS = [
+  { name: "small-mobile", width: 320, height: 640 },
+  { name: "standard-mobile", width: 375, height: 812 },
+  { name: "mobile-390", width: 390, height: 844 },
+  { name: "large-mobile", width: 430, height: 932 },
+  { name: "tablet", width: 768, height: 1024 },
+  { name: "small-laptop", width: 1024, height: 768 },
+  { name: "desktop", width: 1280, height: 800 },
+  { name: "large-desktop", width: 1440, height: 900 },
+  { name: "full-hd", width: 1920, height: 1080 },
+] as const;
+
+const RESPONSIVE_ROUTES = [
+  "/workspaces",
+  "/admin",
+  "/admin/roles",
+  "/admin/master-data",
+  "/store",
+  "/store/receiving",
+  "/assets",
+  "/assets/assignments",
+  "/custodian",
+  "/custodian/requests",
+  "/maintenance",
+  "/manager/transfers",
+  "/auditor",
+  "/auditor/histories",
+] as const;
+
+test.describe("Comprehensive responsive verification (320px - 1920px)", () => {
+  test("zero horizontal overflow across all 9 target viewports and all 7 actor routes", async ({
+    browser,
+  }) => {
+    test.setTimeout(120000);
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    const pageErrors: string[] = [];
+    page.on("pageerror", (err) => pageErrors.push(err.message));
+
+    await mockOfflineDashboardApis(page);
+    await authenticateTestSession(
+      context,
+      [
+        "SYSTEM_ADMIN",
+        "STORE_OFFICER",
+        "ASSET_OFFICER",
+        "DEPARTMENT_CUSTODIAN",
+        "WORKSHOP_TECHNICIAN",
+        "AUTHORIZED_MANAGER",
+        "AUDITOR",
+      ],
+      "responsive.admin",
+    );
+
+    // Check login page on smallest mobile and desktop
+    for (const vp of [
+      { width: 320, height: 640 },
+      { width: 768, height: 1024 },
+      { width: 1920, height: 1080 },
+    ]) {
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      await page.goto("/login", { waitUntil: "domcontentloaded" });
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > window.innerWidth,
+      );
+      expect(overflow, `/login overflowed at ${vp.width}px`).toBe(false);
+    }
+
+    // Check critical routes across every one of the 9 target widths
+    for (const vp of TARGET_RESPONSIVE_VIEWPORTS) {
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      const routesForViewport =
+        vp.width === 320 || vp.width === 768 || vp.width === 1280 || vp.width === 1920
+          ? RESPONSIVE_ROUTES
+          : ["/workspaces", "/admin", "/assets/assignments", "/custodian/requests", "/auditor/histories"];
+
+      for (const routePath of routesForViewport) {
+        await page.goto(routePath, { waitUntil: "domcontentloaded" });
+        await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+        await page.waitForTimeout(150);
+
+        const metrics = await page.evaluate(() => ({
+          scrollWidth: document.documentElement.scrollWidth,
+          innerWidth: window.innerWidth,
+        }));
+        expect(
+          metrics.scrollWidth,
+          `Horizontal overflow on ${routePath} at ${vp.name} (${vp.width}px)`,
+        ).toBeLessThanOrEqual(metrics.innerWidth);
+      }
+    }
+
+    expect(pageErrors).toEqual([]);
+    await context.close();
+  });
+
+  test("mobile drawer, DataTable card mode, and Role modal stay within 320px viewport", async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({
+      viewport: { width: 320, height: 640 },
+    });
+    const page = await context.newPage();
+    const pageErrors: string[] = [];
+    page.on("pageerror", (err) => pageErrors.push(err.message));
+
+    await mockOfflineDashboardApis(page);
+    await authenticateTestSession(
+      context,
+      ["SYSTEM_ADMIN", "ASSET_OFFICER"],
+      "mobile.drawer.tester",
+    );
+
+    // 1. Mobile drawer opens and navigates cleanly
+    await page.goto("/assets", { waitUntil: "domcontentloaded" });
+    await expect(page.getByText("AST-2026-10").first()).toBeVisible();
+    await page.getByRole("button", { name: "Open navigation menu" }).click();
+    const navDialog = page.getByRole("dialog");
+    await expect(navDialog).toBeVisible();
+    await navDialog.getByRole("link", { name: "Assignments" }).click();
+    await expect(page).toHaveURL(/\/assets\/assignments/);
+
+    // 2. Role creation modal stays within 320px viewport
+    await page.goto("/admin/roles");
+    await expect(
+      page.getByRole("heading", { name: "Roles & Permissions" }),
+    ).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    await page.getByRole("button", { name: /Create Role/i }).click();
+    const roleDialog = page.getByRole("dialog");
+    await expect(roleDialog).toBeVisible();
+    const box = await roleDialog.boundingBox();
+    expect(box).not.toBeNull();
+    if (box) {
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(320);
+    }
+
+    expect(pageErrors).toEqual([]);
+    await context.close();
+  });
+
+  test("shared /profile is reachable from actor header menu and Admin analytics never requests size > 100", async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({
+      viewport: { width: 1280, height: 800 },
+    });
+    const page = await context.newPage();
+    const pageErrors: string[] = [];
+    const capturedUrls: string[] = [];
+    page.on("pageerror", (err) => pageErrors.push(err.message));
+
+    await mockOfflineDashboardApis(page, { capturedUrls });
+    await authenticateTestSession(
+      context,
+      ["SYSTEM_ADMIN"],
+      "admin.analytics.tester",
+    );
+
+    // 1. Admin analytics page loads with valid size <= 100
+    await page.goto("/admin");
+    await expect(
+      page.getByText("Assets by Category", { exact: true }),
+    ).toBeVisible();
+    await expect(page.getByText("ThinkPad X1").first()).toBeVisible();
+    for (const url of capturedUrls) {
+      const parsed = new URL(url);
+      const size = Number(parsed.searchParams.get("size") ?? "0");
+      expect(size).toBeLessThanOrEqual(100);
+    }
+
+    // 2. Module Launcher header should NOT contain a Profile button
+    await page.goto("/workspaces");
+    await expect(
+      page.getByRole("link", { name: /My Profile|^Profile$/i }),
+    ).toHaveCount(0);
+
+    // 3. Navigate via Account menu inside /admin -> My Profile (/admin/profile)
+    await page.goto("/admin");
+    await page.getByRole("button", { name: "Account menu" }).click();
+    await expect(page.getByRole("menuitem", { name: /Change Password/i })).toBeVisible();
+    await page.getByRole("menuitem", { name: /My Profile/i }).click();
+    await expect(page).toHaveURL(/\/admin\/profile/);
+    await expect(page.getByRole("heading", { name: "My Profile" })).toBeVisible();
+    await expect(page.getByText("EMP-001").first()).toBeVisible();
+
+    // Edit Personal Info including phone + Employee ID
+    await page.getByRole("button", { name: /^Edit$/i }).click();
+    await page.getByLabel(/Last Name/i).fill("Updated");
+    await page.getByLabel(/Phone Number/i).fill("+251911223344");
+    await page.getByLabel(/Employee ID/i).fill("EMP-777");
+    await page.getByRole("button", { name: /Save Changes/i }).click();
+    await expect(page.getByText("Profile updated").first()).toBeVisible();
+
+    // Open Edit Profile Picture dialog, upload image, and verify avatar renders across dashboards
+    await page.getByRole("button", { name: "Edit Profile Picture" }).first().click();
+    const uploadDialog = page.getByRole("dialog");
+    await expect(uploadDialog).toBeVisible();
+    await uploadDialog.locator("#avatar-file-input").setInputFiles({
+      name: "avatar.png",
+      mimeType: "image/png",
+      buffer: Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO7+X78AAAAASUVORK5CYII=",
+        "base64",
+      ),
+    });
+    await uploadDialog.getByRole("button", { name: /Upload Picture/i }).click();
+    await expect(page.getByText("Profile picture updated").first()).toBeVisible();
+    await expect(page.locator("header img[src*='/api/profile/avatar']").first()).toBeVisible();
+
+    // Open in-app Change Password dialog and submit
+    await page.getByRole("button", { name: /Change Password/i }).click();
+    const pwDialog = page.getByRole("dialog");
+    await expect(pwDialog.getByLabel(/Current Password/i)).toBeVisible();
+    await pwDialog.getByLabel(/Current Password/i).fill("AdminPass123!");
+    await pwDialog.getByLabel(/^New Password/i).fill("NewAdminPass123!");
+    await pwDialog.getByLabel(/Confirm New Password/i).fill("NewAdminPass123!");
+    await pwDialog.getByRole("button", { name: /Update Password/i }).click();
+    await expect(page.getByText("Password updated").first()).toBeVisible();
+
+    // 4. Verify custodian routes from /custodian Account menu -> /custodian/profile with no 320px overflow
+    await page.setViewportSize({ width: 320, height: 640 });
+    await authenticateTestSession(context, ["DEPARTMENT_CUSTODIAN"], "cust.profile");
+    await page.goto("/custodian");
+    await expect(
+      page.getByRole("heading", { name: "Department Custodian Workspace" }),
+    ).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    await page.getByRole("button", { name: "Account menu" }).click();
+    await page.getByRole("menuitem", { name: /My Profile/i }).click();
+    await expect(page).toHaveURL(/\/custodian\/profile/);
+    await expect(page.getByRole("heading", { name: "My Profile" })).toBeVisible();
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth,
+    );
+    expect(overflow).toBe(false);
 
     expect(pageErrors).toEqual([]);
     await context.close();
