@@ -4,7 +4,7 @@ services:
   postgres:
     image: postgres:16
     container_name: asset-erp-postgres
-    restart: unless-stopped
+    restart: "no"
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-asset_erp_admin}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
@@ -29,7 +29,7 @@ services:
   keycloak:
     image: quay.io/keycloak/keycloak:26.0.7
     container_name: asset-erp-keycloak
-    restart: unless-stopped
+    restart: "no"
     command: ["start-dev", "--import-realm"]
     depends_on:
       postgres:
@@ -68,7 +68,7 @@ services:
       context: .
       dockerfile: backend/discovery-server/Dockerfile
     container_name: asset-erp-discovery-server
-    restart: unless-stopped
+    restart: "no"
     environment:
       SPRING_PROFILES_ACTIVE: docker
     ports:
@@ -87,7 +87,7 @@ services:
       context: .
       dockerfile: backend/services/asset-service/Dockerfile
     container_name: asset-erp-asset-service
-    restart: unless-stopped
+    restart: "no"
     depends_on:
       postgres:
         condition: service_healthy
@@ -123,7 +123,7 @@ services:
       context: .
       dockerfile: backend/services/maintenance-service/Dockerfile
     container_name: asset-erp-maintenance-service
-    restart: unless-stopped
+    restart: "no"
     depends_on:
       postgres:
         condition: service_healthy
@@ -157,7 +157,7 @@ services:
       context: .
       dockerfile: backend/services/reporting-service/Dockerfile
     container_name: asset-erp-reporting-service
-    restart: unless-stopped
+    restart: "no"
     depends_on:
       postgres:
         condition: service_healthy
@@ -191,7 +191,7 @@ services:
       context: .
       dockerfile: backend/api-gateway/Dockerfile
     container_name: asset-erp-api-gateway
-    restart: unless-stopped
+    restart: "no"
     depends_on:
       keycloak:
         condition: service_healthy
@@ -222,7 +222,7 @@ services:
   pgadmin:
     image: dpage/pgadmin4:latest
     container_name: asset-erp-pgadmin
-    restart: unless-stopped
+    restart: "no"
     depends_on:
       postgres:
         condition: service_healthy
