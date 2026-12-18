@@ -174,7 +174,7 @@ export function RoleManagementWorkspace() {
     {
       key: "name",
       header: "Role Name",
-      className: "min-w-44 align-top",
+      className: "sm:min-w-44 align-top",
       cell: (row) => {
         const holdsRole = currentUserRoles.includes(row.actorCategory);
         return (
@@ -210,7 +210,7 @@ export function RoleManagementWorkspace() {
     {
       key: "actor",
       header: "Actor Category",
-      className: "min-w-40 align-top",
+      className: "sm:min-w-40 align-top",
       cell: (row) => (
         <div className="space-y-1">
           <Badge variant="outline" className="text-[11px] font-medium">
@@ -225,7 +225,7 @@ export function RoleManagementWorkspace() {
     {
       key: "description",
       header: "Description",
-      className: "min-w-52 max-w-xs align-top",
+      className: "sm:min-w-52 max-w-xs align-top",
       cell: (row) => (
         <p className="whitespace-normal text-xs leading-relaxed text-muted-foreground">
           {row.description || "—"}
@@ -235,7 +235,7 @@ export function RoleManagementWorkspace() {
     {
       key: "permissions",
       header: "Permission Grants",
-      className: "min-w-64 max-w-md align-top",
+      className: "sm:min-w-64 max-w-md align-top",
       cell: (row) => (
         <PermissionBadgeList
           permissions={row.permissions}

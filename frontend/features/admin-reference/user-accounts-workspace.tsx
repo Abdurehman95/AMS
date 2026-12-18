@@ -460,7 +460,7 @@ export function UserAccountsWorkspace() {
               setPage(0);
             }}
             placeholder="Search username, email, name..."
-            className="w-64"
+            className="w-full sm:w-64"
           />
         </CardHeader>
         <CardContent className="space-y-4">

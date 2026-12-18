@@ -749,7 +749,7 @@ export function RoleAssignmentsWorkspace({
             <FormField
               htmlFor="ra-user-sub"
               label="User Account"
-              className="min-w-64 flex-1"
+              className="w-full min-w-0 flex-1 sm:min-w-64"
             >
               {users.length > 0 ? (
                 <Select
