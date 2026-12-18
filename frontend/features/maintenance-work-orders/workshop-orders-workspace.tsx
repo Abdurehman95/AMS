@@ -98,14 +98,24 @@ export function WorkshopOrdersWorkspace() {
   });
 
   const assetsQuery = useAssetsQuery(
-    { page: 0, size: 80 },
+    { page: 0, size: 100 },
     canCreateRequest,
+  );
+  const openRequestsQuery = useMaintenanceRequestsQuery(
+    { page: 0, size: 100 },
+    canCreateRequest,
+  );
+  const openMaintenanceAssetIds = new Set(
+    (openRequestsQuery.data?.content ?? [])
+      .filter((r) => r.status !== "COMPLETED" && r.status !== "CANCELLED")
+      .map((r) => r.assetId),
   );
   const eligibleAssets = (assetsQuery.data?.content ?? []).filter(
     (a) =>
-      a.status === "REGISTERED" ||
-      a.status === "AVAILABLE" ||
-      a.status === "ASSIGNED",
+      (a.status === "REGISTERED" ||
+        a.status === "AVAILABLE" ||
+        a.status === "ASSIGNED") &&
+      !openMaintenanceAssetIds.has(a.id),
   );
 
   const handleCreate = async (event: FormEvent) => {
@@ -182,7 +192,32 @@ export function WorkshopOrdersWorkspace() {
     {
       key: "status",
       header: "Workflow Stage",
-      cell: (row) => <WorkflowStatusBadge status={row.status} />,
+      cell: (row) => {
+        const nextHint =
+          row.status === "REQUESTED"
+            ? "Next: Asset Officer assigns technician"
+            : row.status === "ASSIGNED"
+              ? "Next: Technician inspects & diagnoses"
+              : row.status === "INSPECTED"
+                ? "Next: Technician records diagnosis"
+                : row.status === "DIAGNOSED"
+                  ? row.majorMaintenance
+                    ? "Next: Submit for Manager Approval"
+                    : "Next: Technician logs repair work"
+                  : row.status === "PENDING_APPROVAL"
+                    ? "Next: Authorized Manager decides"
+                    : row.status === "APPROVED" || row.status === "IN_PROGRESS"
+                      ? "Next: Log repair work & complete"
+                      : null;
+        return (
+          <div className="space-y-1">
+            <WorkflowStatusBadge status={row.status} />
+            {nextHint ? (
+              <p className="text-[11px] text-muted-foreground">{nextHint}</p>
+            ) : null}
+          </div>
+        );
+      },
     },
     {
       key: "action",
@@ -220,19 +255,42 @@ export function WorkshopOrdersWorkspace() {
               Log a maintenance request (`POST /api/v1/maintenance/requests`) for execution by internal workshop technicians only.
             </CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="space-y-4">
+            {!assetsQuery.isLoading && eligibleAssets.length === 0 ? (
+              <FeedbackBanner
+                tone="warning"
+                title="No maintenance-eligible assets currently available"
+                description="Assets must be REGISTERED, AVAILABLE, or ASSIGNED without an open maintenance order."
+              />
+            ) : null}
             <form onSubmit={handleCreate} className="grid gap-4 md:grid-cols-2">
               <FormField htmlFor="mw-asset" label="Eligible Asset" required>
-                <Select value={assetId} onValueChange={(v) => v && setAssetId(v)}>
+                <Select
+                  value={assetId}
+                  onValueChange={(v) => v && setAssetId(v)}
+                  disabled={eligibleAssets.length === 0}
+                >
                   <SelectTrigger id="mw-asset">
-                    <SelectValue placeholder="Select asset" />
+                    <SelectValue
+                      placeholder={
+                        eligibleAssets.length === 0
+                          ? "No eligible assets available"
+                          : "Select asset"
+                      }
+                    />
                   </SelectTrigger>
                   <SelectContent>
-                    {eligibleAssets.map((a) => (
-                      <SelectItem key={a.id} value={String(a.id)}>
-                        {a.assetTag} — {a.name} ({a.status})
+                    {eligibleAssets.length === 0 ? (
+                      <SelectItem value="__none__" disabled>
+                        No eligible assets without open maintenance
                       </SelectItem>
-                    ))}
+                    ) : (
+                      eligibleAssets.map((a) => (
+                        <SelectItem key={a.id} value={String(a.id)}>
+                          {a.assetTag} — {a.name} ({a.status})
+                        </SelectItem>
+                      ))
+                    )}
                   </SelectContent>
                 </Select>
               </FormField>
@@ -280,7 +338,10 @@ export function WorkshopOrdersWorkspace() {
               </label>
 
               <div>
-                <Button type="submit" disabled={creating}>
+                <Button
+                  type="submit"
+                  disabled={creating || eligibleAssets.length === 0 || !assetId}
+                >
                   <Plus className="size-4" aria-hidden="true" />
                   <span>{creating ? "Creating..." : "Create Request"}</span>
                 </Button>
@@ -324,7 +385,7 @@ export function WorkshopOrdersWorkspace() {
                 setPage(0);
               }}
             >
-              <SelectTrigger className="w-52">
+              <SelectTrigger className="w-full sm:w-52">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -344,7 +405,7 @@ export function WorkshopOrdersWorkspace() {
                 setPage(0);
               }}
             >
-              <SelectTrigger className="w-40">
+              <SelectTrigger className="w-full sm:w-40">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

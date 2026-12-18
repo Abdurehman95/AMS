@@ -471,6 +471,27 @@ export function MaintenanceRequestDetail({ requestId }: { requestId: number }) {
         />
       ) : null}
 
+      {req.status === "REQUESTED" && !canAssign ? (
+        <FeedbackBanner
+          tone="info"
+          title="Awaiting Technician Assignment by Asset Officer"
+          description="This maintenance request is in REQUESTED status. An Asset Officer must assign an internal Workshop Technician before inspection, diagnosis, and repair execution unlock."
+        />
+      ) : null}
+
+      {!finalized &&
+      isAssigned &&
+      canWork &&
+      req.assignedTechnicianSubjectId &&
+      user?.id &&
+      req.assignedTechnicianSubjectId !== user.id ? (
+        <FeedbackBanner
+          tone="warning"
+          title="Assigned to Another Workshop Technician"
+          description={`Backend policy restricts inspection, diagnosis, repair work, and completion on this order to the assigned technician (${req.assignedTechnicianSubjectId}).`}
+        />
+      ) : null}
+
       <WorkflowStepper
         title={`Internal Work Order · ${req.requestReference} (${req.assetTagSnapshot})`}
         reference={req.problemDescription}
@@ -801,6 +822,16 @@ export function MaintenanceRequestDetail({ requestId }: { requestId: number }) {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
+            {req.majorMaintenance &&
+            !finalized &&
+            !hasPendingApproval &&
+            !hasApprovedApproval ? (
+              <FeedbackBanner
+                tone="warning"
+                title="Manager Approval Required Before Repair Execution"
+                description="Because major repair is flagged, submit this work order for Authorized Manager review below before logging repair work or completing maintenance."
+              />
+            ) : null}
             {canSubmitApproval && !finalized && !hasPendingApproval && !hasApprovedApproval ? (
               <form
                 onSubmit={handleSubmitApproval}
@@ -809,7 +840,7 @@ export function MaintenanceRequestDetail({ requestId }: { requestId: number }) {
                 <FormField
                   htmlFor="appr-rem"
                   label="Approval Justification / Scope"
-                  className="min-w-64 flex-1"
+                  className="w-full min-w-0 flex-1 sm:min-w-64"
                 >
                   <Input
                     id="appr-rem"
