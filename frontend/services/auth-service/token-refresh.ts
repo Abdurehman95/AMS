@@ -1,5 +1,8 @@
 import type { JWT } from "next-auth/jwt";
-import { extractRealmRolesFromJwt } from "@/features/authentication/utils/roles";
+import {
+  extractRealmRolesFromJwt,
+  parseJwtClaims,
+} from "@/features/authentication/utils/roles";
 import { getServerAuthEnv } from "@/services/auth-service/env.server";
 import { buildKeycloakOidcConfig } from "@/services/auth-service/keycloak.config";
 import { resolveBackendAccessFromToken } from "@/services/auth-service/resolve-backend-access";
@@ -81,10 +84,23 @@ async function performKeycloakRefresh(token: JWT): Promise<JWT> {
         ? data.expires_in
         : 300;
     const updatedRoles = extractRealmRolesFromJwt(data.access_token);
+    const refreshedClaims = parseJwtClaims(data.id_token ?? data.access_token);
     const backendAccess = await resolveBackendAccessFromToken(data.access_token);
 
     return {
       ...token,
+      name:
+        typeof refreshedClaims?.name === "string"
+          ? refreshedClaims.name
+          : token.name,
+      email:
+        typeof refreshedClaims?.email === "string"
+          ? refreshedClaims.email
+          : token.email,
+      preferredUsername:
+        typeof refreshedClaims?.preferred_username === "string"
+          ? refreshedClaims.preferred_username
+          : token.preferredUsername,
       accessToken: data.access_token,
       refreshToken: data.refresh_token ?? token.refreshToken,
       idToken: data.id_token ?? token.idToken,
