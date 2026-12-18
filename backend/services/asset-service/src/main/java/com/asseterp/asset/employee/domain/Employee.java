@@ -90,6 +90,26 @@ public class Employee extends AuditableEntity {
         this.keycloakUserId = trimToNull(keycloakUserId);
     }
 
+    public void updateSelfProfile(String fullName, String email, String phone) {
+        if (fullName != null && !fullName.isBlank()) {
+            this.fullName = fullName.trim();
+        }
+        if (email != null) {
+            this.email = trimToNull(email);
+        }
+        if (phone != null) {
+            this.phone = trimToNull(phone);
+        }
+    }
+
+    public void updateEmployeeCode(String employeeCode) {
+        this.employeeCode = normalizeCode(employeeCode);
+    }
+
+    public void linkKeycloakUser(String keycloakUserId) {
+        this.keycloakUserId = trimToNull(keycloakUserId);
+    }
+
     public void deactivate() {
         this.active = false;
     }

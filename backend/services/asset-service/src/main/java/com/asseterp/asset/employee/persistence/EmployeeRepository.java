@@ -14,9 +14,14 @@ public interface EmployeeRepository
 
     boolean existsByEmployeeCodeIgnoreCase(String employeeCode);
 
+    Optional<Employee> findByEmployeeCodeIgnoreCase(String employeeCode);
+
     boolean existsByKeycloakUserId(String keycloakUserId);
 
     Optional<Employee> findByKeycloakUserId(String keycloakUserId);
+
+    @EntityGraph(attributePaths = "department")
+    Optional<Employee> findWithDepartmentByKeycloakUserId(String keycloakUserId);
 
     @EntityGraph(attributePaths = "department")
     Optional<Employee> findWithDepartmentById(Long id);
