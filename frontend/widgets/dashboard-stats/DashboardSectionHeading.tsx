@@ -18,7 +18,7 @@ export function DashboardSectionHeading({
       id={id}
       className="flex scroll-mt-20 flex-col gap-2 border-b border-border pb-3 sm:flex-row sm:items-end sm:justify-between"
     >
-      <div className="space-y-0.5 border-l-3 border-l-primary pl-3">
+      <div className="min-w-0 flex-1 space-y-0.5 border-l-3 border-l-primary pl-3">
         <h2 className="text-lg font-semibold tracking-tight text-foreground">
           {title}
         </h2>

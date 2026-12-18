@@ -77,7 +77,7 @@ export function QuickActionsPanel({
                   key={item.id}
                   variant="outline"
                   title={item.note}
-                  className="text-xs font-normal text-muted-foreground"
+                  className="h-auto max-w-full justify-start py-1 text-left text-xs font-normal whitespace-normal text-muted-foreground"
                 >
                   {item.label} — {item.note}
                 </Badge>
