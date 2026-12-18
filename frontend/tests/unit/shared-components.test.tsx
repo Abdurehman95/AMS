@@ -136,6 +136,10 @@ describe("P1 shared components and AppShell", () => {
     expect(
       within(sidebarNav).getByRole("link", { name: "All Workspaces" }),
     ).toHaveAttribute("href", "/workspaces");
+    expect(
+      within(sidebarNav).getByRole("link", { name: "Dashboard" }).className,
+    ).toContain("text-[14.5px]");
+    expect(screen.queryByText(/Sidebar Size/i)).not.toBeInTheDocument();
 
     const collapseBtn = screen.getByRole("button", { name: "Collapse sidebar" });
     fireEvent.click(collapseBtn);
