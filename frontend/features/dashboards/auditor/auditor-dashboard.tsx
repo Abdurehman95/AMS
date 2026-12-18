@@ -36,6 +36,10 @@ import { StatusBadge } from "@/shared/components/data-display/status-badge";
 import { FilterToolbar } from "@/shared/components/forms/filter-toolbar";
 import { SearchInput } from "@/shared/components/forms/search-input";
 import {
+  Pagination,
+  usePagination,
+} from "@/shared/components/pagination";
+import {
   useAssetsQuery,
   useAssignmentsQuery,
   useAuditLogsQuery,
@@ -206,20 +210,37 @@ const DISPOSAL_COLUMNS: readonly DataTableColumn<DisposalRequest>[] = [
 export function AuditorDashboard() {
   const [serviceFilter, setServiceFilter] = useState("ALL");
   const [actionFilter, setActionFilter] = useState("");
+  const auditPagination = usePagination(10);
+  const transferPagination = usePagination(10);
+  const disposalPagination = usePagination(10);
+  const maintenancePagination = usePagination(10);
+  const reportHistoryPagination = usePagination(10);
 
   const summaryQuery = useManagementSummaryQuery();
   const assetsQuery = useAssetsQuery({ page: 0, size: 100 });
   const assignmentsQuery = useAssignmentsQuery({ page: 0, size: 1 });
-  const transfersQuery = useTransfersQuery({ page: 0, size: 10 });
-  const disposalsQuery = useDisposalRequestsQuery({ page: 0, size: 10 });
-  const maintenanceQuery = useMaintenanceRequestsQuery({ page: 0, size: 10 });
+  const transfersQuery = useTransfersQuery({
+    page: transferPagination.page,
+    size: transferPagination.size,
+  });
+  const disposalsQuery = useDisposalRequestsQuery({
+    page: disposalPagination.page,
+    size: disposalPagination.size,
+  });
+  const maintenanceQuery = useMaintenanceRequestsQuery({
+    page: maintenancePagination.page,
+    size: maintenancePagination.size,
+  });
   const auditLogsQuery = useAuditLogsQuery({
     serviceName: serviceFilter === "ALL" ? undefined : serviceFilter,
     action: actionFilter.trim() || undefined,
-    page: 0,
-    size: 15,
+    page: auditPagination.page,
+    size: auditPagination.size,
   });
-  const reportHistoryQuery = useReportHistoryQuery({ page: 0, size: 10 });
+  const reportHistoryQuery = useReportHistoryQuery({
+    page: reportHistoryPagination.page,
+    size: reportHistoryPagination.size,
+  });
 
   const assets = useMemo(
     () => assetsQuery.data?.content ?? [],
@@ -322,16 +343,22 @@ export function AuditorDashboard() {
               <div className="w-full sm:max-w-xs">
                 <SearchInput
                   value={actionFilter}
-                  onChange={setActionFilter}
+                  onChange={(value) => {
+                    setActionFilter(value);
+                    auditPagination.resetPage();
+                  }}
                   placeholder="Filter by action (e.g. REGISTER_ASSET)..."
                   label="Filter audit logs by action"
                 />
               </div>
               <Select
                 value={serviceFilter}
-                onValueChange={(v) => setServiceFilter(v ?? "ALL")}
+                onValueChange={(v) => {
+                  setServiceFilter(v ?? "ALL");
+                  auditPagination.resetPage();
+                }}
               >
-                <SelectTrigger aria-label="Filter by microservice" className="w-52">
+                <SelectTrigger aria-label="Filter by microservice" className="w-full sm:w-52">
                   <SelectValue placeholder="All services" />
                 </SelectTrigger>
                 <SelectContent>
@@ -347,7 +374,7 @@ export function AuditorDashboard() {
               </Select>
             </FilterToolbar>
           </CardHeader>
-          <CardContent>
+          <CardContent className="space-y-4">
             <DataTable
               columns={AUDIT_COLUMNS}
               data={auditLogsQuery.data?.content ?? []}
@@ -358,6 +385,16 @@ export function AuditorDashboard() {
               emptyTitle="No matching audit events"
               emptyDescription="No audit logs matched the selected filters."
               caption="Audit logs"
+            />
+            <Pagination
+              page={auditPagination.page}
+              pageSize={auditPagination.size}
+              totalPages={auditLogsQuery.data?.totalPages ?? 0}
+              totalElements={auditLogsQuery.data?.totalElements ?? 0}
+              onPageChange={auditPagination.setPage}
+              onPageSizeChange={auditPagination.setSize}
+              itemLabel="audit events"
+              isLoading={auditLogsQuery.isFetching}
             />
           </CardContent>
         </Card>
@@ -381,7 +418,7 @@ export function AuditorDashboard() {
                 <CardTitle>Transfer History</CardTitle>
                 <CardDescription>Read-only transfer audit records.</CardDescription>
               </CardHeader>
-              <CardContent>
+              <CardContent className="space-y-4">
                 <DataTable
                   columns={TRANSFER_COLUMNS}
                   data={transfersQuery.data?.content ?? []}
@@ -392,6 +429,16 @@ export function AuditorDashboard() {
                   emptyTitle="No transfer history"
                   emptyDescription="No transfer records returned."
                   caption="Transfer history"
+                />
+                <Pagination
+                  page={transferPagination.page}
+                  pageSize={transferPagination.size}
+                  totalPages={transfersQuery.data?.totalPages ?? 0}
+                  totalElements={transfersQuery.data?.totalElements ?? 0}
+                  onPageChange={transferPagination.setPage}
+                  onPageSizeChange={transferPagination.setSize}
+                  itemLabel="transfers"
+                  isLoading={transfersQuery.isFetching}
                 />
               </CardContent>
             </Card>
@@ -406,7 +453,7 @@ export function AuditorDashboard() {
                 </CardTitle>
                 <CardDescription>Read-only disposal request history.</CardDescription>
               </CardHeader>
-              <CardContent>
+              <CardContent className="space-y-4">
                 <DataTable
                   columns={DISPOSAL_COLUMNS}
                   data={disposalsQuery.data?.content ?? []}
@@ -417,6 +464,16 @@ export function AuditorDashboard() {
                   emptyTitle="No disposal records"
                   emptyDescription="No disposal requests returned."
                   caption="Disposal history"
+                />
+                <Pagination
+                  page={disposalPagination.page}
+                  pageSize={disposalPagination.size}
+                  totalPages={disposalsQuery.data?.totalPages ?? 0}
+                  totalElements={disposalsQuery.data?.totalElements ?? 0}
+                  onPageChange={disposalPagination.setPage}
+                  onPageSizeChange={disposalPagination.setSize}
+                  itemLabel="disposals"
+                  isLoading={disposalsQuery.isFetching}
                 />
               </CardContent>
             </Card>
@@ -430,6 +487,18 @@ export function AuditorDashboard() {
               loading={maintenanceQuery.isLoading}
               error={formatQueryError(maintenanceQuery.error)}
               onRetry={() => void maintenanceQuery.refetch()}
+              footer={
+                <Pagination
+                  page={maintenancePagination.page}
+                  pageSize={maintenancePagination.size}
+                  totalPages={maintenanceQuery.data?.totalPages ?? 0}
+                  totalElements={maintenanceQuery.data?.totalElements ?? 0}
+                  onPageChange={maintenancePagination.setPage}
+                  onPageSizeChange={maintenancePagination.setSize}
+                  itemLabel="maintenance requests"
+                  isLoading={maintenanceQuery.isFetching}
+                />
+              }
             />
           </TabsContent>
         </Tabs>
@@ -443,7 +512,7 @@ export function AuditorDashboard() {
               Audit log of compliance reports recorded in /api/v1/reports/history.
             </CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="space-y-4">
             <DataTable
               columns={REPORT_HISTORY_COLUMNS}
               data={reportHistoryQuery.data?.content ?? []}
@@ -454,6 +523,16 @@ export function AuditorDashboard() {
               emptyTitle="No generated reports yet"
               emptyDescription="Compliance report execution records will appear here."
               caption="Report generation history"
+            />
+            <Pagination
+              page={reportHistoryPagination.page}
+              pageSize={reportHistoryPagination.size}
+              totalPages={reportHistoryQuery.data?.totalPages ?? 0}
+              totalElements={reportHistoryQuery.data?.totalElements ?? 0}
+              onPageChange={reportHistoryPagination.setPage}
+              onPageSizeChange={reportHistoryPagination.setSize}
+              itemLabel="report runs"
+              isLoading={reportHistoryQuery.isFetching}
             />
           </CardContent>
         </Card>
