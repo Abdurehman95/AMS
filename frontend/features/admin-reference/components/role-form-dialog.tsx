@@ -143,7 +143,7 @@ function RoleFormBody({
 
   return (
     <>
-      <DialogHeader className="border-b border-border/60 px-6 py-4">
+      <DialogHeader className="border-b border-border/60 px-4 py-3.5 pr-10 sm:px-6 sm:py-4">
         <DialogTitle className="flex items-center gap-2 text-lg">
           {mode === "create" ? (
             <>
@@ -167,7 +167,7 @@ function RoleFormBody({
       <form
         id="role-form-dialog"
         onSubmit={handleSubmit}
-        className="flex-1 space-y-5 overflow-y-auto px-6 py-2"
+        className="flex-1 space-y-5 overflow-y-auto px-4 py-2 sm:px-6"
       >
         {errorMsg ? (
           <FeedbackBanner
@@ -285,7 +285,7 @@ function RoleFormBody({
         </div>
       </form>
 
-      <DialogFooter className="border-t border-border/60 px-6 py-3">
+      <DialogFooter className="border-t border-border/60 px-4 py-3 sm:px-6">
         <Button
           type="button"
           variant="outline"

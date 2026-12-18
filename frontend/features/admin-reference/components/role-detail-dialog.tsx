@@ -41,7 +41,7 @@ export function RoleDetailDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="flex max-h-[88vh] flex-col gap-4 overflow-hidden p-0 sm:max-w-2xl">
-        <DialogHeader className="border-b border-border/60 px-6 py-4">
+        <DialogHeader className="border-b border-border/60 px-4 py-3.5 pr-10 sm:px-6 sm:py-4">
           <DialogTitle className="flex items-center gap-2 text-lg">
             <Shield className="size-5 text-primary" aria-hidden="true" />
             <span>{roleDetail?.displayName ?? "Role Details"}</span>
@@ -59,7 +59,7 @@ export function RoleDetailDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="flex-1 space-y-5 overflow-y-auto px-6 py-2 text-xs">
+        <div className="flex-1 space-y-5 overflow-y-auto px-4 py-2 text-xs sm:px-6">
           {loading || !roleDetail ? (
             <LoadingState label="Loading role details..." />
           ) : (
@@ -102,7 +102,7 @@ export function RoleDetailDialog({
               </div>
 
               <div>
-                <div className="mb-2 flex items-center justify-between">
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                   <p className="flex items-center gap-1.5 font-semibold text-foreground">
                     <Users className="size-3.5 text-primary" aria-hidden="true" />
                     <span>Assigned Users ({roleDetail.assignedUsers.length})</span>
@@ -174,7 +174,7 @@ export function RoleDetailDialog({
           )}
         </div>
 
-        <DialogFooter className="border-t border-border/60 px-6 py-3">
+        <DialogFooter className="border-t border-border/60 px-4 py-3 sm:px-6">
           {roleDetail && onEditRequested ? (
             <Button
               type="button"
