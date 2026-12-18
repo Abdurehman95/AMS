@@ -35,14 +35,14 @@ export function StatCard({
         className,
       )}
     >
-      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-1">
-        <CardTitle className="text-sm font-medium text-foreground/85">
+      <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-1">
+        <CardTitle className="min-w-0 wrap-break-word text-sm font-medium text-foreground/85">
           {title}
         </CardTitle>
         {icon ? (
           <div
             className={cn(
-              "flex size-8 items-center justify-center rounded-lg",
+              "flex size-8 shrink-0 items-center justify-center rounded-lg",
               accent === "orange"
                 ? "bg-brand-orange/15 text-brand-orange-text"
                 : "bg-primary/10 text-primary",
@@ -58,7 +58,7 @@ export function StatCard({
         ) : (
           <div
             className={cn(
-              "text-2xl font-bold tracking-tight",
+              "min-w-0 wrap-break-word text-2xl font-bold tracking-tight",
               accent === "orange" ? "text-brand-orange-text" : "text-primary",
             )}
           >
