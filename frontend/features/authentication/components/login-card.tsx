@@ -215,7 +215,7 @@ export function LoginCard({
         return (
           <section
             aria-labelledby="login-heading"
-            className="w-full max-w-[420px] rounded-2xl border border-slate-100 bg-white px-7 py-8 shadow-[0_24px_60px_rgba(10,36,99,0.18)] dark:border-slate-800 dark:bg-slate-900 sm:px-9 sm:py-10"
+            className="w-full max-w-[420px] rounded-2xl border border-slate-100 bg-white px-5 py-6 shadow-[0_24px_60px_rgba(10,36,99,0.18)] dark:border-slate-800 dark:bg-slate-900 sm:px-9 sm:py-10"
           >
             <div className="flex flex-col items-center text-center">
               <BrandShieldIcon />
