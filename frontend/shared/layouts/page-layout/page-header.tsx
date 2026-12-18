@@ -22,7 +22,7 @@ export function PageHeader({
 }: PageHeaderProps) {
   return (
     <div className="flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-start sm:justify-between">
-      <div className="space-y-1.5">
+      <div className="min-w-0 flex-1 space-y-1.5">
         {breadcrumbs && breadcrumbs.length > 0 ? (
           <AppBreadcrumbs items={breadcrumbs} />
         ) : null}
