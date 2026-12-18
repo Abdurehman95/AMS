@@ -5,6 +5,10 @@ server:
 spring:
   application:
     name: asset-service
+  servlet:
+    multipart:
+      max-file-size: ${ASSET_MULTIPART_MAX_FILE_SIZE:10MB}
+      max-request-size: ${ASSET_MULTIPART_MAX_REQUEST_SIZE:12MB}
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/asset_db}
     username: ${DB_USERNAME:asset_service_user}
