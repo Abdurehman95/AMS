@@ -371,7 +371,7 @@ export function DepartmentsWorkspace() {
                 setPage(0);
               }}
               placeholder="Search code or name..."
-              className="w-56"
+              className="w-full sm:w-56"
             />
           </div>
         </CardHeader>

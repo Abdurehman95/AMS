@@ -612,7 +612,7 @@ export function EmployeesWorkspace() {
                 }
               }}
             >
-              <SelectTrigger className="w-48">
+              <SelectTrigger className="w-full sm:w-48">
                 <SelectValue placeholder="Filter by department" />
               </SelectTrigger>
               <SelectContent>
@@ -631,7 +631,7 @@ export function EmployeesWorkspace() {
                 setPage(0);
               }}
               placeholder="Search code, name, email..."
-              className="w-56"
+              className="w-full sm:w-56"
             />
           </div>
         </CardHeader>
