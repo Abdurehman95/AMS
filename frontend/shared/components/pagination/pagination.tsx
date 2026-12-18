@@ -94,11 +94,11 @@ export function Pagination({
       aria-label="Table pagination"
       aria-busy={isLoading || undefined}
       className={cn(
-        "flex flex-col gap-3 rounded-xl border border-border/80 bg-card px-4 py-3 text-xs text-muted-foreground shadow-2xs sm:flex-row sm:items-center sm:justify-between",
+        "flex flex-col gap-3 rounded-xl border border-border/80 bg-card px-3 py-2.5 text-xs text-muted-foreground shadow-2xs sm:flex-row sm:items-center sm:justify-between sm:px-4 sm:py-3",
         className,
       )}
     >
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-start sm:gap-3">
         <span className="font-medium tabular-nums text-foreground/90">
           {total === 0
             ? `Showing 0 of 0 ${itemLabel}`
@@ -130,7 +130,7 @@ export function Pagination({
         ) : null}
       </div>
 
-      <div className="flex flex-wrap items-center gap-1.5">
+      <div className="flex flex-wrap items-center justify-center gap-1 sm:justify-end sm:gap-1.5">
         {showFirstLast ? (
           <Button
             type="button"
@@ -140,7 +140,7 @@ export function Pagination({
             title="First page"
             disabled={isLoading || isFirst}
             onClick={() => handleSelectPage(0)}
-            className="h-8 px-2"
+            className="hidden h-8 px-2 sm:inline-flex"
           >
             <ChevronsLeft className="size-3.5" aria-hidden="true" />
           </Button>
@@ -153,7 +153,7 @@ export function Pagination({
           aria-label="Previous page"
           disabled={isLoading || isFirst}
           onClick={() => handleSelectPage(currentPage - 1)}
-          className="h-8 gap-1 px-2.5"
+          className="h-8 gap-1 px-2 sm:px-2.5"
         >
           <ChevronLeft className="size-3.5" aria-hidden="true" />
           <span className="hidden sm:inline">Previous</span>
@@ -184,7 +184,7 @@ export function Pagination({
               disabled={isLoading}
               onClick={() => handleSelectPage(item)}
               className={cn(
-                "h-8 min-w-8 px-2.5 tabular-nums",
+                "h-8 min-w-7 px-2 tabular-nums sm:min-w-8 sm:px-2.5",
                 isCurrent
                   ? "bg-primary font-semibold text-primary-foreground shadow-xs hover:bg-primary/95"
                   : "text-foreground hover:border-primary/40 hover:bg-muted/70",
@@ -202,7 +202,7 @@ export function Pagination({
           aria-label="Next page"
           disabled={isLoading || isLast}
           onClick={() => handleSelectPage(currentPage + 1)}
-          className="h-8 gap-1 px-2.5"
+          className="h-8 gap-1 px-2 sm:px-2.5"
         >
           <span className="hidden sm:inline">Next</span>
           <ChevronRight className="size-3.5" aria-hidden="true" />
@@ -217,7 +217,7 @@ export function Pagination({
             title="Last page"
             disabled={isLoading || isLast}
             onClick={() => handleSelectPage(effectiveTotalPages - 1)}
-            className="h-8 px-2"
+            className="hidden h-8 px-2 sm:inline-flex"
           >
             <ChevronsRight className="size-3.5" aria-hidden="true" />
           </Button>

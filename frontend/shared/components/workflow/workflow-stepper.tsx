@@ -45,10 +45,10 @@ export function WorkflowStepper({
   return (
     <Card className={cn("border-border/80", className)}>
       <CardHeader className="gap-2 pb-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="min-w-0">
             <CardTitle className="text-base">{title}</CardTitle>
-            <p className="font-mono text-xs text-muted-foreground">{reference}</p>
+            <p className="break-all font-mono text-xs text-muted-foreground">{reference}</p>
           </div>
           <Badge variant="outline" className="font-mono text-xs">
             {currentStatusLabel}
@@ -60,7 +60,7 @@ export function WorkflowStepper({
         </p>
       </CardHeader>
       <CardContent>
-        <ol className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+        <ol className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
           {steps.map((step, index) => (
             <li
               key={step.key}

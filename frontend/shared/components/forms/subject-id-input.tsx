@@ -164,7 +164,7 @@ export function SubjectIdInput({
               value={selectedKnownValue}
               onValueChange={(val) => val && onChange(val)}
             >
-              <SelectTrigger className="min-w-60 flex-1">
+              <SelectTrigger className="w-full min-w-0 flex-1 sm:min-w-60">
                 <SelectValue placeholder="Select registered employee / user..." />
               </SelectTrigger>
               <SelectContent>
