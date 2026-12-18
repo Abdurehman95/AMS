@@ -23,6 +23,7 @@ interface WorkOrdersTableWidgetProps {
   error?: string | null;
   onRetry?: () => void;
   toolbar?: ReactNode;
+  footer?: ReactNode;
   emptyTitle?: string;
   emptyDescription?: string;
 }
@@ -41,11 +42,11 @@ const COLUMNS: readonly DataTableColumn<MaintenanceRequest>[] = [
     key: "asset",
     header: "Asset",
     cell: (row) => (
-      <div className="min-w-36">
+      <div className="min-w-0 sm:min-w-36">
         <div className="font-mono text-xs font-medium">
           {row.assetTagSnapshot}
         </div>
-        <div className="max-w-xs truncate text-xs text-muted-foreground">
+        <div className="max-w-full truncate text-xs text-muted-foreground sm:max-w-xs">
           {row.problemDescription}
         </div>
       </div>
@@ -96,6 +97,7 @@ export function WorkOrdersTableWidget({
   error = null,
   onRetry,
   toolbar,
+  footer,
   emptyTitle = "No workshop requests",
   emptyDescription = "No maintenance requests match the active filters.",
 }: WorkOrdersTableWidgetProps) {
@@ -118,6 +120,7 @@ export function WorkOrdersTableWidget({
           emptyDescription={emptyDescription}
           caption={title}
         />
+        {footer}
       </CardContent>
     </Card>
   );
