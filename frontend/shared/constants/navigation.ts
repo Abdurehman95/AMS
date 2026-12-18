@@ -600,6 +600,10 @@ export function getRouteBreadcrumbLabel(pathname: string): string {
     return "Dashboard";
   }
 
+  if (pathname === `${workspace.href}/profile`) {
+    return `${workspace.title} / My Profile`;
+  }
+
   const allItems = workspace.groups.flatMap((group) => group.items);
 
   // Prefer an exact page match before falling back to prefix matching so a
