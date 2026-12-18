@@ -297,7 +297,7 @@ export function SparePartsManager() {
                 setPage(0);
               }}
             >
-              <SelectTrigger className="w-32">
+              <SelectTrigger className="w-full sm:w-32">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -313,7 +313,7 @@ export function SparePartsManager() {
                 setPage(0);
               }}
               placeholder="Search part code or name..."
-              className="w-56"
+              className="w-full sm:w-56"
             />
           </div>
         </CardHeader>

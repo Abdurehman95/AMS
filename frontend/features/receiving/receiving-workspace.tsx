@@ -427,9 +427,9 @@ export function ReceivingWorkspace() {
                 {draftItems.map((item, idx) => (
                   <div
                     key={idx}
-                    className="grid gap-2 sm:grid-cols-12 sm:items-end"
+                    className="grid gap-2 md:grid-cols-12 md:items-end"
                   >
-                    <div className="sm:col-span-4">
+                    <div className="md:col-span-4">
                       <FormField
                         htmlFor={`item-name-${idx}`}
                         label={idx === 0 ? "Item Name" : ""}
@@ -445,7 +445,7 @@ export function ReceivingWorkspace() {
                         />
                       </FormField>
                     </div>
-                    <div className="sm:col-span-4">
+                    <div className="md:col-span-4">
                       <FormField
                         htmlFor={`item-desc-${idx}`}
                         label={idx === 0 ? "Description" : ""}
@@ -460,7 +460,7 @@ export function ReceivingWorkspace() {
                         />
                       </FormField>
                     </div>
-                    <div className="sm:col-span-2">
+                    <div className="md:col-span-2">
                       <FormField
                         htmlFor={`item-qty-${idx}`}
                         label={idx === 0 ? "Qty" : ""}
@@ -477,7 +477,7 @@ export function ReceivingWorkspace() {
                         />
                       </FormField>
                     </div>
-                    <div className="flex gap-1.5 sm:col-span-2">
+                    <div className="flex gap-1.5 md:col-span-2">
                       <FormField
                         htmlFor={`item-cost-${idx}`}
                         label={idx === 0 ? "Unit Cost" : ""}
@@ -540,7 +540,7 @@ export function ReceivingWorkspace() {
                 setPage(0);
               }}
             >
-              <SelectTrigger className="w-36">
+              <SelectTrigger className="w-full sm:w-36">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -556,7 +556,7 @@ export function ReceivingWorkspace() {
                 setPage(0);
               }}
               placeholder="Search reference or source..."
-              className="w-56"
+              className="w-full sm:w-56"
             />
           </div>
         </CardHeader>

@@ -177,7 +177,7 @@ export function VerificationQueue() {
 
         const isBusy = busyId === row.id;
         return (
-          <div className="space-y-2 min-w-56">
+          <div className="w-full space-y-2 sm:min-w-56">
             <FormField
               htmlFor={`verify-notes-${row.id}`}
               label="Verification / Rejection Notes"
@@ -251,7 +251,7 @@ export function VerificationQueue() {
                 setPage(0);
               }}
             >
-              <SelectTrigger className="w-36">
+              <SelectTrigger className="w-full sm:w-36">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -268,7 +268,7 @@ export function VerificationQueue() {
                 setPage(0);
               }}
               placeholder="Search items..."
-              className="w-56"
+              className="w-full sm:w-56"
             />
           </div>
         </CardHeader>
