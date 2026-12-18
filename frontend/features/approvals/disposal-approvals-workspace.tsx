@@ -149,7 +149,7 @@ export function DisposalApprovalsWorkspace() {
         const busy = busyId === row.id;
 
         return (
-          <div className="space-y-2 min-w-60">
+          <div className="w-full space-y-2 sm:min-w-60">
             <Textarea
               rows={1}
               value={notesById[row.id] ?? ""}
@@ -261,7 +261,7 @@ export function DisposalApprovalsWorkspace() {
             }
             onRetry={() => void pendingQuery.refetch()}
             emptyTitle="No pending disposal approvals"
-            emptyDescription="No disposal requests are waiting for Authorized Manager review."
+            emptyDescription="Disposal requests submitted by an Asset Officer from Asset Disposals (with 'Submit immediately' or submitted from Draft) appear here for manager review."
           />
           <Pagination
             page={pendingPagination.page}

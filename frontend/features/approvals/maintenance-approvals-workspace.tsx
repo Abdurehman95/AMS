@@ -175,7 +175,7 @@ export function MaintenanceApprovalsWorkspace() {
         const busy = busyId === row.id;
 
         return (
-          <div className="space-y-2 min-w-60">
+          <div className="w-full space-y-2 sm:min-w-60">
             <Textarea
               rows={1}
               value={remarksById[row.id] ?? ""}
@@ -266,7 +266,7 @@ export function MaintenanceApprovalsWorkspace() {
             }
             onRetry={() => void pendingQuery.refetch()}
             emptyTitle="No pending major maintenance approvals"
-            emptyDescription="Major maintenance approval requests appear here once submitted from the internal workshop."
+            emptyDescription="Major repair approvals appear here after an Asset Officer assigns a Workshop Technician and the order is submitted for Manager Approval from the Work Order detail workflow."
           />
           <Pagination
             page={page}

@@ -153,7 +153,7 @@ export function TransferApprovalsWorkspace() {
         const busy = busyId === row.id;
 
         return (
-          <div className="space-y-2 min-w-60">
+          <div className="w-full space-y-2 sm:min-w-60">
             <Textarea
               rows={1}
               value={notesById[row.id] ?? ""}
@@ -265,7 +265,7 @@ export function TransferApprovalsWorkspace() {
             }
             onRetry={() => void pendingQuery.refetch()}
             emptyTitle="No pending transfer approvals"
-            emptyDescription="All submitted transfer requests have been decided."
+            emptyDescription="Submitted departmental transfers (from Asset Officer Transfers or Department Custodian Requests after assignment confirmation) appear here for manager authorization."
           />
           <Pagination
             page={pendingPagination.page}
