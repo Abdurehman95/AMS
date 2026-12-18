@@ -638,7 +638,30 @@ export function CustodianRequestsWorkspace({
                 `POST /api/v1/transfers` — asset must have an ACTIVE confirmed assignment and move to another active department.
               </CardDescription>
             </CardHeader>
-            <CardContent>
+            <CardContent className="space-y-4">
+              {confirmedAssignedAssets.length === 0 && !myAssetsQuery.isLoading ? (
+                <div className="space-y-2">
+                  <FeedbackBanner
+                    tone="warning"
+                    title="No confirmed assigned assets ready for transfer"
+                    description={
+                      pendingConfirmCount > 0
+                        ? `You have ${pendingConfirmCount} assignment(s) in PENDING_CONFIRMATION. Confirm custody receipt first before requesting a departmental transfer.`
+                        : "A fixed asset must have an ACTIVE confirmed assignment under your custody before a transfer request can be submitted."
+                    }
+                  />
+                  {pendingConfirmCount > 0 ? (
+                    <div>
+                      <Link
+                        href="/custodian/receipts"
+                        className="inline-flex items-center rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90"
+                      >
+                        Go to Confirm Receipts
+                      </Link>
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
               <form
                 onSubmit={handleSubmitTransfer}
                 className="grid gap-4 md:grid-cols-2"
@@ -647,16 +670,29 @@ export function CustodianRequestsWorkspace({
                   <Select
                     value={transferAssetId}
                     onValueChange={(v) => v && setTransferAssetId(v)}
+                    disabled={confirmedAssignedAssets.length === 0}
                   >
                     <SelectTrigger id="cust-tr-asset">
-                      <SelectValue placeholder="Select assigned asset" />
+                      <SelectValue
+                        placeholder={
+                          confirmedAssignedAssets.length === 0
+                            ? "No confirmed assigned assets available"
+                            : "Select assigned asset"
+                        }
+                      />
                     </SelectTrigger>
                     <SelectContent>
-                      {confirmedAssignedAssets.map((a) => (
-                        <SelectItem key={a.id} value={String(a.id)}>
-                          {a.assetTag} — {a.name} ({a.currentDepartmentCode ?? "Assigned"})
+                      {confirmedAssignedAssets.length === 0 ? (
+                        <SelectItem value="__none__" disabled>
+                          No ACTIVE assigned assets available
                         </SelectItem>
-                      ))}
+                      ) : (
+                        confirmedAssignedAssets.map((a) => (
+                          <SelectItem key={a.id} value={String(a.id)}>
+                            {a.assetTag} — {a.name} ({a.currentDepartmentCode ?? "Assigned"})
+                          </SelectItem>
+                        ))
+                      )}
                     </SelectContent>
                   </Select>
                 </FormField>
@@ -707,7 +743,14 @@ export function CustodianRequestsWorkspace({
                 </FormField>
 
                 <div>
-                  <Button type="submit" disabled={submittingTransfer}>
+                  <Button
+                    type="submit"
+                    disabled={
+                      submittingTransfer ||
+                      confirmedAssignedAssets.length === 0 ||
+                      !transferAssetId
+                    }
+                  >
                     {submittingTransfer ? "Submitting..." : "Submit Transfer Request"}
                   </Button>
                 </div>

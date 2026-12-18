@@ -328,8 +328,8 @@ export function CustodianReceiptsWorkspace() {
         <CardContent className="space-y-4">
           <FeedbackBanner
             tone="info"
-            title="Incoming Transfer Lookup Note"
-            description="Backend transfer list search (/api/v1/transfers) filters custodian accounts by requester subject ID. If an Asset Officer submitted and processed a transfer naming you as destination custodian, look up its Transfer ID below or confirm the pending assignment above."
+            title="Incoming Transfer Lookup"
+            description="Processed transfers addressed to your account appear automatically in the incoming table above. You can also enter a specific Transfer ID below (`GET /api/v1/transfers/{id}`) to inspect and confirm receipt."
           />
 
           <form
@@ -339,7 +339,7 @@ export function CustodianReceiptsWorkspace() {
             <FormField
               htmlFor="lookup-transfer-id"
               label="Transfer ID"
-              className="min-w-52"
+              className="w-full min-w-0 sm:w-auto sm:min-w-52"
             >
               <Input
                 id="lookup-transfer-id"
