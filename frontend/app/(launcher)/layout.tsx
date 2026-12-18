@@ -12,22 +12,22 @@ async function LauncherShell({ children }: { children: ReactNode }) {
     session.user.name ?? session.user.username ?? "Authenticated User";
 
   return (
-    <div className="flex min-h-screen w-full flex-col bg-background text-foreground">
-      <header className="sticky top-0 z-30 flex h-(--header-height) shrink-0 items-center justify-between gap-3 border-b border-border bg-surface px-4 shadow-[0_1px_2px_rgba(37,43,53,0.04)] sm:px-6">
+    <div className="flex min-h-screen w-full flex-col overflow-x-clip bg-background text-foreground">
+      <header className="sticky top-0 z-30 flex min-h-(--header-height) shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border bg-surface px-3 py-1.5 shadow-[0_1px_2px_rgba(37,43,53,0.04)] sm:gap-3 sm:px-6">
         <Link
           href="/workspaces"
-          className="flex items-center gap-2.5 rounded-md font-semibold tracking-tight text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="flex min-w-0 items-center gap-2 rounded-md font-semibold tracking-tight text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:gap-2.5"
         >
-          <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
             <Building2 className="size-4" aria-hidden="true" />
           </span>
-          <span className="text-sm">Asset-ERP</span>
+          <span className="truncate text-sm">Asset-ERP</span>
           <span className="hidden text-xs font-normal text-muted-foreground sm:inline">
             Module Launcher
           </span>
         </Link>
 
-        <div className="flex items-center gap-2 sm:gap-3">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
           <span className="hidden max-w-48 truncate text-sm text-muted-foreground md:inline">
             {displayName}
           </span>
