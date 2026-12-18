@@ -508,3 +508,63 @@ export async function deleteKeycloakRealmRole(name: string): Promise<void> {
   );
 }
 
+export async function updateOwnKeycloakPassword(
+  userId: string,
+  newPassword: string,
+): Promise<void> {
+  assertServerOnly();
+  const cleanUserId = userId.trim();
+  if (!cleanUserId || newPassword.length < 8) {
+    throw new KeycloakAdminError(
+      400,
+      "VALIDATION_ERROR",
+      "Valid user ID and a password of at least 8 characters are required.",
+    );
+  }
+
+  const { token, keycloakUrl, realm } = await fetchAdminToken();
+  await kcJson<void>(
+    `${keycloakUrl}/admin/realms/${encodeURIComponent(realm)}/users/${encodeURIComponent(cleanUserId)}/reset-password`,
+    token,
+    {
+      method: "PUT",
+      body: JSON.stringify({
+        type: "password",
+        value: newPassword,
+        temporary: false,
+      }),
+    },
+  );
+}
+
+export async function updateOwnKeycloakProfile(
+  userId: string,
+  input: { firstName: string; lastName: string; email: string },
+): Promise<void> {
+  assertServerOnly();
+  const cleanUserId = userId.trim();
+  if (!cleanUserId) {
+    throw new KeycloakAdminError(400, "VALIDATION_ERROR", "User ID is required.");
+  }
+  const { token, keycloakUrl, realm } = await fetchAdminToken();
+  const existing = await kcJson<RawKeycloakUser>(
+    `${keycloakUrl}/admin/realms/${encodeURIComponent(realm)}/users/${encodeURIComponent(cleanUserId)}`,
+    token,
+  );
+  await kcJson<void>(
+    `${keycloakUrl}/admin/realms/${encodeURIComponent(realm)}/users/${encodeURIComponent(cleanUserId)}`,
+    token,
+    {
+      method: "PUT",
+      body: JSON.stringify({
+        username: existing.username,
+        firstName: input.firstName.trim(),
+        lastName: input.lastName.trim(),
+        email: input.email.trim(),
+        enabled: existing.enabled ?? true,
+        emailVerified: true,
+      }),
+    },
+  );
+}
+
