@@ -1,6 +1,9 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TransferApprovalsWorkspace } from "@/features/approvals/transfer-approvals-workspace";
+import { AssignmentsWorkspace } from "@/features/asset-assignment/assignments-workspace";
+import { DisposalsWorkspace } from "@/features/asset-disposal/disposals-workspace";
+import { TransfersWorkspace } from "@/features/asset-transfer/transfers-workspace";
 import { canAccessRoute } from "@/features/authentication/utils/roles";
 import { CustodianReceiptsWorkspace } from "@/features/custodian/custodian-receipts-workspace";
 import { MaintenanceRequestDetail } from "@/features/maintenance-work-orders/maintenance-request-detail";
@@ -611,5 +614,185 @@ describe("Module Launcher & Role Workspaces", () => {
     await waitFor(() => {
       expect(confirmReceiptSpy).toHaveBeenCalledWith(77);
     });
+  });
+
+  it("guides Asset Officer cleanly when eligible assets are unregistered or awaiting custodian confirmation", async () => {
+    mockAuthUser(["ASSET_OFFICER"], "sub-officer-1");
+
+    vi.spyOn(assetServiceClient, "listAssets").mockResolvedValue({
+      success: true,
+      timestamp: "2026-12-17T00:00:00Z",
+      message: "ok",
+      correlationId: "cid-4",
+      data: {
+        content: [
+          {
+            id: 1,
+            assetTag: "AST-1",
+            name: "Printer",
+            description: null,
+            categoryId: 1,
+            categoryCode: "IT",
+            categoryName: "IT",
+            receivedItemId: 10,
+            serialNumber: null,
+            model: null,
+            manufacturer: null,
+            acquisitionDate: "2026-12-15",
+            acquisitionCost: 500,
+            currencyCode: "ETB",
+            status: "PENDING_DISPOSAL",
+            currentCondition: "POOR",
+            location: null,
+            notes: null,
+            currentDepartmentId: null,
+            currentDepartmentCode: null,
+            currentCustodianSubjectId: null,
+            version: 1,
+            createdAt: "2026-12-15T00:00:00Z",
+            updatedAt: "2026-12-15T00:00:00Z",
+          },
+        ],
+        page: 0,
+        size: 100,
+        totalElements: 1,
+        totalPages: 1,
+        first: true,
+        last: true,
+      },
+    });
+    vi.spyOn(assetServiceClient, "listReceivedItems").mockResolvedValue({
+      success: true,
+      timestamp: "2026-12-17T00:00:00Z",
+      message: "ok",
+      correlationId: "cid-5",
+      data: {
+        content: [
+          {
+            id: 4,
+            receivingRecordId: 3,
+            receivingReference: "GRN-003",
+            receivingType: "PURCHASE",
+            receivedDate: "2026-12-15",
+            sourceName: "HP",
+            itemName: "hp elite book",
+            description: null,
+            quantity: 1,
+            unitCost: 200,
+            verificationStatus: "VERIFIED",
+            verificationNotes: null,
+            verifiedBy: "sub-store",
+            verifiedAt: "2026-12-15T00:00:00Z",
+            qualificationStatus: "FIXED_ASSET",
+            qualificationNotes: null,
+            qualifiedBy: "sub-officer-1",
+            qualifiedAt: "2026-12-15T00:00:00Z",
+            qualifiedAssetId: null,
+            createdAt: "2026-12-15T00:00:00Z",
+          },
+        ],
+        page: 0,
+        size: 100,
+        totalElements: 1,
+        totalPages: 1,
+        first: true,
+        last: true,
+      },
+    });
+    vi.spyOn(assetServiceClient, "listDepartments").mockResolvedValue({
+      success: true,
+      timestamp: "2026-12-17T00:00:00Z",
+      message: "ok",
+      correlationId: "cid-6",
+      data: {
+        content: [],
+        page: 0,
+        size: 100,
+        totalElements: 0,
+        totalPages: 0,
+        first: true,
+        last: true,
+      },
+    });
+    vi.spyOn(assetServiceClient, "listAssignments").mockResolvedValue({
+      success: true,
+      timestamp: "2026-12-17T00:00:00Z",
+      message: "ok",
+      correlationId: "cid-7",
+      data: {
+        content: [],
+        page: 0,
+        size: 10,
+        totalElements: 1,
+        totalPages: 1,
+        first: true,
+        last: true,
+      },
+    });
+    vi.spyOn(assetServiceClient, "listTransfers").mockResolvedValue({
+      success: true,
+      timestamp: "2026-12-17T00:00:00Z",
+      message: "ok",
+      correlationId: "cid-8",
+      data: {
+        content: [],
+        page: 0,
+        size: 10,
+        totalElements: 0,
+        totalPages: 0,
+        first: true,
+        last: true,
+      },
+    });
+    vi.spyOn(assetServiceClient, "listDisposalRequests").mockResolvedValue({
+      success: true,
+      timestamp: "2026-12-17T00:00:00Z",
+      message: "ok",
+      correlationId: "cid-9",
+      data: {
+        content: [],
+        page: 0,
+        size: 10,
+        totalElements: 0,
+        totalPages: 0,
+        first: true,
+        last: true,
+      },
+    });
+
+    const assignRender = render(
+      <AppProviders>
+        <AssignmentsWorkspace />
+      </AppProviders>,
+    );
+    expect(
+      await screen.findByText(/No REGISTERED or AVAILABLE assets ready for assignment/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/1 verified item\(s\) qualified as FIXED_ASSET/i),
+    ).toBeInTheDocument();
+    assignRender.unmount();
+
+    const transferRender = render(
+      <AppProviders>
+        <TransfersWorkspace />
+      </AppProviders>,
+    );
+    expect(
+      await screen.findByText(/No assets with ACTIVE custody ready to transfer/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/1 asset assignment\(s\) are still PENDING_CONFIRMATION/i),
+    ).toBeInTheDocument();
+    transferRender.unmount();
+
+    render(
+      <AppProviders>
+        <DisposalsWorkspace />
+      </AppProviders>,
+    );
+    expect(
+      await screen.findByText(/No eligible assets available for a new disposal request/i),
+    ).toBeInTheDocument();
   });
 });
