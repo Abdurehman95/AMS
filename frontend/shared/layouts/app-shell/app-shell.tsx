@@ -81,7 +81,7 @@ export function AppShell({
   );
 
   return (
-    <div className="flex min-h-screen w-full overflow-x-hidden bg-background text-foreground">
+    <div className="flex min-h-screen w-full overflow-x-clip bg-background text-foreground">
       <a
         href="#main-content"
         onClick={(event) => {
