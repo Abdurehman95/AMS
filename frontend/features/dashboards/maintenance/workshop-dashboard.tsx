@@ -264,7 +264,7 @@ export function WorkshopDashboard({
                   ordersPagination.resetPage();
                 }}
               >
-                <SelectTrigger aria-label="Filter workshop status" className="w-44">
+                <SelectTrigger aria-label="Filter workshop status" className="w-full sm:w-44">
                   <SelectValue placeholder="All statuses" />
                 </SelectTrigger>
                 <SelectContent>
@@ -284,7 +284,7 @@ export function WorkshopDashboard({
                   ordersPagination.resetPage();
                 }}
               >
-                <SelectTrigger aria-label="Filter priority" className="w-40">
+                <SelectTrigger aria-label="Filter priority" className="w-full sm:w-40">
                   <SelectValue placeholder="All priorities" />
                 </SelectTrigger>
                 <SelectContent>

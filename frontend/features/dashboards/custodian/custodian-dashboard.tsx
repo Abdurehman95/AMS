@@ -1,7 +1,16 @@
 "use client";
 
-import { useMemo } from "react";
-import { AlertTriangle, Boxes, ClipboardCheck, Wrench } from "lucide-react";
+import { useMemo, useState } from "react";
+import Link from "next/link";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  AlertTriangle,
+  Boxes,
+  CheckCircle2,
+  ClipboardCheck,
+  Wrench,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -10,18 +19,23 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import type { AssetAssignment } from "@/entities/assignment/model/assignment.types";
+import type { AssetTransfer } from "@/entities/transfer/model/transfer.types";
+import { assetServiceClient } from "@/services/asset-service";
 import {
   DataTable,
   type DataTableColumn,
 } from "@/shared/components/data-display/data-table";
 import { ResponsiveCardGrid } from "@/shared/components/data-display/responsive-card-grid";
 import { StatusBadge } from "@/shared/components/data-display/status-badge";
+import { FeedbackBanner } from "@/shared/components/feedback/feedback-banner";
+import { ConfirmationDialog } from "@/shared/components/overlays/confirmation-dialog";
 import {
   useAssetsQuery,
   useMaintenanceRequestsQuery,
   useMyPendingAssignmentsQuery,
   useTransfersQuery,
 } from "@/shared/hooks/use-dashboard-queries";
+import { useToast } from "@/shared/providers/ToastProvider";
 import { aggregateAssetConditionDistribution } from "@/shared/utils/dashboard-metrics";
 import { RecentAssetsTableWidget } from "@/widgets/asset-summary";
 import { DistributionChartWidget } from "@/widgets/charts";
@@ -35,6 +49,7 @@ import { WorkOrdersTableWidget } from "@/widgets/maintenance-summary";
 import {
   formatQueryError,
   formatTimestamp,
+  resolveErrorMessage,
 } from "@/features/dashboards/shared/format-error";
 
 interface CustodianDashboardProps {
@@ -76,6 +91,12 @@ const PENDING_CUSTODY_COLUMNS: readonly DataTableColumn<AssetAssignment>[] = [
 export function CustodianDashboard({
   custodianSubjectId,
 }: CustodianDashboardProps) {
+  const queryClient = useQueryClient();
+  const { notify } = useToast();
+  const [busyAssignmentId, setBusyAssignmentId] = useState<number | null>(null);
+  const [busyTransferId, setBusyTransferId] = useState<number | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+
   // Pass custodianSubjectId explicitly so multi-role users also see strictly their own custody items
   const myAssetsQuery = useAssetsQuery({
     custodianSubjectId,
@@ -83,8 +104,93 @@ export function CustodianDashboard({
     size: 100,
   });
   const myPendingQuery = useMyPendingAssignmentsQuery();
-  const transfersQuery = useTransfersQuery({ page: 0, size: 10 });
+  const transfersQuery = useTransfersQuery({ page: 0, size: 20 });
   const maintenanceQuery = useMaintenanceRequestsQuery({ page: 0, size: 30 });
+
+  const handleConfirmAssignment = async (assignment: AssetAssignment) => {
+    setActionError(null);
+    setBusyAssignmentId(assignment.id);
+    try {
+      const res = await assetServiceClient.confirmAssignment(assignment.id);
+      notify({
+        tone: "success",
+        title: "Custody receipt confirmed",
+        description: `${res.data.assetTag} assignment is now ACTIVE under your custody.`,
+      });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["dashboard", "assignments"] }),
+        queryClient.invalidateQueries({ queryKey: ["dashboard", "assets"] }),
+        queryClient.invalidateQueries({ queryKey: ["dashboard", "asset"] }),
+      ]);
+    } catch (err) {
+      const msg = resolveErrorMessage(err);
+      setActionError(msg);
+      notify({
+        tone: "destructive",
+        title: "Receipt confirmation failed",
+        description: msg,
+      });
+    } finally {
+      setBusyAssignmentId(null);
+    }
+  };
+
+  const handleConfirmTransferReceipt = async (transfer: AssetTransfer) => {
+    setActionError(null);
+    setBusyTransferId(transfer.id);
+    try {
+      const res = await assetServiceClient.confirmTransferReceipt(transfer.id);
+      notify({
+        tone: "success",
+        title: "Transfer receipt confirmed",
+        description: `Transfer #${res.data.id} (${res.data.assetTag}) marked RECEIVED under your custody.`,
+      });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["dashboard", "transfers"] }),
+        queryClient.invalidateQueries({ queryKey: ["dashboard", "assignments"] }),
+        queryClient.invalidateQueries({ queryKey: ["dashboard", "assets"] }),
+        queryClient.invalidateQueries({ queryKey: ["dashboard", "asset"] }),
+      ]);
+    } catch (err) {
+      const msg = resolveErrorMessage(err);
+      setActionError(msg);
+      notify({
+        tone: "destructive",
+        title: "Transfer receipt failed",
+        description: msg,
+      });
+    } finally {
+      setBusyTransferId(null);
+    }
+  };
+
+  const pendingCustodyColumns: readonly DataTableColumn<AssetAssignment>[] = [
+    ...PENDING_CUSTODY_COLUMNS,
+    {
+      key: "actions",
+      header: "Actions",
+      cell: (row) => (
+        <ConfirmationDialog
+          title={`Confirm receipt of ${row.assetTag}?`}
+          description={`Accepting custody transitions Assignment #${row.id} to ACTIVE under ${row.departmentCode}.`}
+          confirmLabel="Confirm Receipt"
+          onConfirm={() => void handleConfirmAssignment(row)}
+          trigger={
+            <Button
+              type="button"
+              size="xs"
+              disabled={busyAssignmentId === row.id}
+            >
+              <CheckCircle2 className="size-3.5" aria-hidden="true" />
+              <span>
+                {busyAssignmentId === row.id ? "Confirming..." : "Confirm Receipt"}
+              </span>
+            </Button>
+          }
+        />
+      ),
+    },
+  ];
 
   const myAssets = useMemo(
     () => myAssetsQuery.data?.content ?? [],
@@ -109,6 +215,10 @@ export function CustodianDashboard({
   const pendingConfirmations = useMemo(
     () => myPendingQuery.data ?? [],
     [myPendingQuery.data],
+  );
+  const pendingAssignmentAssetIds = useMemo(
+    () => new Set(pendingConfirmations.map((a) => a.assetId)),
+    [pendingConfirmations],
   );
 
   const inUseCount = myAssets.filter((a) => a.status === "ASSIGNED").length;
@@ -178,6 +288,14 @@ export function CustodianDashboard({
 
       <StatsOverviewGrid items={stats} loading={myAssetsQuery.isLoading} columns={4} />
 
+      {actionError ? (
+        <FeedbackBanner
+          tone="destructive"
+          title="Custodian action failed"
+          description={actionError}
+        />
+      ) : null}
+
       <QuickActionsPanel
         actions={[
           {
@@ -224,7 +342,7 @@ export function CustodianDashboard({
           </CardHeader>
           <CardContent>
             <DataTable
-              columns={PENDING_CUSTODY_COLUMNS}
+              columns={pendingCustodyColumns}
               data={pendingConfirmations}
               rowKey={(item) => item.id}
               loading={myPendingQuery.isLoading}
@@ -274,7 +392,7 @@ export function CustodianDashboard({
                 {myTransfers.slice(0, 5).map((tr) => (
                   <li
                     key={tr.id}
-                    className="flex items-center justify-between rounded-md border px-3 py-2 text-xs"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2 text-xs"
                   >
                     <div>
                       <span className="font-mono font-semibold">{tr.assetTag}</span>{" "}
@@ -282,10 +400,35 @@ export function CustodianDashboard({
                         ({tr.fromDepartmentCode} → {tr.toDepartmentCode})
                       </span>
                     </div>
-                    <StatusBadge
-                      label={tr.status.replaceAll("_", " ")}
-                      tone="info"
-                    />
+                    <div className="flex flex-wrap items-center gap-2">
+                      <StatusBadge
+                        label={tr.status.replaceAll("_", " ")}
+                        tone={tr.status === "PROCESSED" ? "warning" : "info"}
+                      />
+                      {tr.status === "PROCESSED" &&
+                      tr.toCustodianSubjectId === custodianSubjectId ? (
+                        <ConfirmationDialog
+                          title={`Confirm transfer receipt for ${tr.assetTag}?`}
+                          description={`Accepting Transfer #${tr.id} activates custody in ${tr.toDepartmentCode}.`}
+                          confirmLabel="Confirm Transfer Receipt"
+                          onConfirm={() => void handleConfirmTransferReceipt(tr)}
+                          trigger={
+                            <Button
+                              type="button"
+                              size="xs"
+                              disabled={busyTransferId === tr.id}
+                            >
+                              <CheckCircle2 className="size-3.5" aria-hidden="true" />
+                              <span>
+                                {busyTransferId === tr.id
+                                  ? "Confirming..."
+                                  : "Confirm Receipt"}
+                              </span>
+                            </Button>
+                          }
+                        />
+                      ) : null}
+                    </div>
                   </li>
                 ))}
               </ul>
@@ -303,6 +446,39 @@ export function CustodianDashboard({
         onRetry={() => void myAssetsQuery.refetch()}
         emptyTitle="No assigned assets"
         emptyDescription="No fixed assets are currently assigned to your custody."
+        renderRowActions={(row) => {
+          const isPendingConfirm = pendingAssignmentAssetIds.has(row.id);
+          const canMaintenance = ["REGISTERED", "AVAILABLE", "ASSIGNED"].includes(
+            row.status,
+          );
+          const canTransfer = row.status === "ASSIGNED" && !isPendingConfirm;
+          return (
+            <div className="flex flex-wrap gap-1.5">
+              <Link
+                href={`/custodian/assets/${row.id}`}
+                className="inline-flex items-center rounded-md border bg-background px-2 py-1 text-xs font-medium hover:bg-accent"
+              >
+                Open
+              </Link>
+              {canMaintenance ? (
+                <Link
+                  href={`/custodian/requests?assetId=${row.id}&tab=issue`}
+                  className="inline-flex items-center rounded-md bg-primary px-2 py-1 text-xs font-medium text-primary-foreground hover:bg-primary/90"
+                >
+                  Report Issue
+                </Link>
+              ) : null}
+              {canTransfer ? (
+                <Link
+                  href={`/custodian/requests?assetId=${row.id}&tab=transfer`}
+                  className="inline-flex items-center rounded-md border border-primary/40 bg-surface px-2 py-1 text-xs font-medium text-primary hover:bg-muted"
+                >
+                  Request Transfer
+                </Link>
+              ) : null}
+            </div>
+          );
+        }}
       />
 
       <div id="maintenance" className="scroll-mt-20">

@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import Link from "next/link";
 import {
   Archive,
   ArrowLeftRight,
@@ -197,6 +198,7 @@ export function ManagerDashboard() {
       requestedAt: formatTimestamp(t.requestedAt),
       status: t.status,
       actionNote: "Review & decide in Transfer Approvals",
+      href: "/manager/transfers",
     }));
 
     const maintenance = (pendingMaintApprovalsQuery.data?.content ?? []).map(
@@ -208,6 +210,7 @@ export function ManagerDashboard() {
         requestedAt: formatTimestamp(m.requestedAt),
         status: m.approvalStatus,
         actionNote: "Review diagnosis & decide in Maintenance Approvals",
+        href: "/manager/maintenance",
       }),
     );
 
@@ -220,6 +223,7 @@ export function ManagerDashboard() {
         requestedAt: d.requestedDate,
         status: d.status,
         actionNote: "Review & decide in Disposal Approvals",
+        href: "/manager/disposals",
       }),
     );
 
@@ -322,11 +326,19 @@ export function ManagerDashboard() {
 
         <TabsContent value="transfers">
           <Card>
-            <CardHeader>
-              <CardTitle>Recent Asset Transfers</CardTitle>
-              <CardDescription>
-                Inter-departmental transfer requests from /api/v1/transfers.
-              </CardDescription>
+            <CardHeader className="gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <CardTitle>Recent Asset Transfers</CardTitle>
+                <CardDescription>
+                  Inter-departmental transfer requests from /api/v1/transfers.
+                </CardDescription>
+              </div>
+              <Link
+                href="/manager/transfers"
+                className="text-xs font-medium text-primary hover:underline"
+              >
+                Open Transfer Approvals →
+              </Link>
             </CardHeader>
             <CardContent>
               <DataTable
@@ -355,11 +367,19 @@ export function ManagerDashboard() {
 
         <TabsContent value="disposals">
           <Card>
-            <CardHeader>
-              <CardTitle>Recent Disposal Requests</CardTitle>
-              <CardDescription>
-                Retirement & disposal requests from /api/v1/disposals/requests.
-              </CardDescription>
+            <CardHeader className="gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <CardTitle>Recent Disposal Requests</CardTitle>
+                <CardDescription>
+                  Retirement & disposal requests from /api/v1/disposals/requests.
+                </CardDescription>
+              </div>
+              <Link
+                href="/manager/disposals"
+                className="text-xs font-medium text-primary hover:underline"
+              >
+                Open Disposal Approvals →
+              </Link>
             </CardHeader>
             <CardContent>
               <DataTable
