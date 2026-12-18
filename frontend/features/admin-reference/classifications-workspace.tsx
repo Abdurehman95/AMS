@@ -316,7 +316,7 @@ export function ClassificationsWorkspace() {
                 setPage(0);
               }}
               placeholder="Search classifications..."
-              className="w-56"
+              className="w-full sm:w-56"
             />
           </div>
         </CardHeader>

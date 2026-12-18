@@ -339,7 +339,7 @@ export function AuditOversightExplorer() {
               <FormField
                 htmlFor="user-audit-id"
                 label="Keycloak Subject ID (`sub`)"
-                className="min-w-64 flex-1"
+                className="w-full min-w-0 flex-1 sm:min-w-64"
               >
                 <Input
                   id="user-audit-id"
