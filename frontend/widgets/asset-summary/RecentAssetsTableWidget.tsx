@@ -27,6 +27,7 @@ interface RecentAssetsTableWidgetProps {
   toolbar?: ReactNode;
   emptyTitle?: string;
   emptyDescription?: string;
+  renderRowActions?: (asset: Asset) => ReactNode;
 }
 
 const COLUMNS: readonly DataTableColumn<Asset>[] = [
@@ -88,7 +89,19 @@ export function RecentAssetsTableWidget({
   toolbar,
   emptyTitle = "No assets found",
   emptyDescription = "No asset records match the current filters.",
+  renderRowActions,
 }: RecentAssetsTableWidgetProps) {
+  const effectiveColumns: readonly DataTableColumn<Asset>[] = renderRowActions
+    ? [
+        ...COLUMNS,
+        {
+          key: "actions",
+          header: "Actions",
+          cell: renderRowActions,
+        },
+      ]
+    : COLUMNS;
+
   return (
     <Card>
       <CardHeader>
@@ -98,7 +111,7 @@ export function RecentAssetsTableWidget({
       <CardContent className="space-y-4">
         {toolbar}
         <DataTable
-          columns={COLUMNS}
+          columns={effectiveColumns}
           data={assets}
           rowKey={(row) => row.id}
           loading={loading}
