@@ -480,7 +480,39 @@ describe("P3 seven role-specific dashboards (data, empty, and error states)", ()
     expect(screen.getByText(/AST-100 \(ICT → FIN\)/)).toBeInTheDocument();
   });
 
-  it("renders read-only AUDITOR dashboard with audit stream and report history", async () => {
+  it("renders read-only AUDITOR dashboard with audit stream, report history, and working pagination", async () => {
+    const auditLogsSpy = vi
+      .spyOn(reportingServiceClient, "listAuditLogs")
+      .mockResolvedValue({
+        success: true,
+        message: "ok",
+        timestamp: "2026-12-14T12:00:00Z",
+        correlationId: "test-corr",
+        data: {
+          content: [
+            {
+              id: 71,
+              eventId: "evt-71",
+              serviceName: "asset-service",
+              entityType: "ASSET",
+              entityId: "1",
+              action: "REGISTER_ASSET",
+              performedBySubjectId: "officer-1",
+              eventTimestamp: "2026-12-01T11:00:00Z",
+              correlationId: "corr-71",
+              result: "SUCCESS",
+              details: {},
+            },
+          ],
+          page: 0,
+          size: 10,
+          totalElements: 25,
+          totalPages: 3,
+          first: true,
+          last: false,
+        },
+      });
+
     render(
       <AppProviders>
         <AuditorDashboard />
@@ -491,6 +523,16 @@ describe("P3 seven role-specific dashboards (data, empty, and error states)", ()
       expect(screen.getByText("REGISTER_ASSET")).toBeInTheDocument();
     });
     expect(screen.getByText("RPT-2026-81")).toBeInTheDocument();
+    expect(screen.getByText(/25 audit events/i)).toBeInTheDocument();
+
+    const nextButtons = screen.getAllByRole("button", { name: /Next page/i });
+    fireEvent.click(nextButtons[0]);
+
+    await waitFor(() => {
+      expect(auditLogsSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ page: 1, size: 10 }),
+      );
+    });
   });
 
   it("renders explicit API error and retry states when backend services fail", async () => {
