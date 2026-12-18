@@ -87,7 +87,27 @@ export function AdminDashboard({ currentDateLabel }: AdminDashboardProps) {
   const departmentsQuery = useDepartmentsQuery({ page: 0, size: 100 });
   const employeesQuery = useEmployeesQuery({ page: 0, size: 100 });
   const categoriesQuery = useCategoriesQuery({ page: 0, size: 100 });
-  const assetsQuery = useAssetsQuery({ page: 0, size: 200 });
+  const assetsQuery = useAssetsQuery({ page: 0, size: 100 });
+  const extraAssetsQuery = useQuery({
+    queryKey: [
+      "admin",
+      "dashboard",
+      "assets-extra-pages",
+      assetsQuery.data?.totalPages ?? 1,
+    ],
+    queryFn: async () => {
+      const totalPages = Math.min(assetsQuery.data?.totalPages ?? 1, 10);
+      const { assetServiceClient } = await import("@/services/asset-service");
+      const pages = await Promise.all(
+        Array.from({ length: Math.max(0, totalPages - 1) }, (_, idx) =>
+          assetServiceClient.listAssets({ page: idx + 1, size: 100 }),
+        ),
+      );
+      return pages.flatMap((res) => res.data.content ?? []);
+    },
+    enabled: (assetsQuery.data?.totalPages ?? 1) > 1,
+    staleTime: 60_000,
+  });
   const assignmentsQuery = useAssignmentsQuery({ page: 0, size: 100 });
   const maintenanceQuery = useMaintenanceRequestsQuery({ page: 0, size: 100 });
   const transfersQuery = useTransfersQuery({ page: 0, size: 100 });
@@ -127,8 +147,11 @@ export function AdminDashboard({ currentDateLabel }: AdminDashboardProps) {
     [categoriesQuery.data],
   );
   const allAssets = useMemo(
-    () => assetsQuery.data?.content ?? [],
-    [assetsQuery.data],
+    () => [
+      ...(assetsQuery.data?.content ?? []),
+      ...(extraAssetsQuery.data ?? []),
+    ],
+    [assetsQuery.data, extraAssetsQuery.data],
   );
   const allAssignments = useMemo(
     () => assignmentsQuery.data?.content ?? [],
@@ -323,16 +346,14 @@ export function AdminDashboard({ currentDateLabel }: AdminDashboardProps) {
       transfersRejected: allTransfers.filter((t) => t.status === "REJECTED")
         .length,
       disposalsPending: pendingDisposalsCount,
-      disposalsCompleted:
-        allDisposals.filter((d) => d.status === "COMPLETED").length ||
-        (summaryQuery.data?.totalDisposals ?? 0),
+      disposalsCompleted: allDisposals.filter((d) => d.status === "COMPLETED")
+        .length,
     }),
     [
       allAssignments,
       allDisposals,
       allTransfers,
       pendingDisposalsCount,
-      summaryQuery.data?.totalDisposals,
       totalAssetsCount,
     ],
   );
@@ -521,7 +542,7 @@ export function AdminDashboard({ currentDateLabel }: AdminDashboardProps) {
             title="Assets by Category"
             description={`${categories.length} configured categories across registered assets.`}
             data={categoryDist}
-            variant="bar"
+            variant="analytics-bar"
             showPercentages
             activeKey={chartFilter?.kind === "category" ? chartFilter.value : null}
             onSelectItem={(item) => toggleChartFilter("category", item)}
@@ -563,7 +584,7 @@ export function AdminDashboard({ currentDateLabel }: AdminDashboardProps) {
             title="Assets by Department"
             description="Asset distribution across organizational departments."
             data={departmentAssetDist}
-            variant="bar"
+            variant="analytics-bar"
             showPercentages
             activeKey={
               chartFilter?.kind === "department" ? chartFilter.value : null
