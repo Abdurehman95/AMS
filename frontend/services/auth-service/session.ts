@@ -75,6 +75,7 @@ export async function requireAuthorizedRoles(
 
 export interface ServerAccessTokenResult {
   accessToken: string | null;
+  jwt?: JWT | null;
   refreshedJwt: JWT | null;
   expired: boolean;
 }
@@ -97,12 +98,13 @@ export async function resolveServerAccessToken(
   });
 
   if (!token || !token.sub || token.error === "RefreshAccessTokenError") {
-    return { accessToken: null, refreshedJwt: null, expired: true };
+    return { accessToken: null, jwt: null, refreshedJwt: null, expired: true };
   }
 
   if (!isAccessTokenExpiringSoon(token.expiresAt) && token.accessToken) {
     return {
       accessToken: token.accessToken,
+      jwt: token,
       refreshedJwt: null,
       expired: false,
     };
@@ -110,11 +112,12 @@ export async function resolveServerAccessToken(
 
   const refreshed = await refreshKeycloakAccessToken(token);
   if (refreshed.error === "RefreshAccessTokenError" || !refreshed.accessToken) {
-    return { accessToken: null, refreshedJwt: null, expired: true };
+    return { accessToken: null, jwt: null, refreshedJwt: null, expired: true };
   }
 
   return {
     accessToken: refreshed.accessToken,
+    jwt: refreshed,
     refreshedJwt: refreshed,
     expired: false,
   };
@@ -134,16 +137,17 @@ export async function forceRefreshServerAccessToken(
   });
 
   if (!token || !token.refreshToken) {
-    return { accessToken: null, refreshedJwt: null, expired: true };
+    return { accessToken: null, jwt: null, refreshedJwt: null, expired: true };
   }
 
   const refreshed = await refreshKeycloakAccessToken(token);
   if (refreshed.error === "RefreshAccessTokenError" || !refreshed.accessToken) {
-    return { accessToken: null, refreshedJwt: null, expired: true };
+    return { accessToken: null, jwt: null, refreshedJwt: null, expired: true };
   }
 
   return {
     accessToken: refreshed.accessToken,
+    jwt: refreshed,
     refreshedJwt: refreshed,
     expired: false,
   };
