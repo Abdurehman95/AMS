@@ -69,6 +69,19 @@ public class LocalFileDocumentStorage implements DocumentStorage {
         return new FileSystemResource(target);
     }
 
+    @Override
+    public void deleteIfExists(String storageKey) {
+        if (storageKey == null || storageKey.isBlank()) {
+            return;
+        }
+        try {
+            Path target = resolveSafePath(storageKey);
+            Files.deleteIfExists(target);
+        } catch (IOException ex) {
+            log.warn("Failed to remove stored file for storageKey={}: {}", storageKey, ex.getMessage());
+        }
+    }
+
     private Path resolveSafePath(String storageKey) {
         Path resolved = rootDirectory.resolve(storageKey).normalize();
         if (!resolved.startsWith(rootDirectory)) {

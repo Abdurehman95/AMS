@@ -12,6 +12,9 @@ public interface DocumentStorage {
 
     Resource load(String storageKey);
 
+    default void deleteIfExists(String storageKey) {
+    }
+
     record StoredFile(String storageKey, long sizeBytes, String checksumSha256) {
     }
 }
