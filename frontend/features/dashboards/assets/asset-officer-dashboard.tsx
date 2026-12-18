@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import {
   Archive,
   Boxes,
@@ -37,6 +38,7 @@ import {
   useAssetsQuery,
   useAssignmentsQuery,
   useDisposalRequestsQuery,
+  useMaintenanceRequestsQuery,
   useTransfersQuery,
 } from "@/shared/hooks/use-dashboard-queries";
 import {
@@ -153,6 +155,11 @@ export function AssetOfficerDashboard() {
   const assignmentsQuery = useAssignmentsQuery({ page: 0, size: 6 });
   const transfersQuery = useTransfersQuery({ page: 0, size: 6 });
   const disposalsQuery = useDisposalRequestsQuery({ page: 0, size: 6 });
+  const pendingMaintRequestsQuery = useMaintenanceRequestsQuery({
+    status: "REQUESTED",
+    page: 0,
+    size: 6,
+  });
 
   const allAssets = useMemo(
     () => allAssetsQuery.data?.content ?? [],
@@ -227,7 +234,7 @@ export function AssetOfficerDashboard() {
           title="Assets by Category"
           description="Distribution across registered asset categories."
           data={aggregateAssetCategoryDistribution(allAssets)}
-          variant="bar"
+          variant="analytics-bar"
           loading={allAssetsQuery.isLoading}
           error={formatQueryError(allAssetsQuery.error)}
           onRetry={() => void allAssetsQuery.refetch()}
@@ -279,7 +286,7 @@ export function AssetOfficerDashboard() {
                 setStatusFilter((value ?? "ALL") as "ALL" | AssetStatus)
               }
             >
-              <SelectTrigger aria-label="Filter assets by status" className="w-48">
+              <SelectTrigger aria-label="Filter assets by status" className="w-full sm:w-48">
                 <SelectValue placeholder="All statuses" />
               </SelectTrigger>
               <SelectContent>
@@ -349,6 +356,56 @@ export function AssetOfficerDashboard() {
           </CardContent>
         </Card>
       </ResponsiveCardGrid>
+
+      {(pendingMaintRequestsQuery.data?.content?.length ?? 0) > 0 ? (
+        <Card className="border-brand-orange/40">
+          <CardHeader className="gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <Wrench className="size-4 text-brand-orange-text" aria-hidden="true" />
+                <span>
+                  Maintenance Requests Awaiting Technician Assignment (
+                  {pendingMaintRequestsQuery.data?.totalElements ?? 0})
+                </span>
+              </CardTitle>
+              <CardDescription>
+                Custodian-reported defects in `REQUESTED` status waiting for internal Workshop Technician assignment.
+              </CardDescription>
+            </div>
+            <Link
+              href="/maintenance/orders"
+              className="inline-flex items-center rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90"
+            >
+              Open Workshop Orders
+            </Link>
+          </CardHeader>
+          <CardContent>
+            <ul className="space-y-2">
+              {(pendingMaintRequestsQuery.data?.content ?? []).map((req) => (
+                <li
+                  key={req.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="font-mono font-semibold text-foreground">
+                      {req.requestReference} · {req.assetTagSnapshot}
+                    </p>
+                    <p className="truncate text-muted-foreground">
+                      {req.problemDescription}
+                    </p>
+                  </div>
+                  <Link
+                    href={`/maintenance/${req.id}`}
+                    className="inline-flex items-center rounded-md border bg-surface px-2.5 py-1 font-medium text-primary hover:bg-accent"
+                  >
+                    Assign Technician →
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      ) : null}
 
       <QuickActionsPanel
         actions={[
