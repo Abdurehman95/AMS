@@ -20,8 +20,10 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import type { AssetCondition } from "@/entities/asset/model/asset.types";
 import type {
   ReceivedItem,
+  ReceivedItemType,
   ReceivingRecord,
   ReceivingType,
 } from "@/entities/receiving/model/receiving.types";
@@ -52,17 +54,35 @@ import {
 import { useToast } from "@/shared/providers/ToastProvider";
 
 interface ItemDraft {
+  itemType: ReceivedItemType;
   itemName: string;
   description: string;
   quantity: string;
   unitCost: string;
+  manufacturer: string;
+  model: string;
+  serialNumber: string;
+  itemCondition: "" | AssetCondition;
+  softwarePublisher: string;
+  licenseType: string;
+  licensingModel: string;
+  licenseAgreementRef: string;
 }
 
 const INITIAL_ITEM_DRAFT: ItemDraft = {
+  itemType: "HARDWARE",
   itemName: "",
   description: "",
   quantity: "1",
   unitCost: "",
+  manufacturer: "",
+  model: "",
+  serialNumber: "",
+  itemCondition: "NEW",
+  softwarePublisher: "",
+  licenseType: "SUBSCRIPTION",
+  licensingModel: "NAMED_USER",
+  licenseAgreementRef: "",
 };
 
 export function ReceivingWorkspace() {
@@ -128,12 +148,34 @@ export function ReceivingWorkspace() {
     const validItems = draftItems
       .filter((row) => row.itemName.trim().length > 0)
       .map((row) => ({
+        itemType: row.itemType,
         itemName: row.itemName.trim(),
         description: row.description.trim() || undefined,
         quantity: Math.max(1, Number.parseInt(row.quantity || "1", 10) || 1),
         unitCost:
           row.unitCost.trim() !== ""
             ? Number.parseFloat(row.unitCost)
+            : undefined,
+        manufacturer:
+          row.itemType === "HARDWARE" ? row.manufacturer.trim() || undefined : undefined,
+        model: row.itemType === "HARDWARE" ? row.model.trim() || undefined : undefined,
+        serialNumber:
+          row.itemType === "HARDWARE" ? row.serialNumber.trim() || undefined : undefined,
+        itemCondition:
+          row.itemType === "HARDWARE" && row.itemCondition
+            ? row.itemCondition
+            : undefined,
+        softwarePublisher:
+          row.itemType === "SOFTWARE"
+            ? row.softwarePublisher.trim() || undefined
+            : undefined,
+        licenseType:
+          row.itemType === "SOFTWARE" ? row.licenseType || undefined : undefined,
+        licensingModel:
+          row.itemType === "SOFTWARE" ? row.licensingModel || undefined : undefined,
+        licenseAgreementRef:
+          row.itemType === "SOFTWARE"
+            ? row.licenseAgreementRef.trim() || undefined
             : undefined,
       }));
 
@@ -188,12 +230,45 @@ export function ReceivingWorkspace() {
     try {
       await assetServiceClient.addReceivedItem({
         receivingRecordId: selectedRecordId,
+        itemType: extraItem.itemType,
         itemName: extraItem.itemName.trim(),
         description: extraItem.description.trim() || undefined,
         quantity: Math.max(1, Number.parseInt(extraItem.quantity || "1", 10) || 1),
         unitCost:
           extraItem.unitCost.trim() !== ""
             ? Number.parseFloat(extraItem.unitCost)
+            : undefined,
+        manufacturer:
+          extraItem.itemType === "HARDWARE"
+            ? extraItem.manufacturer.trim() || undefined
+            : undefined,
+        model:
+          extraItem.itemType === "HARDWARE"
+            ? extraItem.model.trim() || undefined
+            : undefined,
+        serialNumber:
+          extraItem.itemType === "HARDWARE"
+            ? extraItem.serialNumber.trim() || undefined
+            : undefined,
+        itemCondition:
+          extraItem.itemType === "HARDWARE" && extraItem.itemCondition
+            ? extraItem.itemCondition
+            : undefined,
+        softwarePublisher:
+          extraItem.itemType === "SOFTWARE"
+            ? extraItem.softwarePublisher.trim() || undefined
+            : undefined,
+        licenseType:
+          extraItem.itemType === "SOFTWARE"
+            ? extraItem.licenseType || undefined
+            : undefined,
+        licensingModel:
+          extraItem.itemType === "SOFTWARE"
+            ? extraItem.licensingModel || undefined
+            : undefined,
+        licenseAgreementRef:
+          extraItem.itemType === "SOFTWARE"
+            ? extraItem.licenseAgreementRef.trim() || undefined
             : undefined,
       });
       setExtraItem({ ...INITIAL_ITEM_DRAFT });
@@ -427,91 +502,229 @@ export function ReceivingWorkspace() {
                 {draftItems.map((item, idx) => (
                   <div
                     key={idx}
-                    className="grid gap-2 md:grid-cols-12 md:items-end"
+                    className="space-y-2 rounded-md border bg-muted/20 p-2.5"
                   >
-                    <div className="md:col-span-4">
-                      <FormField
-                        htmlFor={`item-name-${idx}`}
-                        label={idx === 0 ? "Item Name" : ""}
-                      >
-                        <Input
-                          id={`item-name-${idx}`}
-                          value={item.itemName}
-                          onChange={(e) =>
-                            handleDraftItemChange(idx, "itemName", e.target.value)
-                          }
-                          placeholder="ThinkPad T14 Gen 5"
-                          required={idx === 0}
-                        />
-                      </FormField>
-                    </div>
-                    <div className="md:col-span-4">
-                      <FormField
-                        htmlFor={`item-desc-${idx}`}
-                        label={idx === 0 ? "Description" : ""}
-                      >
-                        <Input
-                          id={`item-desc-${idx}`}
-                          value={item.description}
-                          onChange={(e) =>
-                            handleDraftItemChange(idx, "description", e.target.value)
-                          }
-                          placeholder="Spec or packaging note"
-                        />
-                      </FormField>
-                    </div>
-                    <div className="md:col-span-2">
-                      <FormField
-                        htmlFor={`item-qty-${idx}`}
-                        label={idx === 0 ? "Qty" : ""}
-                      >
-                        <Input
-                          id={`item-qty-${idx}`}
-                          type="number"
-                          min={1}
-                          value={item.quantity}
-                          onChange={(e) =>
-                            handleDraftItemChange(idx, "quantity", e.target.value)
-                          }
-                          required
-                        />
-                      </FormField>
-                    </div>
-                    <div className="flex gap-1.5 md:col-span-2">
-                      <FormField
-                        htmlFor={`item-cost-${idx}`}
-                        label={idx === 0 ? "Unit Cost" : ""}
-                        className="flex-1"
-                      >
-                        <Input
-                          id={`item-cost-${idx}`}
-                          type="number"
-                          min={0}
-                          step="0.01"
-                          value={item.unitCost}
-                          onChange={(e) =>
-                            handleDraftItemChange(idx, "unitCost", e.target.value)
-                          }
-                          placeholder="0.00"
-                        />
-                      </FormField>
-                      {draftItems.length > 1 ? (
-                        <Button
-                          type="button"
-                          size="icon-sm"
-                          variant="ghost"
-                          className="self-end text-destructive"
-                          aria-label="Remove item row"
-                          onClick={() =>
-                            setDraftItems((prev) =>
-                              prev.filter((_, i) => i !== idx),
-                            )
-                          }
+                    <div className="grid gap-2 md:grid-cols-12 md:items-end">
+                      <div className="md:col-span-2">
+                        <FormField
+                          htmlFor={`item-type-${idx}`}
+                          label="Intake Type"
                         >
-                          <Trash2 className="size-3.5" aria-hidden="true" />
-                        </Button>
-                      ) : null}
+                          <Select
+                            value={item.itemType}
+                            onValueChange={(v) =>
+                              v && handleDraftItemChange(idx, "itemType", v)
+                            }
+                          >
+                            <SelectTrigger id={`item-type-${idx}`}>
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="HARDWARE">IT Hardware</SelectItem>
+                              <SelectItem value="SOFTWARE">Software License</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </FormField>
+                      </div>
+                      <div className="md:col-span-4">
+                        <FormField
+                          htmlFor={`item-name-${idx}`}
+                          label={item.itemType === "SOFTWARE" ? "License / Suite Name" : "Item Name"}
+                        >
+                          <Input
+                            id={`item-name-${idx}`}
+                            value={item.itemName}
+                            onChange={(e) =>
+                              handleDraftItemChange(idx, "itemName", e.target.value)
+                            }
+                            placeholder={
+                              item.itemType === "SOFTWARE"
+                                ? "Microsoft 365 E3 Pack"
+                                : "ThinkPad T14 Gen 5"
+                            }
+                            required={idx === 0}
+                          />
+                        </FormField>
+                      </div>
+                      <div className="md:col-span-3">
+                        <FormField
+                          htmlFor={`item-desc-${idx}`}
+                          label="Description"
+                        >
+                          <Input
+                            id={`item-desc-${idx}`}
+                            value={item.description}
+                            onChange={(e) =>
+                              handleDraftItemChange(idx, "description", e.target.value)
+                            }
+                            placeholder="Spec or license note"
+                          />
+                        </FormField>
+                      </div>
+                      <div className="md:col-span-1">
+                        <FormField
+                          htmlFor={`item-qty-${idx}`}
+                          label="Qty"
+                        >
+                          <Input
+                            id={`item-qty-${idx}`}
+                            type="number"
+                            min={1}
+                            value={item.quantity}
+                            onChange={(e) =>
+                              handleDraftItemChange(idx, "quantity", e.target.value)
+                            }
+                            required
+                          />
+                        </FormField>
+                      </div>
+                      <div className="flex gap-1.5 md:col-span-2">
+                        <FormField
+                          htmlFor={`item-cost-${idx}`}
+                          label="Unit Cost"
+                          className="flex-1"
+                        >
+                          <Input
+                            id={`item-cost-${idx}`}
+                            type="number"
+                            min={0}
+                            step="0.01"
+                            value={item.unitCost}
+                            onChange={(e) =>
+                              handleDraftItemChange(idx, "unitCost", e.target.value)
+                            }
+                            placeholder="0.00"
+                          />
+                        </FormField>
+                        {draftItems.length > 1 ? (
+                          <Button
+                            type="button"
+                            size="icon-sm"
+                            variant="ghost"
+                            className="self-end text-destructive"
+                            aria-label="Remove item row"
+                            onClick={() =>
+                              setDraftItems((prev) =>
+                                prev.filter((_, i) => i !== idx),
+                              )
+                            }
+                          >
+                            <Trash2 className="size-3.5" aria-hidden="true" />
+                          </Button>
+                        ) : null}
+                      </div>
                     </div>
+
+                    {item.itemType === "HARDWARE" ? (
+                      <div className="grid gap-2 md:grid-cols-4">
+                        <FormField htmlFor={`item-mfg-${idx}`} label="Manufacturer">
+                          <Input
+                            id={`item-mfg-${idx}`}
+                            value={item.manufacturer}
+                            onChange={(e) =>
+                              handleDraftItemChange(idx, "manufacturer", e.target.value)
+                            }
+                            placeholder="Dell / Lenovo / Cisco"
+                          />
+                        </FormField>
+                        <FormField htmlFor={`item-model-${idx}`} label="Model">
+                          <Input
+                            id={`item-model-${idx}`}
+                            value={item.model}
+                            onChange={(e) =>
+                              handleDraftItemChange(idx, "model", e.target.value)
+                            }
+                            placeholder="Latitude 7450"
+                          />
+                        </FormField>
+                        <FormField htmlFor={`item-sn-${idx}`} label="Serial Number">
+                          <Input
+                            id={`item-sn-${idx}`}
+                            value={item.serialNumber}
+                            onChange={(e) =>
+                              handleDraftItemChange(idx, "serialNumber", e.target.value)
+                            }
+                            placeholder="SN-001"
+                          />
+                        </FormField>
+                        <FormField htmlFor={`item-cond-${idx}`} label="Intake Condition">
+                          <Select
+                            value={item.itemCondition || "NEW"}
+                            onValueChange={(v) =>
+                              v && handleDraftItemChange(idx, "itemCondition", v)
+                            }
+                          >
+                            <SelectTrigger id={`item-cond-${idx}`}>
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="NEW">NEW</SelectItem>
+                              <SelectItem value="GOOD">GOOD</SelectItem>
+                              <SelectItem value="FAIR">FAIR</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </FormField>
+                      </div>
+                    ) : (
+                      <div className="grid gap-2 md:grid-cols-4">
+                        <FormField htmlFor={`item-pub-${idx}`} label="Software Publisher">
+                          <Input
+                            id={`item-pub-${idx}`}
+                            value={item.softwarePublisher}
+                            onChange={(e) =>
+                              handleDraftItemChange(idx, "softwarePublisher", e.target.value)
+                            }
+                            placeholder="Microsoft / JetBrains / Adobe"
+                          />
+                        </FormField>
+                        <FormField htmlFor={`item-ltype-${idx}`} label="License Type">
+                          <Select
+                            value={item.licenseType || "SUBSCRIPTION"}
+                            onValueChange={(v) =>
+                              v && handleDraftItemChange(idx, "licenseType", v)
+                            }
+                          >
+                            <SelectTrigger id={`item-ltype-${idx}`}>
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="PER_USER">PER_USER</SelectItem>
+                              <SelectItem value="PER_DEVICE">PER_DEVICE</SelectItem>
+                              <SelectItem value="SUBSCRIPTION">SUBSCRIPTION</SelectItem>
+                              <SelectItem value="PERPETUAL">PERPETUAL</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </FormField>
+                        <FormField htmlFor={`item-lmod-${idx}`} label="Licensing Model">
+                          <Select
+                            value={item.licensingModel || "NAMED_USER"}
+                            onValueChange={(v) =>
+                              v && handleDraftItemChange(idx, "licensingModel", v)
+                            }
+                          >
+                            <SelectTrigger id={`item-lmod-${idx}`}>
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="NAMED_USER">NAMED_USER</SelectItem>
+                              <SelectItem value="CONCURRENT">CONCURRENT</SelectItem>
+                              <SelectItem value="DEVICE">DEVICE</SelectItem>
+                              <SelectItem value="ENTERPRISE">ENTERPRISE</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </FormField>
+                        <FormField htmlFor={`item-lagree-${idx}`} label="Agreement / Contract Ref">
+                          <Input
+                            id={`item-lagree-${idx}`}
+                            value={item.licenseAgreementRef}
+                            onChange={(e) =>
+                              handleDraftItemChange(idx, "licenseAgreementRef", e.target.value)
+                            }
+                            placeholder="EA-MS-2026"
+                          />
+                        </FormField>
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
