@@ -1,8 +1,9 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Ban, Building2, Edit3, Eye, Plus } from "lucide-react";
+import Link from "next/link";
+import { useQueryClient } from "@tanstack/react-query";
+import { Ban, Building2, CheckCircle2, Edit3, Eye, Plus, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -43,6 +44,7 @@ import {
 import { WorkflowStatusBadge } from "@/shared/components/workflow/status-helpers";
 import {
   useAssignmentsQuery,
+  useDepartmentSummaryQuery,
   useDepartmentsQuery,
 } from "@/shared/hooks/use-dashboard-queries";
 import { useToast } from "@/shared/providers/ToastProvider";
@@ -74,12 +76,7 @@ export function DepartmentsWorkspace() {
     size: pageSize,
   });
 
-  const deptDetailQuery = useQuery({
-    queryKey: ["dashboard", "department", selectedDeptId],
-    queryFn: async () =>
-      (await assetServiceClient.getDepartment(selectedDeptId as number)).data,
-    enabled: Boolean(selectedDeptId),
-  });
+  const deptSummaryQuery = useDepartmentSummaryQuery(selectedDeptId);
 
   const deptAssignmentsQuery = useAssignmentsQuery(
     { departmentId: selectedDeptId ?? undefined, page: 0, size: 25 },
@@ -141,7 +138,7 @@ export function DepartmentsWorkspace() {
       notify({
         tone: "success",
         title: "Department deactivated",
-        description: `${dept.code} — ${dept.name} marked inactive.`,
+        description: `${dept.code} — ${dept.name} marked inactive. Historical records preserved.`,
       });
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["dashboard", "departments"] }),
@@ -151,6 +148,26 @@ export function DepartmentsWorkspace() {
       const msg = resolveErrorMessage(err);
       setErrorMsg(msg);
       notify({ tone: "destructive", title: "Deactivation failed", description: msg });
+    }
+  };
+
+  const handleActivate = async (dept: Department) => {
+    setErrorMsg(null);
+    try {
+      await assetServiceClient.activateDepartment(dept.id);
+      notify({
+        tone: "success",
+        title: "Department activated",
+        description: `${dept.code} — ${dept.name} is now active for custodian & asset assignments.`,
+      });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["dashboard", "departments"] }),
+        queryClient.invalidateQueries({ queryKey: ["dashboard", "department"] }),
+      ]);
+    } catch (err) {
+      const msg = resolveErrorMessage(err);
+      setErrorMsg(msg);
+      notify({ tone: "destructive", title: "Activation failed", description: msg });
     }
   };
 
@@ -226,7 +243,7 @@ export function DepartmentsWorkspace() {
           {canDeactivate && row.active ? (
             <ConfirmationDialog
               title={`Deactivate department ${row.code}?`}
-              description="Deactivating prevents new asset assignments or transfers to this department. Backend does not expose reactivation."
+              description="Deactivating prevents new custodians or asset assignments in this department while preserving all historical records."
               confirmLabel="Deactivate"
               destructive
               onConfirm={() => void handleDeactivate(row)}
@@ -234,6 +251,20 @@ export function DepartmentsWorkspace() {
                 <Button type="button" size="xs" variant="destructive">
                   <Ban className="size-3" aria-hidden="true" />
                   <span>Deactivate</span>
+                </Button>
+              }
+            />
+          ) : null}
+          {canDeactivate && !row.active ? (
+            <ConfirmationDialog
+              title={`Activate department ${row.code}?`}
+              description="Activating allows new custodians and fixed asset assignments to be associated with this department."
+              confirmLabel="Activate"
+              onConfirm={() => void handleActivate(row)}
+              trigger={
+                <Button type="button" size="xs" variant="outline">
+                  <CheckCircle2 className="size-3 text-emerald-600" aria-hidden="true" />
+                  <span>Activate</span>
                 </Button>
               }
             />
@@ -257,8 +288,8 @@ export function DepartmentsWorkspace() {
 
       <FeedbackBanner
         tone="info"
-        title="Backend Lifecycle Note"
-        description="Departments support creation, editing, and deactivation via /api/v1/departments. Re-activation and dedicated employee directory lookups are not exposed by asset-service; department custody subjects are shown under Details via assignments."
+        title="Department Governance &amp; Custody Model"
+        description="Departments represent organizational units and can contain multiple custodians (`DEPARTMENT_CUSTODIAN`). Deactivating a department prevents new custodian/asset assignments while preserving historical assignments."
       />
 
       {canManage ? (
@@ -406,44 +437,139 @@ export function DepartmentsWorkspace() {
 
       {selectedDeptId ? (
         <Card className="border-primary/40">
-          <CardHeader>
-            <CardTitle className="text-base">
-              Department Details (#{selectedDeptId})
-            </CardTitle>
-            <CardDescription>
-              Metadata and custodians holding asset assignments in this department (`GET /api/v1/assignments?departmentId={selectedDeptId}`).
-            </CardDescription>
+          <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <CardTitle className="text-base">
+                Department Details (#{selectedDeptId})
+              </CardTitle>
+              <CardDescription>
+                Organizational unit metadata, associated custodians, and department-level asset summaries.
+              </CardDescription>
+            </div>
+            <Link
+              href="/admin/users"
+              className="inline-flex items-center gap-1.5 rounded-md border bg-background px-3 py-1.5 text-xs font-medium hover:bg-accent"
+            >
+              <Users className="size-3.5" aria-hidden="true" />
+              <span>Manage Custodians &amp; Users</span>
+            </Link>
           </CardHeader>
-          <CardContent className="space-y-4">
-            {deptDetailQuery.isLoading ? (
-              <LoadingState label="Loading department details..." />
-            ) : deptDetailQuery.data ? (
-              <div className="grid gap-3 text-xs sm:grid-cols-3">
-                <div className="rounded-lg border p-3">
-                  <p className="text-muted-foreground">Code & Name</p>
-                  <p className="mt-1 font-semibold">
-                    {deptDetailQuery.data.code} — {deptDetailQuery.data.name}
-                  </p>
-                </div>
-                <div className="rounded-lg border p-3">
-                  <p className="text-muted-foreground">Status & Version</p>
-                  <div className="mt-1 flex items-center gap-2">
-                    <StatusBadge
-                      label={deptDetailQuery.data.active ? "ACTIVE" : "INACTIVE"}
-                      tone={deptDetailQuery.data.active ? "success" : "neutral"}
-                    />
-                    <span className="font-mono text-muted-foreground">
-                      v{deptDetailQuery.data.version}
-                    </span>
+          <CardContent className="space-y-5">
+            {deptSummaryQuery.isLoading ? (
+              <LoadingState label="Loading department summary and custodians..." />
+            ) : deptSummaryQuery.data ? (
+              <>
+                <div className="grid gap-3 text-xs sm:grid-cols-2 lg:grid-cols-5">
+                  <div className="rounded-lg border p-3">
+                    <p className="text-muted-foreground">Unit &amp; Status</p>
+                    <p className="mt-1 font-semibold">
+                      {deptSummaryQuery.data.department.code} —{" "}
+                      {deptSummaryQuery.data.department.name}
+                    </p>
+                    <div className="mt-1.5">
+                      <StatusBadge
+                        label={
+                          deptSummaryQuery.data.department.active
+                            ? "ACTIVE"
+                            : "INACTIVE"
+                        }
+                        tone={
+                          deptSummaryQuery.data.department.active
+                            ? "success"
+                            : "neutral"
+                        }
+                      />
+                    </div>
+                  </div>
+                  <div className="rounded-lg border p-3">
+                    <p className="text-muted-foreground">Active Custodians</p>
+                    <p className="mt-1 text-xl font-bold text-[#0756A5]">
+                      {deptSummaryQuery.data.activeCustodianCount}
+                    </p>
+                    <p className="text-[11px] text-muted-foreground">
+                      {deptSummaryQuery.data.totalEmployeeCount} total employees
+                    </p>
+                  </div>
+                  <div className="rounded-lg border p-3">
+                    <p className="text-muted-foreground">Active Assigned Assets</p>
+                    <p className="mt-1 text-xl font-bold text-emerald-700">
+                      {deptSummaryQuery.data.activeAssignedAssetCount}
+                    </p>
+                    <p className="text-[11px] text-muted-foreground">
+                      Confirmed in custody
+                    </p>
+                  </div>
+                  <div className="rounded-lg border p-3">
+                    <p className="text-muted-foreground">Pending Confirmation</p>
+                    <p className="mt-1 text-xl font-bold text-[#F58220]">
+                      {deptSummaryQuery.data.pendingConfirmationAssetCount}
+                    </p>
+                    <p className="text-[11px] text-muted-foreground">
+                      Awaiting custodian receipt
+                    </p>
+                  </div>
+                  <div className="rounded-lg border p-3">
+                    <p className="text-muted-foreground">Assignment History</p>
+                    <p className="mt-1 text-xl font-bold text-[#252B35]">
+                      {deptSummaryQuery.data.totalAssignmentHistoryCount}
+                    </p>
+                    <p className="text-[11px] text-muted-foreground">
+                      Total cumulative records
+                    </p>
                   </div>
                 </div>
-                <div className="rounded-lg border p-3">
-                  <p className="text-muted-foreground">Created</p>
-                  <p className="mt-1">
-                    {new Date(deptDetailQuery.data.createdAt).toLocaleString()}
+
+                <div className="space-y-2">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    Associated Department Custodians ({deptSummaryQuery.data.custodians.length})
                   </p>
+                  {deptSummaryQuery.data.custodians.length === 0 ? (
+                    <EmptyState
+                      title="No custodians associated with this department"
+                      description="Associate existing DEPARTMENT_CUSTODIAN users with this department from User Accounts."
+                    />
+                  ) : (
+                    <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                      {deptSummaryQuery.data.custodians.map((cust) => (
+                        <div
+                          key={cust.keycloakUserId}
+                          className="rounded-lg border bg-card p-3 text-xs space-y-1.5"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div>
+                              <p className="font-semibold text-[#252B35]">
+                                {cust.fullName}
+                              </p>
+                              <p className="font-mono text-[11px] text-muted-foreground">
+                                {cust.employeeCode}
+                              </p>
+                            </div>
+                            <StatusBadge
+                              label={cust.active ? "ACTIVE" : "INACTIVE"}
+                              tone={cust.active ? "success" : "neutral"}
+                            />
+                          </div>
+                          {cust.email ? (
+                            <p className="text-[11px] text-muted-foreground">
+                              {cust.email}
+                            </p>
+                          ) : null}
+                          <div className="flex items-center justify-between border-t pt-1.5 text-[11px]">
+                            <span>
+                              Active assets:{" "}
+                              <strong>{cust.activeAssignedAssetCount}</strong>
+                            </span>
+                            <span>
+                              Pending:{" "}
+                              <strong>{cust.pendingConfirmationAssetCount}</strong>
+                            </span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
-              </div>
+              </>
             ) : (
               <EmptyState
                 title="Department record not found"
@@ -453,13 +579,13 @@ export function DepartmentsWorkspace() {
 
             <div className="space-y-2">
               <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Associated Custody Assignments ({deptAssignmentsQuery.data?.totalElements ?? 0})
+                Department Asset Assignments ({deptAssignmentsQuery.data?.totalElements ?? 0})
               </p>
               {deptAssignmentsQuery.isLoading ? (
                 <LoadingState label="Loading department custody records..." />
               ) : (deptAssignmentsQuery.data?.content.length ?? 0) === 0 ? (
                 <EmptyState
-                  title="No assigned custodians in this department"
+                  title="No asset assignments in this department"
                   description="No asset assignments have been recorded for this department yet."
                 />
               ) : (
