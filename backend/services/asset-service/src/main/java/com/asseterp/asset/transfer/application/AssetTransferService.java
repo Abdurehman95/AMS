@@ -10,6 +10,7 @@ import com.asseterp.asset.assignment.persistence.AssetAssignmentRepository;
 import com.asseterp.asset.audit.AuditPublisher;
 import com.asseterp.asset.department.application.DepartmentService;
 import com.asseterp.asset.department.domain.Department;
+import com.asseterp.asset.employee.application.CustodianEligibilityValidator;
 import com.asseterp.asset.transfer.api.dto.AssetTransferResponse;
 import com.asseterp.asset.transfer.api.dto.SubmitTransferRequest;
 import com.asseterp.asset.transfer.api.dto.TransferDecisionRequest;
@@ -18,7 +19,6 @@ import com.asseterp.asset.transfer.domain.TransferStatus;
 import com.asseterp.asset.transfer.persistence.AssetTransferRequestRepository;
 import com.asseterp.asset.user.application.UserAccountSyncService;
 import com.asseterp.asset.user.domain.UserAccount;
-import com.asseterp.asset.user.domain.UserAccountStatus;
 import com.asseterp.common.error.BusinessRuleException;
 import com.asseterp.common.error.ForbiddenOperationException;
 import com.asseterp.common.error.ResourceConflictException;
@@ -49,6 +49,7 @@ public class AssetTransferService {
     private final AssetAssignmentRepository assignmentRepository;
     private final DepartmentService departmentService;
     private final UserAccountSyncService userAccountSyncService;
+    private final CustodianEligibilityValidator custodianEligibilityValidator;
     private final AuditPublisher auditPublisher;
 
     public AssetTransferService(
@@ -57,12 +58,14 @@ public class AssetTransferService {
             AssetAssignmentRepository assignmentRepository,
             DepartmentService departmentService,
             UserAccountSyncService userAccountSyncService,
+            CustodianEligibilityValidator custodianEligibilityValidator,
             AuditPublisher auditPublisher) {
         this.transferRepository = transferRepository;
         this.assetRepository = assetRepository;
         this.assignmentRepository = assignmentRepository;
         this.departmentService = departmentService;
         this.userAccountSyncService = userAccountSyncService;
+        this.custodianEligibilityValidator = custodianEligibilityValidator;
         this.auditPublisher = auditPublisher;
     }
 
@@ -115,22 +118,15 @@ public class AssetTransferService {
                     HttpStatus.UNPROCESSABLE_ENTITY,
                     "Destination department must differ from source department.");
         }
-        UserAccount targetCustodian = userAccountSyncService
-                .findBySubject(request.toCustodianSubjectId().trim())
-                .orElse(null);
-        if (targetCustodian != null && targetCustodian.getStatus() == UserAccountStatus.INACTIVE) {
-            throw new BusinessRuleException(
-                    "CUSTODIAN_INACTIVE",
-                    HttpStatus.UNPROCESSABLE_ENTITY,
-                    "Destination custodian account is inactive and cannot receive transfers.");
-        }
+        String cleanToCustodian = request.toCustodianSubjectId().trim();
+        custodianEligibilityValidator.requireEligibleCustodianForDepartment(toDept, cleanToCustodian);
 
         AssetTransferRequest saved = transferRepository.saveAndFlush(AssetTransferRequest.submit(
                 asset,
                 fromDept,
                 toDept,
                 activeAssignment.getCustodianSubjectId(),
-                request.toCustodianSubjectId(),
+                cleanToCustodian,
                 callerSubject,
                 request.reason()));
 
@@ -209,20 +205,11 @@ public class AssetTransferService {
         assignmentRepository.saveAndFlush(currentAssignment);
 
         Department destinationDept = departmentService.requireDepartment(transfer.getToDepartment().getId());
-        if (!destinationDept.isActive()) {
-            throw new BusinessRuleException(
-                    "DEPARTMENT_INACTIVE",
-                    HttpStatus.UNPROCESSABLE_ENTITY,
-                    "Destination department is inactive.");
-        }
+        custodianEligibilityValidator.requireEligibleCustodianForDepartment(
+                destinationDept,
+                transfer.getToCustodianSubjectId());
         UserAccount toCustodianUser = userAccountSyncService
                 .findBySubject(transfer.getToCustodianSubjectId()).orElse(null);
-        if (toCustodianUser != null && toCustodianUser.getStatus() == UserAccountStatus.INACTIVE) {
-            throw new BusinessRuleException(
-                    "CUSTODIAN_INACTIVE",
-                    HttpStatus.UNPROCESSABLE_ENTITY,
-                    "Destination custodian account is inactive and cannot receive transfers.");
-        }
 
         AssetAssignment nextAssignment = AssetAssignment.createPending(
                 asset,

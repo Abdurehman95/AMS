@@ -20,6 +20,11 @@ public interface AssetTransferRequestRepository extends JpaRepository<AssetTrans
 
     boolean existsByFromDepartmentIdOrToDepartmentId(Long fromDepartmentId, Long toDepartmentId);
 
+    boolean existsByFromCustodianSubjectIdOrToCustodianSubjectIdOrRequestedBySubjectId(
+            String fromCustodianSubjectId,
+            String toCustodianSubjectId,
+            String requestedBySubjectId);
+
     @EntityGraph(attributePaths = {"asset", "fromDepartment", "toDepartment"})
     @Query("""
             SELECT tr FROM AssetTransferRequest tr
