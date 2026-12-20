@@ -94,7 +94,7 @@ const ALL_WORKSPACES_ITEM: NavItemConfig = {
     "AUTHORIZED_MANAGER",
     "AUDITOR",
   ],
-  description: "Back to the Asset-ERP module launcher",
+  description: "Back to the ITAM module launcher",
 };
 
 function workspaceGroup(
@@ -252,9 +252,9 @@ export const WORKSPACE_NAVIGATIONS: readonly WorkspaceNavigation[] = [
   {
     id: "store",
     role: "STORE_OFFICER",
-    title: "Store & Receiving",
+    title: "IT Receiving",
     description:
-      "Record purchase and donation intake, verify received items, and manage spare parts stock.",
+      "Record IT hardware and software license intake, verify received items, and manage spare parts stock.",
     href: "/store",
     pathPrefix: "/store",
     groups: [
@@ -293,9 +293,9 @@ export const WORKSPACE_NAVIGATIONS: readonly WorkspaceNavigation[] = [
   {
     id: "assets",
     role: "ASSET_OFFICER",
-    title: "Asset Management",
+    title: "IT Asset Management",
     description:
-      "Qualify and register assets, manage assignments, transfers, maintenance requests, and disposals.",
+      "Qualify and register IT hardware, manage software licenses, assignments, returns, transfers, and disposals.",
     href: "/assets",
     pathPrefix: "/assets",
     groups: [
@@ -349,6 +349,14 @@ export const WORKSPACE_NAVIGATIONS: readonly WorkspaceNavigation[] = [
           icon: Tags,
           allowedRoles: ASSET_ROLES,
         },
+        {
+          id: "assets-software",
+          label: "Software & Licenses",
+          href: "/assets/software",
+          icon: KeyRound,
+          allowedRoles: ASSET_ROLES,
+          requiredPermission: "SOFTWARE_READ",
+        },
       ]),
     ],
   },
@@ -385,10 +393,18 @@ export const WORKSPACE_NAVIGATIONS: readonly WorkspaceNavigation[] = [
         },
         {
           id: "custodian-requests",
-          label: "Requests & Issues",
+          label: "Requests & Returns",
           href: "/custodian/requests",
           icon: FilePlus2,
           allowedRoles: CUSTODIAN_ROLES,
+        },
+        {
+          id: "custodian-software",
+          label: "My Software Seats",
+          href: "/custodian/software",
+          icon: KeyRound,
+          allowedRoles: CUSTODIAN_ROLES,
+          requiredPermission: "SOFTWARE_READ",
         },
       ]),
     ],
@@ -396,9 +412,9 @@ export const WORKSPACE_NAVIGATIONS: readonly WorkspaceNavigation[] = [
   {
     id: "maintenance",
     role: "WORKSHOP_TECHNICIAN",
-    title: "Workshop Maintenance",
+    title: "IT Support & Maintenance",
     description:
-      "Internal workshop work orders: inspections, diagnoses, repairs, parts usage, and completion.",
+      "Internal IT support work orders: inspections, diagnoses, repairs, software installations, and completion.",
     href: "/maintenance",
     pathPrefix: "/maintenance",
     groups: [
@@ -424,15 +440,23 @@ export const WORKSPACE_NAVIGATIONS: readonly WorkspaceNavigation[] = [
           icon: Package,
           allowedRoles: MAINTENANCE_ROLES,
         },
+        {
+          id: "maintenance-software",
+          label: "Software Installations",
+          href: "/maintenance/software",
+          icon: KeyRound,
+          allowedRoles: MAINTENANCE_ROLES,
+          requiredPermission: "SOFTWARE_READ",
+        },
       ]),
     ],
   },
   {
     id: "manager",
     role: "AUTHORIZED_MANAGER",
-    title: "Manager Approvals",
+    title: "IT Approvals",
     description:
-      "Review and decide pending transfer, disposal, and major maintenance approval requests.",
+      "Review and decide pending IT transfers, disposals, major repairs, and software license renewal requests.",
     href: "/manager",
     pathPrefix: "/manager",
     groups: [
@@ -465,15 +489,23 @@ export const WORKSPACE_NAVIGATIONS: readonly WorkspaceNavigation[] = [
           icon: CheckSquare,
           allowedRoles: MANAGER_ROLES,
         },
+        {
+          id: "manager-licenses",
+          label: "License Renewals",
+          href: "/manager/licenses",
+          icon: KeyRound,
+          allowedRoles: MANAGER_ROLES,
+          requiredPermission: "SOFTWARE_RENEWAL_APPROVE",
+        },
       ]),
     ],
   },
   {
     id: "auditor",
     role: "AUDITOR",
-    title: "Audit & Oversight",
+    title: "IT Audit & Oversight",
     description:
-      "Read-only asset register, lifecycle histories, reports, and audit trail review.",
+      "Read-only IT hardware register, software license utilization, lifecycle histories, reports, and audit trail review.",
     href: "/auditor",
     pathPrefix: "/auditor",
     groups: [
@@ -505,6 +537,14 @@ export const WORKSPACE_NAVIGATIONS: readonly WorkspaceNavigation[] = [
           href: "/auditor/reports",
           icon: FileSearch,
           allowedRoles: AUDITOR_ROLES,
+        },
+        {
+          id: "auditor-software",
+          label: "Software & Licenses",
+          href: "/auditor/software",
+          icon: KeyRound,
+          allowedRoles: AUDITOR_ROLES,
+          requiredPermission: "SOFTWARE_READ",
         },
       ]),
     ],
