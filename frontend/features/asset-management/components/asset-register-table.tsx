@@ -37,6 +37,7 @@ import { WorkflowStatusBadge } from "@/shared/components/workflow/status-helpers
 import {
   useAssetsQuery,
   useCategoriesQuery,
+  useDepartmentsQuery,
 } from "@/shared/hooks/use-dashboard-queries";
 
 const STATUSES: readonly AssetStatus[] = [
@@ -77,11 +78,16 @@ export function AssetRegisterTable({
     "ALL" | AssetCondition
   >("ALL");
   const [categoryFilter, setCategoryFilter] = useState<string>("ALL");
+  const [departmentFilter, setDepartmentFilter] = useState<string>("ALL");
   const { page, size: pageSize, setPage, setSize: setPageSize } = usePagination(10);
 
   const assetsQuery = useAssetsQuery(
     {
       custodianSubjectId: custodianScoped ? user?.id : undefined,
+      departmentId:
+        !custodianScoped && departmentFilter !== "ALL"
+          ? Number(departmentFilter)
+          : undefined,
       name: nameQuery.trim() || undefined,
       status: statusFilter === "ALL" ? undefined : statusFilter,
       condition: conditionFilter === "ALL" ? undefined : conditionFilter,
@@ -93,6 +99,10 @@ export function AssetRegisterTable({
   );
 
   const categoriesQuery = useCategoriesQuery({ page: 0, size: 100 });
+  const departmentsQuery = useDepartmentsQuery(
+    { page: 0, size: 100 },
+    !custodianScoped,
+  );
 
   const columns: readonly DataTableColumn<Asset>[] = [
     {
@@ -246,6 +256,39 @@ export function AssetRegisterTable({
               ))}
             </SelectContent>
           </Select>
+          {!custodianScoped ? (
+            <Select
+              value={departmentFilter}
+              onValueChange={(val) => {
+                if (val) {
+                  setDepartmentFilter(val);
+                  setPage(0);
+                }
+              }}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="All Departments">
+                  {(val: string | null) => {
+                    if (!val || val === "ALL") return "All Departments";
+                    const match = (departmentsQuery.data?.content ?? []).find(
+                      (d) => String(d.id) === val,
+                    );
+                    return match
+                      ? `${match.code} — ${match.name}`
+                      : "All Departments";
+                  }}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">All Departments</SelectItem>
+                {(departmentsQuery.data?.content ?? []).map((dept) => (
+                  <SelectItem key={dept.id} value={String(dept.id)}>
+                    {dept.code} — {dept.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          ) : null}
         </div>
       </CardHeader>
 

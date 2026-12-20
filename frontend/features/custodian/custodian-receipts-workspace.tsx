@@ -31,6 +31,7 @@ import {
 } from "@/shared/components/pagination";
 import { WorkflowStatusBadge } from "@/shared/components/workflow/status-helpers";
 import {
+  useMyAssignmentHistoryQuery,
   useMyPendingAssignmentsQuery,
   useTransfersQuery,
 } from "@/shared/hooks/use-dashboard-queries";
@@ -51,8 +52,13 @@ export function CustodianReceiptsWorkspace() {
 
   const assignPagination = usePagination(10);
   const transferPagination = usePagination(10);
+  const historyPagination = usePagination(10);
 
   const pendingAssignmentsQuery = useMyPendingAssignmentsQuery();
+  const assignmentHistoryQuery = useMyAssignmentHistoryQuery({
+    page: historyPagination.page,
+    size: historyPagination.size,
+  });
   const myTransfersQuery = useTransfersQuery({
     status: "PROCESSED",
     page: transferPagination.page,
@@ -413,6 +419,43 @@ export function CustodianReceiptsWorkspace() {
             onPageSizeChange={transferPagination.setSize}
             itemLabel="transfers"
             isLoading={myTransfersQuery.isFetching}
+          />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">
+            My Custody Assignment History
+          </CardTitle>
+          <CardDescription>
+            Confirmed, active, pending, and ended asset custody records for your account.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <DataTable
+            columns={assignmentColumns.slice(0, 4)}
+            data={assignmentHistoryQuery.data?.content ?? []}
+            rowKey={(row) => String(row.id)}
+            isLoading={assignmentHistoryQuery.isLoading}
+            errorMessage={
+              assignmentHistoryQuery.isError
+                ? formatQueryError(assignmentHistoryQuery.error)
+                : null
+            }
+            onRetry={() => void assignmentHistoryQuery.refetch()}
+            emptyTitle="No custody assignment records"
+            emptyDescription="Your asset custody assignments will appear here."
+          />
+          <Pagination
+            page={historyPagination.page}
+            pageSize={historyPagination.size}
+            totalPages={assignmentHistoryQuery.data?.totalPages ?? 0}
+            totalElements={assignmentHistoryQuery.data?.totalElements ?? 0}
+            onPageChange={historyPagination.setPage}
+            onPageSizeChange={historyPagination.setSize}
+            itemLabel="assignments"
+            isLoading={assignmentHistoryQuery.isFetching}
           />
         </CardContent>
       </Card>

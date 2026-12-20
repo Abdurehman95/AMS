@@ -32,6 +32,7 @@ import { ConfirmationDialog } from "@/shared/components/overlays/confirmation-di
 import {
   useAssetsQuery,
   useMaintenanceRequestsQuery,
+  useMyAssignmentHistoryQuery,
   useMyPendingAssignmentsQuery,
   useTransfersQuery,
 } from "@/shared/hooks/use-dashboard-queries";
@@ -104,6 +105,7 @@ export function CustodianDashboard({
     size: 100,
   });
   const myPendingQuery = useMyPendingAssignmentsQuery();
+  const myAssignmentHistoryQuery = useMyAssignmentHistoryQuery({ page: 0, size: 15 });
   const transfersQuery = useTransfersQuery({ page: 0, size: 20 });
   const maintenanceQuery = useMaintenanceRequestsQuery({ page: 0, size: 30 });
 
@@ -493,6 +495,83 @@ export function CustodianDashboard({
           emptyDescription="No internal workshop requests match your assigned assets."
         />
       </div>
+
+      <Card id="assignment-history">
+        <CardHeader>
+          <CardTitle className="text-base">My Asset Assignment History</CardTitle>
+          <CardDescription>
+            Historical and active custody records scoped to your Keycloak account (`/api/v1/assignments/my-history`).
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <DataTable
+            columns={[
+              {
+                key: "asset",
+                header: "Asset",
+                cell: (row) => (
+                  <div>
+                    <div className="font-mono text-xs font-semibold">
+                      {row.assetTag}
+                    </div>
+                    <div className="text-xs text-muted-foreground">
+                      {row.assetName}
+                    </div>
+                  </div>
+                ),
+              },
+              {
+                key: "dept",
+                header: "Department",
+                cell: (row) => (
+                  <span className="text-xs">
+                    {row.departmentCode} — {row.departmentName}
+                  </span>
+                ),
+              },
+              {
+                key: "assigned",
+                header: "Assigned / Confirmed",
+                cell: (row) => (
+                  <div className="text-xs text-muted-foreground">
+                    <p>Assigned: {formatTimestamp(row.assignedAt)}</p>
+                    {row.confirmedAt ? (
+                      <p>Confirmed: {formatTimestamp(row.confirmedAt)}</p>
+                    ) : null}
+                  </div>
+                ),
+              },
+              {
+                key: "status",
+                header: "Status",
+                cell: (row) => (
+                  <StatusBadge
+                    label={row.status.replaceAll("_", " ")}
+                    tone={
+                      row.status === "ACTIVE"
+                        ? "success"
+                        : row.status === "PENDING_CONFIRMATION"
+                          ? "warning"
+                          : "neutral"
+                    }
+                  />
+                ),
+              },
+            ]}
+            data={myAssignmentHistoryQuery.data?.content ?? []}
+            rowKey={(row) => String(row.id)}
+            isLoading={myAssignmentHistoryQuery.isLoading}
+            errorMessage={
+              myAssignmentHistoryQuery.isError
+                ? formatQueryError(myAssignmentHistoryQuery.error)
+                : null
+            }
+            onRetry={() => void myAssignmentHistoryQuery.refetch()}
+            emptyTitle="No assignment history found"
+            emptyDescription="Asset assignments issued to your account will appear here."
+          />
+        </CardContent>
+      </Card>
     </div>
   );
 }
