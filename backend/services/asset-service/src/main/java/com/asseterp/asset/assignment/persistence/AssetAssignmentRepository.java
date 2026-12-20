@@ -24,6 +24,25 @@ public interface AssetAssignmentRepository extends JpaRepository<AssetAssignment
 
     boolean existsByDepartmentId(Long departmentId);
 
+    boolean existsByCustodianSubjectId(String custodianSubjectId);
+
+    long countByDepartmentId(Long departmentId);
+
+    long countByDepartmentIdAndStatus(Long departmentId, AssignmentStatus status);
+
+    long countByCustodianSubjectIdAndStatus(String custodianSubjectId, AssignmentStatus status);
+
+    @Query("""
+            SELECT aa.custodianSubjectId, aa.status, COUNT(aa.id)
+            FROM AssetAssignment aa
+            WHERE aa.custodianSubjectId IN :subjects
+              AND aa.status IN :statuses
+            GROUP BY aa.custodianSubjectId, aa.status
+            """)
+    List<Object[]> countByCustodianSubjectsAndStatuses(
+            @Param("subjects") Collection<String> subjects,
+            @Param("statuses") Collection<AssignmentStatus> statuses);
+
     @EntityGraph(attributePaths = {"asset", "department"})
     Page<AssetAssignment> findByAssetIdOrderByAssignedAtDesc(Long assetId, Pageable pageable);
 

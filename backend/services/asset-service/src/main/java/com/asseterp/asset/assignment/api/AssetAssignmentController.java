@@ -52,10 +52,11 @@ public class AssetAssignmentController {
             @RequestParam(required = false) Long departmentId,
             @RequestParam(required = false) String custodianSubjectId,
             @RequestParam(required = false) AssignmentStatus status,
-            Pageable pageable) {
+            Pageable pageable,
+            Authentication authentication) {
         return ApiResponse.ok(
                 "Assignments retrieved",
-                assignmentService.search(assetId, departmentId, custodianSubjectId, status, pageable),
+                assignmentService.search(assetId, departmentId, custodianSubjectId, status, pageable, authentication),
                 CorrelationIdHolder.getCurrentCorrelationId());
     }
 
@@ -65,6 +66,18 @@ public class AssetAssignmentController {
         return ApiResponse.ok(
                 "Pending assignments retrieved",
                 assignmentService.listMyPending(authentication),
+                CorrelationIdHolder.getCurrentCorrelationId());
+    }
+
+    @GetMapping("/api/v1/assignments/my-history")
+    @PreAuthorize("@authz.hasAnyPermission(authentication, 'CUSTODY_CONFIRM', 'ASSIGNMENT_READ')")
+    public ApiResponse<PageResponse<AssetAssignmentResponse>> myHistory(
+            @RequestParam(required = false) AssignmentStatus status,
+            Pageable pageable,
+            Authentication authentication) {
+        return ApiResponse.ok(
+                "Custodian assignment history retrieved",
+                assignmentService.listMyHistory(status, pageable, authentication),
                 CorrelationIdHolder.getCurrentCorrelationId());
     }
 

@@ -12,10 +12,9 @@ import com.asseterp.asset.assignment.persistence.AssetAssignmentRepository;
 import com.asseterp.asset.audit.AuditPublisher;
 import com.asseterp.asset.department.application.DepartmentService;
 import com.asseterp.asset.department.domain.Department;
+import com.asseterp.asset.employee.application.CustodianEligibilityValidator;
 import com.asseterp.asset.user.application.UserAccountSyncService;
 import com.asseterp.asset.user.domain.UserAccount;
-import com.asseterp.asset.user.domain.UserAccountStatus;
-import com.asseterp.common.error.BusinessRuleException;
 import com.asseterp.common.error.ForbiddenOperationException;
 import com.asseterp.common.error.ResourceConflictException;
 import com.asseterp.common.error.ResourceNotFoundException;
@@ -28,7 +27,6 @@ import java.util.Set;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -45,6 +43,7 @@ public class AssetAssignmentService {
     private final AssetRepository assetRepository;
     private final DepartmentService departmentService;
     private final UserAccountSyncService userAccountSyncService;
+    private final CustodianEligibilityValidator custodianEligibilityValidator;
     private final AuditPublisher auditPublisher;
 
     public AssetAssignmentService(
@@ -52,11 +51,13 @@ public class AssetAssignmentService {
             AssetRepository assetRepository,
             DepartmentService departmentService,
             UserAccountSyncService userAccountSyncService,
+            CustodianEligibilityValidator custodianEligibilityValidator,
             AuditPublisher auditPublisher) {
         this.assignmentRepository = assignmentRepository;
         this.assetRepository = assetRepository;
         this.departmentService = departmentService;
         this.userAccountSyncService = userAccountSyncService;
+        this.custodianEligibilityValidator = custodianEligibilityValidator;
         this.auditPublisher = auditPublisher;
     }
 
@@ -78,25 +79,14 @@ public class AssetAssignmentService {
         }
 
         Department department = departmentService.requireDepartment(request.departmentId());
-        if (!department.isActive()) {
-            throw new BusinessRuleException(
-                    "DEPARTMENT_INACTIVE",
-                    HttpStatus.UNPROCESSABLE_ENTITY,
-                    "Department '" + department.getCode() + "' is inactive and cannot receive assignments.");
-        }
-
-        UserAccount custodianUser = userAccountSyncService.findBySubject(request.custodianSubjectId().trim()).orElse(null);
-        if (custodianUser != null && custodianUser.getStatus() == UserAccountStatus.INACTIVE) {
-            throw new BusinessRuleException(
-                    "CUSTODIAN_INACTIVE",
-                    HttpStatus.UNPROCESSABLE_ENTITY,
-                    "Selected custodian user account is inactive.");
-        }
+        String cleanCustodianSubject = request.custodianSubjectId().trim();
+        custodianEligibilityValidator.requireEligibleCustodianForDepartment(department, cleanCustodianSubject);
+        UserAccount custodianUser = userAccountSyncService.findBySubject(cleanCustodianSubject).orElse(null);
         try {
             AssetAssignment saved = assignmentRepository.saveAndFlush(AssetAssignment.createPending(
                     asset,
                     department,
-                    request.custodianSubjectId(),
+                    cleanCustodianSubject,
                     custodianUser,
                     actorSubjectId));
 
@@ -188,11 +178,37 @@ public class AssetAssignmentService {
             String custodianSubjectId,
             AssignmentStatus status,
             Pageable pageable) {
+        return search(assetId, departmentId, custodianSubjectId, status, pageable, null);
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<AssetAssignmentResponse> search(
+            Long assetId,
+            Long departmentId,
+            String custodianSubjectId,
+            AssignmentStatus status,
+            Pageable pageable,
+            Authentication authentication) {
         Pageable validated = PageableValidator.validate(pageable, ALLOWED_SORT_FIELDS, DEFAULT_SORT);
         String cleanCustodian = custodianSubjectId != null && !custodianSubjectId.isBlank()
                 ? custodianSubjectId.trim() : null;
+        if (AssetService.isCustodianOnly(authentication)) {
+            cleanCustodian = SecuritySubjectUtils.requireSubject(authentication);
+        }
         return PageResponse.from(assignmentRepository
                 .search(assetId, departmentId, cleanCustodian, status, validated)
+                .map(AssetAssignmentResponse::from));
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<AssetAssignmentResponse> listMyHistory(
+            AssignmentStatus status,
+            Pageable pageable,
+            Authentication authentication) {
+        Pageable validated = PageableValidator.validate(pageable, ALLOWED_SORT_FIELDS, DEFAULT_SORT);
+        String callerSubject = SecuritySubjectUtils.requireSubject(authentication);
+        return PageResponse.from(assignmentRepository
+                .search(null, null, callerSubject, status, validated)
                 .map(AssetAssignmentResponse::from));
     }
 
