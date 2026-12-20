@@ -13,6 +13,7 @@ import com.asseterp.asset.assignment.persistence.AssetAssignmentRepository;
 import com.asseterp.asset.audit.AuditPublisher;
 import com.asseterp.asset.category.application.AssetCategoryService;
 import com.asseterp.asset.category.domain.AssetCategory;
+import com.asseterp.asset.category.domain.CategoryType;
 import com.asseterp.asset.condition.domain.AssetConditionHistory;
 import com.asseterp.asset.condition.domain.ConditionChangeSource;
 import com.asseterp.asset.condition.persistence.AssetConditionHistoryRepository;
@@ -98,6 +99,12 @@ public class AssetService {
                     HttpStatus.UNPROCESSABLE_ENTITY,
                     "Asset category '" + category.getCode() + "' is inactive.");
         }
+        if (category.getCategoryType() == CategoryType.SOFTWARE) {
+            throw new BusinessRuleException(
+                    "HARDWARE_CATEGORY_REQUIRED",
+                    HttpStatus.UNPROCESSABLE_ENTITY,
+                    "Hardware assets must be registered under a HARDWARE category, not SOFTWARE.");
+        }
 
         String normalizedTag = Asset.normalizeTag(request.assetTag());
         if (assetRepository.existsByAssetTagIgnoreCase(normalizedTag)) {
@@ -106,6 +113,25 @@ public class AssetService {
                     "Asset tag '" + normalizedTag + "' is already registered.");
         }
 
+        String resolvedSerial = request.serialNumber() != null && !request.serialNumber().isBlank()
+                ? request.serialNumber().trim()
+                : receivedItem.getSerialNumber();
+        if (resolvedSerial != null && !resolvedSerial.isBlank()
+                && assetRepository.existsBySerialNumberIgnoreCase(resolvedSerial.trim())) {
+            throw new ResourceConflictException(
+                    "SERIAL_NUMBER_EXISTS",
+                    "Hardware asset with serial number '" + resolvedSerial.trim() + "' is already registered.");
+        }
+        String resolvedModel = request.model() != null && !request.model().isBlank()
+                ? request.model().trim()
+                : receivedItem.getModel();
+        String resolvedManufacturer = request.manufacturer() != null && !request.manufacturer().isBlank()
+                ? request.manufacturer().trim()
+                : receivedItem.getManufacturer();
+        AssetCondition resolvedCondition = request.initialCondition() != null
+                ? request.initialCondition()
+                : receivedItem.getItemCondition();
+
         try {
             Asset asset = Asset.register(
                     normalizedTag,
@@ -113,15 +139,23 @@ public class AssetService {
                     request.description(),
                     category,
                     receivedItem,
-                    request.serialNumber(),
-                    request.model(),
-                    request.manufacturer(),
+                    resolvedSerial,
+                    resolvedModel,
+                    resolvedManufacturer,
                     request.acquisitionDate(),
                     request.acquisitionCost(),
                     request.currencyCode(),
-                    request.initialCondition(),
+                    resolvedCondition,
                     request.location(),
-                    request.notes());
+                    request.notes(),
+                    request.warrantyExpiryDate(),
+                    request.processor(),
+                    request.ramSpec(),
+                    request.storageSpec(),
+                    request.operatingSystem(),
+                    request.ipAddress(),
+                    request.macAddress(),
+                    request.hostname());
             Asset saved = assetRepository.saveAndFlush(asset);
 
             receivedItem.linkQualifiedAsset(saved.getId());
@@ -206,7 +240,27 @@ public class AssetService {
                     "ASSET_DISPOSED",
                     "Disposed assets cannot be modified.");
         }
+        if (request.serialNumber() != null && !request.serialNumber().isBlank()) {
+            String trimmedSerial = request.serialNumber().trim();
+            if (assetRepository.existsBySerialNumberIgnoreCaseAndIdNot(trimmedSerial, id)) {
+                throw new ResourceConflictException(
+                        "SERIAL_NUMBER_EXISTS",
+                        "Hardware asset with serial number '" + trimmedSerial + "' is already registered.");
+            }
+        }
         asset.updateMetadata(request.name(), request.description(), request.location(), request.notes());
+        asset.updateHardwareSpecs(
+                request.serialNumber(),
+                request.model(),
+                request.manufacturer(),
+                request.warrantyExpiryDate(),
+                request.processor(),
+                request.ramSpec(),
+                request.storageSpec(),
+                request.operatingSystem(),
+                request.ipAddress(),
+                request.macAddress(),
+                request.hostname());
         Asset saved = assetRepository.saveAndFlush(asset);
         AssetAssignment current = assignmentRepository
                 .findFirstByAssetIdAndStatusIn(saved.getId(), CURRENT_ASSIGNMENT_STATUSES)

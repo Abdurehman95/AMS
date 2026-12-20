@@ -4,6 +4,7 @@ import com.asseterp.asset.asset.domain.Asset;
 import com.asseterp.asset.asset.domain.AssetCondition;
 import com.asseterp.asset.asset.domain.AssetStatus;
 import com.asseterp.asset.assignment.domain.AssetAssignment;
+import com.asseterp.asset.category.domain.CategoryType;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -16,6 +17,7 @@ public record AssetResponse(
         Long categoryId,
         String categoryCode,
         String categoryName,
+        CategoryType categoryType,
         Long receivedItemId,
         String serialNumber,
         String model,
@@ -27,6 +29,14 @@ public record AssetResponse(
         AssetCondition currentCondition,
         String location,
         String notes,
+        LocalDate warrantyExpiryDate,
+        String processor,
+        String ramSpec,
+        String storageSpec,
+        String operatingSystem,
+        String ipAddress,
+        String macAddress,
+        String hostname,
         Long currentDepartmentId,
         String currentDepartmentCode,
         String currentCustodianSubjectId,
@@ -43,6 +53,7 @@ public record AssetResponse(
                 asset.getCategory().getId(),
                 asset.getCategory().getCode(),
                 asset.getCategory().getName(),
+                asset.getCategory().getCategoryType(),
                 asset.getReceivedItem() != null ? asset.getReceivedItem().getId() : null,
                 asset.getSerialNumber(),
                 asset.getModel(),
@@ -54,6 +65,14 @@ public record AssetResponse(
                 asset.getCurrentCondition(),
                 asset.getLocation(),
                 asset.getNotes(),
+                asset.getWarrantyExpiryDate(),
+                asset.getProcessor(),
+                asset.getRamSpec(),
+                asset.getStorageSpec(),
+                asset.getOperatingSystem(),
+                asset.getIpAddress(),
+                asset.getMacAddress(),
+                asset.getHostname(),
                 activeAssignment != null ? activeAssignment.getDepartment().getId() : null,
                 activeAssignment != null ? activeAssignment.getDepartment().getCode() : null,
                 activeAssignment != null ? activeAssignment.getCustodianSubjectId() : null,
@@ -62,4 +81,3 @@ public record AssetResponse(
                 asset.getUpdatedAt());
     }
 }
-

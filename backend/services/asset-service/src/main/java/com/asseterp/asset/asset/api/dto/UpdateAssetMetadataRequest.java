@@ -1,12 +1,26 @@
 package com.asseterp.asset.asset.api.dto;
 
 import jakarta.validation.constraints.Size;
+import java.time.LocalDate;
 
 public record UpdateAssetMetadataRequest(
         @Size(max = 180) String name,
         @Size(max = 2000) String description,
         @Size(max = 180) String location,
-        @Size(max = 2000) String notes
+        @Size(max = 2000) String notes,
+        @Size(max = 120) String serialNumber,
+        @Size(max = 100) String model,
+        @Size(max = 100) String manufacturer,
+        LocalDate warrantyExpiryDate,
+        @Size(max = 150) String processor,
+        @Size(max = 80) String ramSpec,
+        @Size(max = 120) String storageSpec,
+        @Size(max = 120) String operatingSystem,
+        @Size(max = 60) String ipAddress,
+        @Size(max = 60) String macAddress,
+        @Size(max = 120) String hostname
 ) {
+    public UpdateAssetMetadataRequest(String name, String description, String location, String notes) {
+        this(name, description, location, notes, null, null, null, null, null, null, null, null, null, null, null);
+    }
 }
-
