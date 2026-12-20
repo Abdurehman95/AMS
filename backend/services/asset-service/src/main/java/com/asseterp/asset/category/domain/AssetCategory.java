@@ -3,6 +3,8 @@ package com.asseterp.asset.category.domain;
 import com.asseterp.common.persistence.AuditableEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -28,6 +30,10 @@ public class AssetCategory extends AuditableEntity {
     @Column(name = "description")
     private String description;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "category_type", nullable = false, length = 20)
+    private CategoryType categoryType = CategoryType.HARDWARE;
+
     @Column(name = "active", nullable = false)
     private boolean active = true;
 
@@ -39,17 +45,29 @@ public class AssetCategory extends AuditableEntity {
     }
 
     public static AssetCategory create(String code, String name, String description) {
+        return create(code, name, description, CategoryType.HARDWARE);
+    }
+
+    public static AssetCategory create(String code, String name, String description, CategoryType categoryType) {
         AssetCategory c = new AssetCategory();
         c.code = normalizeCode(code);
         c.name = Objects.requireNonNull(name, "name").trim();
         c.description = description != null ? description.trim() : null;
+        c.categoryType = categoryType != null ? categoryType : CategoryType.HARDWARE;
         c.active = true;
         return c;
     }
 
     public void updateMetadata(String name, String description) {
+        updateMetadata(name, description, this.categoryType);
+    }
+
+    public void updateMetadata(String name, String description, CategoryType categoryType) {
         this.name = Objects.requireNonNull(name, "name").trim();
         this.description = description != null ? description.trim() : null;
+        if (categoryType != null) {
+            this.categoryType = categoryType;
+        }
     }
 
     public void deactivate() {
@@ -78,6 +96,10 @@ public class AssetCategory extends AuditableEntity {
 
     public String getDescription() {
         return description;
+    }
+
+    public CategoryType getCategoryType() {
+        return categoryType;
     }
 
     public boolean isActive() {
