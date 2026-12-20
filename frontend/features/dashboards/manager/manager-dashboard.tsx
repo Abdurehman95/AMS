@@ -6,6 +6,7 @@ import {
   Archive,
   ArrowLeftRight,
   CheckSquare,
+  KeyRound,
   Wrench,
 } from "lucide-react";
 import {
@@ -26,6 +27,7 @@ import { ResponsiveCardGrid } from "@/shared/components/data-display/responsive-
 import { StatusBadge } from "@/shared/components/data-display/status-badge";
 import {
   useDisposalRequestsQuery,
+  useLicenseRenewalsQuery,
   useMaintenanceRequestsQuery,
   useManagementSummaryQuery,
   usePendingDisposalApprovalsQuery,
@@ -139,6 +141,11 @@ export function ManagerDashboard() {
     page: 0,
     size: 20,
   });
+  const pendingRenewalsQuery = useLicenseRenewalsQuery({
+    status: "PENDING_APPROVAL",
+    page: 0,
+    size: 20,
+  });
   const recentTransfersQuery = useTransfersQuery({ page: 0, size: 8 });
   const recentMaintenanceQuery = useMaintenanceRequestsQuery({
     page: 0,
@@ -150,15 +157,19 @@ export function ManagerDashboard() {
   const pendingMaintCount = pendingMaintApprovalsQuery.data?.totalElements ?? 0;
   const pendingDisposalCount =
     pendingDisposalApprovalsQuery.data?.totalElements ?? 0;
+  const pendingRenewalsCount = pendingRenewalsQuery.data?.totalElements ?? 0;
   const totalPending =
-    pendingTransfersCount + pendingMaintCount + pendingDisposalCount;
+    pendingTransfersCount +
+    pendingMaintCount +
+    pendingDisposalCount +
+    pendingRenewalsCount;
 
   const stats: DashboardStatItem[] = [
     {
       id: "total-pending",
       title: "Total Pending Approvals",
       value: totalPending,
-      description: "Across transfers, maintenance, and disposals",
+      description: "Transfers, maintenance, disposals & renewals",
       icon: <CheckSquare className="size-4" aria-hidden="true" />,
       accent: "orange",
       href: "#approval-queue",
@@ -169,7 +180,7 @@ export function ManagerDashboard() {
       value: pendingTransfersCount,
       description: `${summaryQuery.data?.totalTransfers ?? 0} total asset transfers`,
       icon: <ArrowLeftRight className="size-4" aria-hidden="true" />,
-      href: "#approval-queue",
+      href: "/manager/transfers",
     },
     {
       id: "pending-maintenance",
@@ -177,7 +188,7 @@ export function ManagerDashboard() {
       value: pendingMaintCount,
       description: `${summaryQuery.data?.totalMaintenanceRequests ?? 0} total maintenance requests`,
       icon: <Wrench className="size-4" aria-hidden="true" />,
-      href: "#approval-queue",
+      href: "/manager/maintenance",
     },
     {
       id: "pending-disposals",
@@ -185,7 +196,16 @@ export function ManagerDashboard() {
       value: pendingDisposalCount,
       description: `${summaryQuery.data?.totalDisposals ?? 0} total disposal requests`,
       icon: <Archive className="size-4" aria-hidden="true" />,
-      href: "#approval-queue",
+      href: "/manager/disposals",
+    },
+    {
+      id: "pending-renewals",
+      title: "License Renewals",
+      value: pendingRenewalsCount,
+      description: "Pending software license renewals",
+      icon: <KeyRound className="size-4" aria-hidden="true" />,
+      accent: pendingRenewalsCount > 0 ? "orange" : "primary",
+      href: "/manager/licenses",
     },
   ];
 
@@ -417,6 +437,12 @@ export function ManagerDashboard() {
             label: "Major Maintenance Approvals",
             description: "Inspect diagnoses and decide major workshop repairs",
             href: "/manager/maintenance",
+          },
+          {
+            id: "qa-mgr-licenses",
+            label: "License Renewal Approvals",
+            description: "Approve or reject software license renewal requests",
+            href: "/manager/licenses",
           },
           {
             id: "qa-mgr-audit",
