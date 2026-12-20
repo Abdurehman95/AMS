@@ -37,7 +37,9 @@ type ReportEndpointKey =
   | "transfers"
   | "conditions"
   | "maintenance"
-  | "disposals";
+  | "disposals"
+  | "softwareUtilization"
+  | "softwareExpirations";
 
 export function AuditorReportsWorkspace() {
   const [selectedReport, setSelectedReport] =
@@ -76,6 +78,25 @@ export function AuditorReportsWorkspace() {
             .data;
         case "disposals":
           return (await reportingServiceClient.getDisposalReport(params)).data;
+        case "softwareUtilization":
+          return (
+            await reportingServiceClient.getSoftwareUtilizationReport(params)
+          ).data;
+        case "softwareExpirations": {
+          const rows = (
+            await reportingServiceClient.getSoftwareExpirationsReport(60)
+          ).data;
+          return {
+            content: rows,
+            totalElements: rows.length,
+            totalPages: 1,
+            size: rows.length || 10,
+            number: 0,
+            page: 0,
+            first: true,
+            last: true,
+          };
+        }
       }
     },
   });
@@ -145,6 +166,12 @@ export function AuditorReportsWorkspace() {
               <SelectItem value="conditions">Asset Conditions Report</SelectItem>
               <SelectItem value="maintenance">Maintenance Report</SelectItem>
               <SelectItem value="disposals">Disposals Report</SelectItem>
+              <SelectItem value="softwareUtilization">
+                Software License Utilization
+              </SelectItem>
+              <SelectItem value="softwareExpirations">
+                Software License Expirations (60d)
+              </SelectItem>
             </SelectContent>
           </Select>
         </CardHeader>
