@@ -22,6 +22,7 @@ export const MODULE_ORDER: readonly PermissionModule[] = [
   "ASSET_TRANSFER",
   "MAINTENANCE",
   "ASSET_DISPOSAL",
+  "SOFTWARE_LICENSING",
   "REPORTING_AUDIT",
 ] as const;
 
@@ -33,6 +34,7 @@ export const MODULE_LABELS: Record<PermissionModule, string> = {
   ASSET_TRANSFER: "Asset Transfer",
   MAINTENANCE: "Workshop Maintenance",
   ASSET_DISPOSAL: "Asset Disposal",
+  SOFTWARE_LICENSING: "Software Licensing",
   REPORTING_AUDIT: "Reporting & Audit",
 };
 
