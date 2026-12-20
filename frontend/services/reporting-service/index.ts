@@ -61,6 +61,11 @@ export interface DisposalReportParams extends PaginationParams {
   to?: string;
 }
 
+export interface SoftwareUtilizationReportParams extends PaginationParams {
+  status?: string;
+  licenseType?: string;
+}
+
 export const reportingServiceClient = {
   async getManagementSummary() {
     const response = await apiClient.get<ApiResponse<ManagementSummary>>(
@@ -115,6 +120,27 @@ export const reportingServiceClient = {
     const response = await apiClient.get<
       ApiResponse<PageResponse<Record<string, unknown>>>
     >("/api/v1/reports/disposals", { params });
+    return response.data;
+  },
+
+  async getSoftwareUtilizationReport(params?: SoftwareUtilizationReportParams) {
+    const response = await apiClient.get<
+      ApiResponse<PageResponse<Record<string, unknown>>>
+    >("/api/v1/reports/software/utilization", { params });
+    return response.data;
+  },
+
+  async getSoftwareExpirationsReport(days = 60) {
+    const response = await apiClient.get<
+      ApiResponse<Array<Record<string, unknown>>>
+    >("/api/v1/reports/software/expirations", { params: { days } });
+    return response.data;
+  },
+
+  async getSoftwareSummaryReport() {
+    const response = await apiClient.get<ApiResponse<Record<string, unknown>>>(
+      "/api/v1/reports/software/summary",
+    );
     return response.data;
   },
 

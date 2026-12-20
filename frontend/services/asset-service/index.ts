@@ -6,6 +6,7 @@ import type {
   AssetDocument,
   AssetStatus,
   CategoryMutationPayload,
+  CategoryType,
   ChangeConditionPayload,
   LifecycleEvent,
   RegisterAssetPayload,
@@ -20,12 +21,18 @@ import type {
 import type {
   CreateDepartmentPayload,
   Department,
+  DepartmentSummary,
   UpdateDepartmentPayload,
 } from "@/entities/department/model/department.types";
 import type {
+  AssociateCustodianDepartmentPayload,
   CreateEmployeePayload,
+  CustodianSummary,
   Employee,
+  EmployeeDepartmentHistory,
   UpdateEmployeePayload,
+  UpdateUserDepartmentAssociationPayload,
+  UserDepartmentSummary,
 } from "@/entities/employee/model/employee.types";
 import type {
   CompleteDisposalPayload,
@@ -40,6 +47,7 @@ import type {
   QualificationStatus,
   QualifyReceivedItemPayload,
   ReceivedItem,
+  ReceivedItemType,
   ReceivingRecord,
   ReceivingType,
   VerificationStatus,
@@ -78,6 +86,7 @@ export interface ReceivingSearchParams extends PaginationParams {
 
 export interface ReceivedItemSearchParams extends PaginationParams {
   receivingRecordId?: number;
+  itemType?: ReceivedItemType;
   verificationStatus?: VerificationStatus;
   qualificationStatus?: QualificationStatus;
   query?: string;
@@ -102,10 +111,17 @@ export interface DisposalSearchParams extends PaginationParams {
 
 export interface ReferenceListParams extends PaginationParams {
   active?: boolean;
+  categoryType?: CategoryType;
   query?: string;
 }
 
 export interface EmployeeSearchParams extends PaginationParams {
+  departmentId?: number;
+  active?: boolean;
+  query?: string;
+}
+
+export interface CustodianSearchParams extends PaginationParams {
   departmentId?: number;
   active?: boolean;
   query?: string;
@@ -235,7 +251,29 @@ export const assetServiceClient = {
     await apiClient.patch(`/api/v1/departments/${id}/deactivation`);
   },
 
-  // Employees
+  async activateDepartment(id: number) {
+    const response = await apiClient.patch<ApiResponse<Department>>(
+      `/api/v1/departments/${id}/activation`,
+    );
+    return response.data;
+  },
+
+  async getDepartmentSummary(id: number) {
+    const response = await apiClient.get<ApiResponse<DepartmentSummary>>(
+      `/api/v1/departments/${id}/summary`,
+    );
+    return response.data;
+  },
+
+  async listDepartmentCustodians(id: number, activeOnly = true) {
+    const response = await apiClient.get<ApiResponse<CustodianSummary[]>>(
+      `/api/v1/departments/${id}/custodians`,
+      { params: { activeOnly } },
+    );
+    return response.data;
+  },
+
+  // Employees & Custodians
   async listEmployees(params?: EmployeeSearchParams) {
     const response = await apiClient.get<ApiResponse<PageResponse<Employee>>>(
       "/api/v1/employees",
@@ -278,6 +316,78 @@ export const assetServiceClient = {
     return response.data;
   },
 
+  async getEmployeeDepartmentHistory(id: number) {
+    const response = await apiClient.get<
+      ApiResponse<EmployeeDepartmentHistory[]>
+    >(`/api/v1/employees/${id}/department-history`);
+    return response.data;
+  },
+
+  async listCustodians(params?: CustodianSearchParams) {
+    const response = await apiClient.get<
+      ApiResponse<PageResponse<CustodianSummary>>
+    >("/api/v1/custodians", { params });
+    return response.data;
+  },
+
+  async getCustodian(keycloakUserId: string) {
+    const response = await apiClient.get<ApiResponse<CustodianSummary>>(
+      `/api/v1/custodians/${encodeURIComponent(keycloakUserId)}`,
+    );
+    return response.data;
+  },
+
+  async associateCustodianDepartment(
+    keycloakUserId: string,
+    payload: AssociateCustodianDepartmentPayload,
+  ) {
+    const response = await apiClient.put<ApiResponse<CustodianSummary>>(
+      `/api/v1/custodians/${encodeURIComponent(keycloakUserId)}/department`,
+      payload,
+    );
+    return response.data;
+  },
+
+  async getCustodianDepartmentHistory(keycloakUserId: string) {
+    const response = await apiClient.get<
+      ApiResponse<EmployeeDepartmentHistory[]>
+    >(
+      `/api/v1/custodians/${encodeURIComponent(keycloakUserId)}/department-history`,
+    );
+    return response.data;
+  },
+
+  async listCustodianAssets(
+    keycloakUserId: string,
+    params?: { status?: AssignmentStatus } & PaginationParams,
+  ) {
+    const response = await apiClient.get<
+      ApiResponse<PageResponse<AssetAssignment>>
+    >(`/api/v1/custodians/${encodeURIComponent(keycloakUserId)}/assets`, {
+      params,
+    });
+    return response.data;
+  },
+
+  // User Accounts Directory & Department Association
+  async listUserDirectory() {
+    const response = await apiClient.get<
+      ApiResponse<UserDepartmentSummary[]>
+    >("/api/v1/users/directory");
+    return response.data;
+  },
+
+  async updateUserDepartmentAssociation(
+    keycloakUserId: string,
+    payload: UpdateUserDepartmentAssociationPayload,
+  ) {
+    const response = await apiClient.put<ApiResponse<UserDepartmentSummary>>(
+      `/api/v1/users/${encodeURIComponent(keycloakUserId)}/association`,
+      payload,
+    );
+    return response.data;
+  },
+
   // Asset Categories
   async listCategories(params?: ReferenceListParams) {
     const response = await apiClient.get<
@@ -297,6 +407,7 @@ export const assetServiceClient = {
     code: string;
     name: string;
     description?: string;
+    categoryType?: CategoryType;
   }) {
     const response = await apiClient.post<ApiResponse<AssetCategory>>(
       "/api/v1/asset-categories",
@@ -307,7 +418,7 @@ export const assetServiceClient = {
 
   async updateCategory(
     id: number,
-    payload: Pick<CategoryMutationPayload, "name" | "description">,
+    payload: Pick<CategoryMutationPayload, "name" | "description" | "categoryType">,
   ) {
     const response = await apiClient.patch<ApiResponse<AssetCategory>>(
       `/api/v1/asset-categories/${id}`,
@@ -408,6 +519,15 @@ export const assetServiceClient = {
     const response = await apiClient.get<ApiResponse<AssetAssignment[]>>(
       "/api/v1/assignments/my-pending",
     );
+    return response.data;
+  },
+
+  async listMyAssignmentHistory(
+    params?: { status?: AssignmentStatus } & PaginationParams,
+  ) {
+    const response = await apiClient.get<
+      ApiResponse<PageResponse<AssetAssignment>>
+    >("/api/v1/assignments/my-history", { params });
     return response.data;
   },
 

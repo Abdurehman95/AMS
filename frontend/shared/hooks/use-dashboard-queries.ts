@@ -1,10 +1,12 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import type { AssignmentStatus } from "@/entities/assignment/model/assignment.types";
 import {
   assetServiceClient,
   type AssetSearchParams,
   type AssignmentSearchParams,
+  type CustodianSearchParams,
   type DisposalSearchParams,
   type EmployeeSearchParams,
   type ReceivedItemSearchParams,
@@ -22,6 +24,15 @@ import {
   type AuditLogSearchParams,
   type ReportHistoryParams,
 } from "@/services/reporting-service";
+import {
+  softwareServiceClient,
+  type AssetReturnSearchParams,
+  type LicenseAllocationSearchParams,
+  type LicenseRenewalSearchParams,
+  type SoftwareInstallationSearchParams,
+  type SoftwareLicenseSearchParams,
+  type SoftwareProductSearchParams,
+} from "@/services/software-service";
 import type { PaginationParams } from "@/services/types/api.types";
 
 export const dashboardQueryKeys = {
@@ -41,8 +52,21 @@ export const dashboardQueryKeys = {
     ["dashboard", "asset", assetId, "maintenance-history"] as const,
   departments: (params?: ReferenceListParams) =>
     ["dashboard", "departments", params] as const,
+  departmentSummary: (departmentId: number) =>
+    ["dashboard", "department", departmentId, "summary"] as const,
+  departmentCustodians: (departmentId: number, activeOnly = true) =>
+    ["dashboard", "department", departmentId, "custodians", activeOnly] as const,
   employees: (params?: EmployeeSearchParams) =>
     ["dashboard", "employees", params] as const,
+  custodians: (params?: CustodianSearchParams) =>
+    ["dashboard", "custodians", params] as const,
+  custodianAssets: (
+    keycloakUserId: string,
+    params?: { status?: AssignmentStatus } & PaginationParams,
+  ) => ["dashboard", "custodians", keycloakUserId, "assets", params] as const,
+  custodianDepartmentHistory: (keycloakUserId: string) =>
+    ["dashboard", "custodians", keycloakUserId, "department-history"] as const,
+  userDirectory: () => ["dashboard", "users", "directory"] as const,
   categories: (params?: ReferenceListParams) =>
     ["dashboard", "categories", params] as const,
   receivingRecords: (params?: ReceivingSearchParams) =>
@@ -54,6 +78,9 @@ export const dashboardQueryKeys = {
   assignments: (params?: AssignmentSearchParams) =>
     ["dashboard", "assignments", params] as const,
   myPendingAssignments: () => ["dashboard", "assignments", "my-pending"] as const,
+  myAssignmentHistory: (
+    params?: { status?: AssignmentStatus } & PaginationParams,
+  ) => ["dashboard", "assignments", "my-history", params] as const,
   transfers: (params?: TransferSearchParams) =>
     ["dashboard", "transfers", params] as const,
   disposals: (params?: DisposalSearchParams) =>
@@ -83,6 +110,21 @@ export const dashboardQueryKeys = {
     ["dashboard", "audit", "logs", params] as const,
   reportHistory: (params?: ReportHistoryParams) =>
     ["dashboard", "reports", "history", params] as const,
+  softwareProducts: (params?: SoftwareProductSearchParams) =>
+    ["dashboard", "software", "products", params] as const,
+  softwareLicenses: (params?: SoftwareLicenseSearchParams) =>
+    ["dashboard", "software", "licenses", params] as const,
+  expiringSoftwareLicenses: (days = 30) =>
+    ["dashboard", "software", "expiring", days] as const,
+  softwareSummary: () => ["dashboard", "software", "summary"] as const,
+  licenseAllocations: (params?: LicenseAllocationSearchParams) =>
+    ["dashboard", "software", "allocations", params] as const,
+  softwareInstallations: (params?: SoftwareInstallationSearchParams) =>
+    ["dashboard", "software", "installations", params] as const,
+  licenseRenewals: (params?: LicenseRenewalSearchParams) =>
+    ["dashboard", "software", "renewals", params] as const,
+  assetReturns: (params?: AssetReturnSearchParams) =>
+    ["dashboard", "asset-returns", params] as const,
 };
 
 export function useAssetsQuery(params?: AssetSearchParams, enabled = true) {
@@ -290,6 +332,181 @@ export function useMaintenanceRequestQuery(requestId: number, enabled = true) {
     queryFn: async () =>
       (await maintenanceServiceClient.getRequest(requestId)).data,
     enabled: enabled && Number.isFinite(requestId) && requestId > 0,
+  });
+}
+
+export function useDepartmentSummaryQuery(departmentId: number | null, enabled = true) {
+  return useQuery({
+    queryKey: dashboardQueryKeys.departmentSummary(departmentId ?? 0),
+    queryFn: async () =>
+      (await assetServiceClient.getDepartmentSummary(departmentId as number)).data,
+    enabled: enabled && Boolean(departmentId && departmentId > 0),
+  });
+}
+
+export function useDepartmentCustodiansQuery(
+  departmentId: number | null,
+  activeOnly = true,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: dashboardQueryKeys.departmentCustodians(departmentId ?? 0, activeOnly),
+    queryFn: async () =>
+      (
+        await assetServiceClient.listDepartmentCustodians(
+          departmentId as number,
+          activeOnly,
+        )
+      ).data,
+    enabled: enabled && Boolean(departmentId && departmentId > 0),
+  });
+}
+
+export function useCustodiansQuery(params?: CustodianSearchParams, enabled = true) {
+  return useQuery({
+    queryKey: dashboardQueryKeys.custodians(params),
+    queryFn: async () => (await assetServiceClient.listCustodians(params)).data,
+    enabled,
+  });
+}
+
+export function useCustodianAssetsQuery(
+  keycloakUserId: string | null | undefined,
+  params?: { status?: AssignmentStatus } & PaginationParams,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: dashboardQueryKeys.custodianAssets(keycloakUserId ?? "", params),
+    queryFn: async () =>
+      (
+        await assetServiceClient.listCustodianAssets(
+          keycloakUserId as string,
+          params,
+        )
+      ).data,
+    enabled: enabled && Boolean(keycloakUserId),
+  });
+}
+
+export function useCustodianDepartmentHistoryQuery(
+  keycloakUserId: string | null | undefined,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: dashboardQueryKeys.custodianDepartmentHistory(keycloakUserId ?? ""),
+    queryFn: async () =>
+      (
+        await assetServiceClient.getCustodianDepartmentHistory(
+          keycloakUserId as string,
+        )
+      ).data,
+    enabled: enabled && Boolean(keycloakUserId),
+  });
+}
+
+export function useMyAssignmentHistoryQuery(
+  params?: { status?: AssignmentStatus } & PaginationParams,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: dashboardQueryKeys.myAssignmentHistory(params),
+    queryFn: async () =>
+      (await assetServiceClient.listMyAssignmentHistory(params)).data,
+    enabled,
+  });
+}
+
+export function useUserDirectoryQuery(enabled = true) {
+  return useQuery({
+    queryKey: dashboardQueryKeys.userDirectory(),
+    queryFn: async () => (await assetServiceClient.listUserDirectory()).data,
+    enabled,
+  });
+}
+
+export function useSoftwareProductsQuery(
+  params?: SoftwareProductSearchParams,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: dashboardQueryKeys.softwareProducts(params),
+    queryFn: async () => (await softwareServiceClient.listProducts(params)).data,
+    enabled,
+  });
+}
+
+export function useSoftwareLicensesQuery(
+  params?: SoftwareLicenseSearchParams,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: dashboardQueryKeys.softwareLicenses(params),
+    queryFn: async () => (await softwareServiceClient.listLicenses(params)).data,
+    enabled,
+  });
+}
+
+export function useExpiringSoftwareLicensesQuery(days = 30, enabled = true) {
+  return useQuery({
+    queryKey: dashboardQueryKeys.expiringSoftwareLicenses(days),
+    queryFn: async () =>
+      (await softwareServiceClient.listExpiringLicenses(days)).data,
+    enabled,
+  });
+}
+
+export function useSoftwareSummaryQuery(enabled = true) {
+  return useQuery({
+    queryKey: dashboardQueryKeys.softwareSummary(),
+    queryFn: async () => (await softwareServiceClient.getSummary()).data,
+    enabled,
+  });
+}
+
+export function useLicenseAllocationsQuery(
+  params?: LicenseAllocationSearchParams,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: dashboardQueryKeys.licenseAllocations(params),
+    queryFn: async () =>
+      (await softwareServiceClient.listAllocations(params)).data,
+    enabled,
+  });
+}
+
+export function useSoftwareInstallationsQuery(
+  params?: SoftwareInstallationSearchParams,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: dashboardQueryKeys.softwareInstallations(params),
+    queryFn: async () =>
+      (await softwareServiceClient.listInstallations(params)).data,
+    enabled,
+  });
+}
+
+export function useLicenseRenewalsQuery(
+  params?: LicenseRenewalSearchParams,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: dashboardQueryKeys.licenseRenewals(params),
+    queryFn: async () => (await softwareServiceClient.listRenewals(params)).data,
+    enabled,
+  });
+}
+
+export function useAssetReturnsQuery(
+  params?: AssetReturnSearchParams,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: dashboardQueryKeys.assetReturns(params),
+    queryFn: async () =>
+      (await softwareServiceClient.listAssetReturns(params)).data,
+    enabled,
   });
 }
 
