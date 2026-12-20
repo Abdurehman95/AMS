@@ -29,6 +29,7 @@ import {
   useManagementSummaryQuery,
   usePendingDisposalApprovalsQuery,
   usePendingMaintenanceApprovalsQuery,
+  useSoftwareSummaryQuery,
   useTransfersQuery,
 } from "@/shared/hooks/use-dashboard-queries";
 import {
@@ -126,6 +127,7 @@ export function AdminDashboard({ currentDateLabel }: AdminDashboardProps) {
     size: 10,
   });
   const auditLogsQuery = useAuditLogsQuery({ page: 0, size: 12 });
+  const softwareSummaryQuery = useSoftwareSummaryQuery();
 
   const keycloakUsersQuery = useQuery({
     queryKey: ["admin", "dashboard", "keycloak-users"],
@@ -527,6 +529,7 @@ export function AdminDashboard({ currentDateLabel }: AdminDashboardProps) {
           }
           activeDepartments={activeDeptsCount}
           userCounts={userCounts}
+          softwareSummary={softwareSummaryQuery.data}
         />
       </section>
 
