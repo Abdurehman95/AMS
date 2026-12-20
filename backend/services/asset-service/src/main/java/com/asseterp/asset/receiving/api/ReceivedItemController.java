@@ -6,6 +6,7 @@ import com.asseterp.asset.receiving.api.dto.ReceivedItemResponse;
 import com.asseterp.asset.receiving.api.dto.VerifyReceivedItemRequest;
 import com.asseterp.asset.receiving.application.ReceivingService;
 import com.asseterp.asset.receiving.domain.QualificationStatus;
+import com.asseterp.asset.receiving.domain.ReceivedItemType;
 import com.asseterp.asset.receiving.domain.VerificationStatus;
 import com.asseterp.common.api.ApiResponse;
 import com.asseterp.common.logging.CorrelationIdHolder;
@@ -49,13 +50,15 @@ public class ReceivedItemController {
     @PreAuthorize("@authz.hasPermission(authentication, 'RECEIVING_READ')")
     public ApiResponse<PageResponse<ReceivedItemResponse>> list(
             @RequestParam(required = false) Long receivingRecordId,
+            @RequestParam(required = false) ReceivedItemType itemType,
             @RequestParam(required = false) VerificationStatus verificationStatus,
             @RequestParam(required = false) QualificationStatus qualificationStatus,
             @RequestParam(required = false) String query,
             Pageable pageable) {
         return ApiResponse.ok(
                 "Received items retrieved",
-                receivingService.searchItems(receivingRecordId, verificationStatus, qualificationStatus, query, pageable),
+                receivingService.searchItems(
+                        receivingRecordId, itemType, verificationStatus, qualificationStatus, query, pageable),
                 CorrelationIdHolder.getCurrentCorrelationId());
     }
 

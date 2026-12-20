@@ -9,6 +9,7 @@ import com.asseterp.asset.receiving.api.dto.ReceivingRecordResponse;
 import com.asseterp.asset.receiving.api.dto.VerifyReceivedItemRequest;
 import com.asseterp.asset.receiving.domain.QualificationStatus;
 import com.asseterp.asset.receiving.domain.ReceivedItem;
+import com.asseterp.asset.receiving.domain.ReceivedItemType;
 import com.asseterp.asset.receiving.domain.ReceivingRecord;
 import com.asseterp.asset.receiving.domain.ReceivingType;
 import com.asseterp.asset.receiving.domain.VerificationStatus;
@@ -82,7 +83,16 @@ public class ReceivingService {
                             itemInput.itemName(),
                             itemInput.description(),
                             itemInput.quantity(),
-                            itemInput.unitCost()));
+                            itemInput.unitCost(),
+                            itemInput.itemType(),
+                            itemInput.manufacturer(),
+                            itemInput.model(),
+                            itemInput.serialNumber(),
+                            itemInput.itemCondition(),
+                            itemInput.softwarePublisher(),
+                            itemInput.licenseType(),
+                            itemInput.licensingModel(),
+                            itemInput.licenseAgreementRef()));
                     savedItems.add(ReceivedItemResponse.from(savedItem));
                 }
             }
@@ -108,9 +118,21 @@ public class ReceivingService {
                 request.itemName(),
                 request.description(),
                 request.quantity(),
-                request.unitCost()));
+                request.unitCost(),
+                request.itemType(),
+                request.manufacturer(),
+                request.model(),
+                request.serialNumber(),
+                request.itemCondition(),
+                request.softwarePublisher(),
+                request.licenseType(),
+                request.licensingModel(),
+                request.licenseAgreementRef()));
         auditPublisher.publish("RECEIVED_ITEM", saved.getId(), "ADD_RECEIVED_ITEM",
-                Map.of("receivingRecordId", record.getId(), "itemName", saved.getItemName(), "quantity", saved.getQuantity()));
+                Map.of("receivingRecordId", record.getId(),
+                        "itemName", saved.getItemName(),
+                        "itemType", saved.getItemType().name(),
+                        "quantity", saved.getQuantity()));
         return ReceivedItemResponse.from(saved);
     }
 
@@ -152,12 +174,26 @@ public class ReceivingService {
             QualificationStatus qualificationStatus,
             String query,
             Pageable pageable) {
+        return searchItems(receivingRecordId, null, verificationStatus, qualificationStatus, query, pageable);
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<ReceivedItemResponse> searchItems(
+            Long receivingRecordId,
+            ReceivedItemType itemType,
+            VerificationStatus verificationStatus,
+            QualificationStatus qualificationStatus,
+            String query,
+            Pageable pageable) {
         Pageable validated = PageableValidator.validate(pageable, ITEM_SORT_FIELDS, ITEM_DEFAULT_SORT);
         String cleanQuery = query != null && !query.isBlank() ? query.trim().toLowerCase(Locale.ROOT) : null;
         Specification<ReceivedItem> spec = (root, cq, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
             if (receivingRecordId != null) {
                 predicates.add(cb.equal(root.get("receivingRecord").get("id"), receivingRecordId));
+            }
+            if (itemType != null) {
+                predicates.add(cb.equal(root.get("itemType"), itemType));
             }
             if (verificationStatus != null) {
                 predicates.add(cb.equal(root.get("verificationStatus"), verificationStatus));
@@ -219,7 +255,7 @@ public class ReceivingService {
             throw new BusinessRuleException(
                     ErrorCode.VALIDATION_ERROR.name(),
                     HttpStatus.BAD_REQUEST,
-                    "Qualification outcome must be FIXED_ASSET, INVENTORY_ITEM, or REJECTED.");
+                    "Qualification outcome must be FIXED_ASSET, INVENTORY_ITEM, SOFTWARE_LICENSE, or REJECTED.");
         }
         if (request.outcome() == QualificationStatus.REJECTED
                 && (request.notes() == null || request.notes().isBlank())) {
@@ -239,6 +275,20 @@ public class ReceivingService {
             throw new ResourceConflictException(
                     "ITEM_ALREADY_QUALIFIED",
                     "Received item has already been qualified as " + item.getQualificationStatus() + ".");
+        }
+        if (request.outcome() == QualificationStatus.SOFTWARE_LICENSE
+                && item.getItemType() != ReceivedItemType.SOFTWARE) {
+            throw new BusinessRuleException(
+                    "SOFTWARE_ITEM_TYPE_REQUIRED",
+                    HttpStatus.UNPROCESSABLE_ENTITY,
+                    "Only received items with itemType SOFTWARE can be qualified as SOFTWARE_LICENSE.");
+        }
+        if (request.outcome() == QualificationStatus.FIXED_ASSET
+                && item.getItemType() == ReceivedItemType.SOFTWARE) {
+            throw new BusinessRuleException(
+                    "HARDWARE_ITEM_TYPE_REQUIRED",
+                    HttpStatus.UNPROCESSABLE_ENTITY,
+                    "Software intake items must be qualified as SOFTWARE_LICENSE or REJECTED, not FIXED_ASSET.");
         }
 
         item.qualify(request.outcome(), request.notes(), actorSubjectId);

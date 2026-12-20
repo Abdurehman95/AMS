@@ -1,7 +1,9 @@
 package com.asseterp.asset.receiving.api.dto;
 
+import com.asseterp.asset.asset.domain.AssetCondition;
 import com.asseterp.asset.receiving.domain.QualificationStatus;
 import com.asseterp.asset.receiving.domain.ReceivedItem;
+import com.asseterp.asset.receiving.domain.ReceivedItemType;
 import com.asseterp.asset.receiving.domain.ReceivingType;
 import com.asseterp.asset.receiving.domain.VerificationStatus;
 import java.math.BigDecimal;
@@ -19,6 +21,15 @@ public record ReceivedItemResponse(
         String description,
         Integer quantity,
         BigDecimal unitCost,
+        ReceivedItemType itemType,
+        String manufacturer,
+        String model,
+        String serialNumber,
+        AssetCondition itemCondition,
+        String softwarePublisher,
+        String licenseType,
+        String licensingModel,
+        String licenseAgreementRef,
         VerificationStatus verificationStatus,
         String verificationNotes,
         String verifiedBy,
@@ -42,6 +53,15 @@ public record ReceivedItemResponse(
                 item.getDescription(),
                 item.getQuantity(),
                 item.getUnitCost(),
+                item.getItemType(),
+                item.getManufacturer(),
+                item.getModel(),
+                item.getSerialNumber(),
+                item.getItemCondition(),
+                item.getSoftwarePublisher(),
+                item.getLicenseType(),
+                item.getLicensingModel(),
+                item.getLicenseAgreementRef(),
                 item.getVerificationStatus(),
                 item.getVerificationNotes(),
                 item.getVerifiedBy(),
@@ -54,4 +74,3 @@ public record ReceivedItemResponse(
                 item.getCreatedAt());
     }
 }
-
