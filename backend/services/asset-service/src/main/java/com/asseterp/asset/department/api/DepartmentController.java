@@ -2,15 +2,20 @@ package com.asseterp.asset.department.api;
 
 import com.asseterp.asset.department.api.dto.CreateDepartmentRequest;
 import com.asseterp.asset.department.api.dto.DepartmentResponse;
+import com.asseterp.asset.department.api.dto.DepartmentSummaryResponse;
 import com.asseterp.asset.department.api.dto.UpdateDepartmentRequest;
 import com.asseterp.asset.department.application.DepartmentService;
+import com.asseterp.asset.employee.api.dto.CustodianSummaryResponse;
+import com.asseterp.asset.employee.application.CustodianService;
 import com.asseterp.common.api.ApiResponse;
 import com.asseterp.common.logging.CorrelationIdHolder;
 import com.asseterp.common.pagination.PageResponse;
 import jakarta.validation.Valid;
+import java.util.List;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -26,9 +31,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class DepartmentController {
 
     private final DepartmentService departmentService;
+    private final CustodianService custodianService;
 
-    public DepartmentController(DepartmentService departmentService) {
+    public DepartmentController(DepartmentService departmentService, CustodianService custodianService) {
         this.departmentService = departmentService;
+        this.custodianService = custodianService;
     }
 
     @PostMapping
@@ -78,6 +85,42 @@ public class DepartmentController {
     @PreAuthorize("@authz.hasPermission(authentication, 'DEPARTMENT_CATEGORY_DEACTIVATE')")
     public void deactivate(@PathVariable Long id) {
         departmentService.deactivate(id);
+    }
+
+    @PatchMapping("/{id}/activation")
+    @PreAuthorize("@authz.hasAnyPermission(authentication, 'DEPARTMENT_CATEGORY_MANAGE', 'DEPARTMENT_CATEGORY_DEACTIVATE')")
+    public ApiResponse<DepartmentResponse> activate(@PathVariable Long id) {
+        return ApiResponse.ok(
+                "Department activated",
+                departmentService.activate(id),
+                CorrelationIdHolder.getCurrentCorrelationId());
+    }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("@authz.hasPermission(authentication, 'DEPARTMENT_CATEGORY_DEACTIVATE')")
+    public void delete(@PathVariable Long id) {
+        departmentService.deleteDepartment(id);
+    }
+
+    @GetMapping("/{id}/summary")
+    @PreAuthorize("isAuthenticated()")
+    public ApiResponse<DepartmentSummaryResponse> summary(@PathVariable Long id) {
+        return ApiResponse.ok(
+                "Department summary retrieved",
+                custodianService.getDepartmentSummary(id),
+                CorrelationIdHolder.getCurrentCorrelationId());
+    }
+
+    @GetMapping("/{id}/custodians")
+    @PreAuthorize("isAuthenticated()")
+    public ApiResponse<List<CustodianSummaryResponse>> custodians(
+            @PathVariable Long id,
+            @RequestParam(defaultValue = "true") boolean activeOnly) {
+        return ApiResponse.ok(
+                "Department custodians retrieved",
+                custodianService.listForDepartment(id, activeOnly),
+                CorrelationIdHolder.getCurrentCorrelationId());
     }
 }
 
