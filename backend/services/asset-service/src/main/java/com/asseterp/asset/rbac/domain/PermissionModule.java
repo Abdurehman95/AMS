@@ -8,6 +8,7 @@ public enum PermissionModule {
     ASSET_TRANSFER,
     MAINTENANCE,
     ASSET_DISPOSAL,
+    SOFTWARE_LICENSING,
     REPORTING_AUDIT
 }
 

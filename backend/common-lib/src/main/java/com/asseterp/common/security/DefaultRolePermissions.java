@@ -27,7 +27,8 @@ public final class DefaultRolePermissions {
             PermissionCodes.DISPOSAL_APPROVE,
             PermissionCodes.MAINTENANCE_APPROVE,
             PermissionCodes.DEPARTMENT_CATEGORY_MANAGE,
-            PermissionCodes.EMPLOYEE_MANAGE
+            PermissionCodes.EMPLOYEE_MANAGE,
+            PermissionCodes.SOFTWARE_READ
     );
 
     public static final Map<String, Set<String>> ROLE_TO_PERMISSIONS = Map.of(
@@ -54,7 +55,8 @@ public final class DefaultRolePermissions {
                     PermissionCodes.REPORTS_INVENTORY_VIEW,
                     PermissionCodes.REPORTS_MANAGEMENT_SUMMARY_VIEW,
                     PermissionCodes.AUDIT_LOGS_VIEW,
-                    PermissionCodes.AUDIT_USER_TRAIL_VIEW
+                    PermissionCodes.AUDIT_USER_TRAIL_VIEW,
+                    PermissionCodes.SOFTWARE_READ
             ),
             CommonRoles.STORE_OFFICER, Set.of(
                     PermissionCodes.ASSET_READ,
@@ -87,16 +89,25 @@ public final class DefaultRolePermissions {
                     PermissionCodes.MAINTENANCE_SUBMIT_APPROVAL,
                     PermissionCodes.SPARE_PARTS_READ,
                     PermissionCodes.REPORTS_INVENTORY_VIEW,
-                    PermissionCodes.AUDIT_LOGS_VIEW
+                    PermissionCodes.AUDIT_LOGS_VIEW,
+                    PermissionCodes.ASSET_RETURN_CONFIRM,
+                    PermissionCodes.SOFTWARE_READ,
+                    PermissionCodes.SOFTWARE_PRODUCT_MANAGE,
+                    PermissionCodes.SOFTWARE_LICENSE_MANAGE,
+                    PermissionCodes.SOFTWARE_ALLOCATE,
+                    PermissionCodes.SOFTWARE_INSTALL_MANAGE,
+                    PermissionCodes.SOFTWARE_RENEWAL_MANAGE
             ),
             CommonRoles.DEPARTMENT_CUSTODIAN, Set.of(
                     PermissionCodes.ASSET_READ,
                     PermissionCodes.CUSTODY_CONFIRM,
+                    PermissionCodes.ASSET_RETURN_REQUEST,
                     PermissionCodes.TRANSFER_READ,
                     PermissionCodes.TRANSFER_SUBMIT,
                     PermissionCodes.TRANSFER_RECEIPT_CONFIRM,
                     PermissionCodes.MAINTENANCE_READ,
-                    PermissionCodes.MAINTENANCE_CREATE
+                    PermissionCodes.MAINTENANCE_CREATE,
+                    PermissionCodes.SOFTWARE_READ
             ),
             CommonRoles.WORKSHOP_TECHNICIAN, Set.of(
                     PermissionCodes.ASSET_READ,
@@ -105,7 +116,9 @@ public final class DefaultRolePermissions {
                     PermissionCodes.MAINTENANCE_WORK,
                     PermissionCodes.MAINTENANCE_SUBMIT_APPROVAL,
                     PermissionCodes.SPARE_PARTS_READ,
-                    PermissionCodes.SPARE_PARTS_CREATE
+                    PermissionCodes.SPARE_PARTS_CREATE,
+                    PermissionCodes.SOFTWARE_READ,
+                    PermissionCodes.SOFTWARE_INSTALL_MANAGE
             ),
             CommonRoles.AUTHORIZED_MANAGER, Set.of(
                     PermissionCodes.ASSET_READ,
@@ -117,6 +130,8 @@ public final class DefaultRolePermissions {
                     PermissionCodes.DISPOSAL_APPROVE,
                     PermissionCodes.MAINTENANCE_READ,
                     PermissionCodes.MAINTENANCE_APPROVE,
+                    PermissionCodes.SOFTWARE_READ,
+                    PermissionCodes.SOFTWARE_RENEWAL_APPROVE,
                     PermissionCodes.REPORTS_INVENTORY_VIEW,
                     PermissionCodes.REPORTS_MANAGEMENT_SUMMARY_VIEW,
                     PermissionCodes.AUDIT_LOGS_VIEW,
@@ -130,6 +145,7 @@ public final class DefaultRolePermissions {
                     PermissionCodes.DISPOSAL_READ,
                     PermissionCodes.MAINTENANCE_READ,
                     PermissionCodes.SPARE_PARTS_READ,
+                    PermissionCodes.SOFTWARE_READ,
                     PermissionCodes.ROLE_READ,
                     PermissionCodes.PERMISSION_READ,
                     PermissionCodes.REPORTS_INVENTORY_VIEW,
