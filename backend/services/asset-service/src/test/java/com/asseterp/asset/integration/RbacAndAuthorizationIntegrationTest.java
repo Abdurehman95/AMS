@@ -66,7 +66,7 @@ class RbacAndAuthorizationIntegrationTest {
         // 1. Seeded catalog exposes permissions and all seven protected actor roles
         mockMvc.perform(get("/api/v1/permissions").with(jwtFor("admin-1", "SYSTEM_ADMIN")))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.length()").value(41));
+                .andExpect(jsonPath("$.data.length()").value(50));
 
         MvcResult listRolesRes = mockMvc.perform(get("/api/v1/roles")
                         .with(jwtFor("admin-1", "SYSTEM_ADMIN"))
