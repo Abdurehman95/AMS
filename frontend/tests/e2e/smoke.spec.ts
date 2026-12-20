@@ -402,11 +402,93 @@ async function mockOfflineDashboardApis(
 }
 
 test.describe("P3 landing, 7 role dashboards, navigation & responsive E2E", () => {
-  test("redirects unauthenticated root and protected routes to /login", async ({
+  test("serves public ITAM landing page at / and redirects protected routes to /login", async ({
     page,
   }) => {
     test.setTimeout(90_000);
+    const pageErrors: string[] = [];
+    page.on("pageerror", (err) => pageErrors.push(err.message));
+
     await page.goto("/");
+    await expect(page).toHaveURL(/\/$/);
+    await expect(
+      page.getByRole("heading", {
+        level: 1,
+        name: /Manage Your IT Assets\./i,
+      }),
+    ).toBeVisible();
+    await expect(
+      page.getByText("Illustrative dashboard preview"),
+    ).toBeVisible();
+
+    // Interactive lifecycle toggle works cleanly
+    const swTab = page.getByRole("tab", {
+      name: /Software License Lifecycle/i,
+    });
+    await swTab.click();
+    await expect(swTab).toHaveAttribute("aria-selected", "true");
+    await expect(
+      page.getByText("Verification & Entitlement Registration").first(),
+    ).toBeVisible();
+
+    // Zero horizontal overflow on desktop and mobile + mobile drawer works
+    for (const vp of [
+      { width: 320, height: 640 },
+      { width: 768, height: 900 },
+      { width: 1440, height: 900 },
+    ]) {
+      await page.setViewportSize(vp);
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > window.innerWidth,
+      );
+      expect(overflow).toBe(false);
+    }
+
+    await page.setViewportSize({ width: 375, height: 667 });
+    await page.getByRole("button", { name: "Open navigation menu" }).click();
+    await expect(
+      page.getByRole("navigation", { name: "Mobile landing navigation" }),
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+
+    // Clicking each of the 4 navbar links navigates to its distinct page
+    const desktopNav = page.getByRole("navigation", {
+      name: "Landing navigation",
+    });
+    await desktopNav.getByRole("link", { name: "Features" }).click();
+    await expect(page).toHaveURL(/\/features$/);
+    await expect(
+      page.getByRole("heading", { level: 1, name: "ITAM Core Features" }),
+    ).toBeVisible();
+
+    await desktopNav.getByRole("link", { name: "Asset Lifecycle" }).click();
+    await expect(page).toHaveURL(/\/lifecycle$/);
+    await expect(
+      page.getByRole("heading", {
+        level: 1,
+        name: "IT Asset & License Lifecycle",
+      }),
+    ).toBeVisible();
+
+    await desktopNav.getByRole("link", { name: "About" }).click();
+    await expect(page).toHaveURL(/\/about$/);
+    await expect(
+      page.getByRole("heading", { level: 1, name: "About the ITAM Platform" }),
+    ).toBeVisible();
+
+    await desktopNav.getByRole("link", { name: "Home" }).click();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(
+      page.getByRole("heading", {
+        level: 1,
+        name: /Manage Your IT Assets\./i,
+      }),
+    ).toBeVisible();
+
+    // Sign In CTA routes to existing /login authentication flow
+    await page.getByRole("button", { name: /Sign In to ITAM/i }).first().click();
     await expect(page).toHaveURL(/\/login/);
 
     for (const route of PROTECTED_ROUTES) {
@@ -418,6 +500,7 @@ test.describe("P3 landing, 7 role dashboards, navigation & responsive E2E", () =
         page.getByRole("heading", { name: "Asset-ERP" }),
       ).toBeVisible();
     }
+    expect(pageErrors).toEqual([]);
   });
 
   test("renders diagonal login layout cleanly across screen sizes without token storage", async ({
