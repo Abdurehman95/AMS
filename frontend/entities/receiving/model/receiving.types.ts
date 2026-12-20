@@ -1,13 +1,18 @@
+import type { AssetCondition } from "@/entities/asset/model/asset.types";
+
 export type ReceivingType = "PURCHASE" | "DONATION";
 
 export type ReceivingRecordStatus = "OPEN" | "COMPLETED";
 
 export type VerificationStatus = "PENDING" | "VERIFIED" | "REJECTED";
 
+export type ReceivedItemType = "HARDWARE" | "SOFTWARE";
+
 export type QualificationStatus =
   | "PENDING"
   | "FIXED_ASSET"
   | "INVENTORY_ITEM"
+  | "SOFTWARE_LICENSE"
   | "REJECTED";
 
 export interface ReceivedItem {
@@ -21,6 +26,15 @@ export interface ReceivedItem {
   description: string | null;
   quantity: number;
   unitCost: number | null;
+  itemType?: ReceivedItemType;
+  manufacturer?: string | null;
+  model?: string | null;
+  serialNumber?: string | null;
+  itemCondition?: AssetCondition | null;
+  softwarePublisher?: string | null;
+  licenseType?: string | null;
+  licensingModel?: string | null;
+  licenseAgreementRef?: string | null;
   verificationStatus: VerificationStatus;
   verificationNotes: string | null;
   verifiedBy: string | null;
@@ -47,6 +61,22 @@ export interface ReceivingRecord {
   createdAt: string;
 }
 
+export interface ReceivingItemInput {
+  itemName: string;
+  description?: string;
+  quantity: number;
+  unitCost?: number;
+  itemType?: ReceivedItemType;
+  manufacturer?: string;
+  model?: string;
+  serialNumber?: string;
+  itemCondition?: AssetCondition;
+  softwarePublisher?: string;
+  licenseType?: string;
+  licensingModel?: string;
+  licenseAgreementRef?: string;
+}
+
 export interface CreateReceivingRecordPayload {
   receivingReference: string;
   receivingType: ReceivingType;
@@ -54,20 +84,11 @@ export interface CreateReceivingRecordPayload {
   receivedDate: string;
   sourceName?: string;
   description?: string;
-  items?: Array<{
-    itemName: string;
-    description?: string;
-    quantity: number;
-    unitCost?: number;
-  }>;
+  items?: ReceivingItemInput[];
 }
 
-export interface AddReceivedItemPayload {
+export interface AddReceivedItemPayload extends ReceivingItemInput {
   receivingRecordId: number;
-  itemName: string;
-  description?: string;
-  quantity: number;
-  unitCost?: number;
 }
 
 export interface VerifyReceivedItemPayload {
@@ -79,4 +100,3 @@ export interface QualifyReceivedItemPayload {
   outcome: Exclude<QualificationStatus, "PENDING">;
   notes?: string;
 }
-

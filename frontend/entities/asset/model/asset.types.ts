@@ -9,6 +9,8 @@ export type AssetStatus =
 
 export type AssetCondition = "NEW" | "GOOD" | "FAIR" | "POOR" | "DAMAGED";
 
+export type CategoryType = "HARDWARE" | "SOFTWARE";
+
 export interface Asset {
   id: number;
   assetTag: string;
@@ -17,6 +19,7 @@ export interface Asset {
   categoryId: number;
   categoryCode: string;
   categoryName: string;
+  categoryType?: CategoryType;
   receivedItemId: number | null;
   serialNumber: string | null;
   model: string | null;
@@ -28,6 +31,14 @@ export interface Asset {
   currentCondition: AssetCondition;
   location: string | null;
   notes: string | null;
+  warrantyExpiryDate?: string | null;
+  processor?: string | null;
+  ramSpec?: string | null;
+  storageSpec?: string | null;
+  operatingSystem?: string | null;
+  ipAddress?: string | null;
+  macAddress?: string | null;
+  hostname?: string | null;
   currentDepartmentId: number | null;
   currentDepartmentCode: string | null;
   currentCustodianSubjectId: string | null;
@@ -41,6 +52,7 @@ export interface AssetCategory {
   code: string;
   name: string;
   description: string | null;
+  categoryType?: CategoryType;
   active: boolean;
   version: number;
   createdAt: string;
@@ -100,6 +112,14 @@ export interface RegisterAssetPayload {
   initialCondition?: AssetCondition;
   location?: string;
   notes?: string;
+  warrantyExpiryDate?: string;
+  processor?: string;
+  ramSpec?: string;
+  storageSpec?: string;
+  operatingSystem?: string;
+  ipAddress?: string;
+  macAddress?: string;
+  hostname?: string;
 }
 
 export interface UpdateAssetMetadataPayload {
@@ -107,6 +127,17 @@ export interface UpdateAssetMetadataPayload {
   description?: string;
   location?: string;
   notes?: string;
+  serialNumber?: string;
+  model?: string;
+  manufacturer?: string;
+  warrantyExpiryDate?: string;
+  processor?: string;
+  ramSpec?: string;
+  storageSpec?: string;
+  operatingSystem?: string;
+  ipAddress?: string;
+  macAddress?: string;
+  hostname?: string;
 }
 
 export interface ChangeConditionPayload {
@@ -119,5 +150,6 @@ export interface CategoryMutationPayload {
   code?: string;
   name: string;
   description?: string;
+  categoryType?: CategoryType;
 }
 

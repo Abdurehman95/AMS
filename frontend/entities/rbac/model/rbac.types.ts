@@ -10,6 +10,7 @@ export type PermissionModule =
   | "ASSET_TRANSFER"
   | "MAINTENANCE"
   | "ASSET_DISPOSAL"
+  | "SOFTWARE_LICENSING"
   | "REPORTING_AUDIT";
 
 export type PermissionActionType =

@@ -6,6 +6,7 @@ export type {
   AssetDocument,
   AssetStatus,
   CategoryMutationPayload,
+  CategoryType,
   ChangeConditionPayload,
   ConditionChangeSource,
   LifecycleEvent,
