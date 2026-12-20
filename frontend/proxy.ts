@@ -35,18 +35,9 @@ export async function proxy(request: NextRequest) {
 
   if (pathname === "/") {
     if (!isAuthenticated) {
-      const loginUrl = new URL("/login", request.url);
-      const safeCallback = sanitizeRedirectPath(
-        request.nextUrl.searchParams.get("callbackUrl"),
-        "",
-      );
-      if (safeCallback) {
-        loginUrl.searchParams.set("callbackUrl", safeCallback);
-      }
-      if (token?.error === "RefreshAccessTokenError") {
-        loginUrl.searchParams.set("error", "SessionExpired");
-      }
-      return NextResponse.redirect(loginUrl);
+      const response = NextResponse.next();
+      response.headers.set("x-asseterp-route", pathname);
+      return response;
     }
 
     const target =
