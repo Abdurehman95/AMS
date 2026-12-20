@@ -35,7 +35,6 @@ import {
 } from "@/shared/components/data-display/data-table";
 import { FeedbackBanner } from "@/shared/components/feedback/feedback-banner";
 import { FormField } from "@/shared/components/forms/form-field";
-import { SubjectIdInput } from "@/shared/components/forms/subject-id-input";
 import {
   Pagination,
   usePagination,
@@ -45,6 +44,7 @@ import { WorkflowStepper } from "@/shared/components/workflow/workflow-stepper";
 import {
   useAssetsQuery,
   useAssignmentsQuery,
+  useDepartmentCustodiansQuery,
   useDepartmentsQuery,
   useTransfersQuery,
 } from "@/shared/hooks/use-dashboard-queries";
@@ -100,6 +100,11 @@ export function TransfersWorkspace() {
     page: 0,
     size: 100,
   });
+  const toDeptCustodiansQuery = useDepartmentCustodiansQuery(
+    toDepartmentId ? Number(toDepartmentId) : null,
+    true,
+    Boolean(toDepartmentId),
+  );
 
   const openTransferAssetIds = useMemo(
     () =>
@@ -140,10 +145,10 @@ export function TransfersWorkspace() {
   const activeDepartments = (departmentsQuery.data?.content ?? []).filter(
     (d) => d.active,
   );
-  const observedCustodians = [
-    ...assignedAssets.map((a) => a.currentCustodianSubjectId),
-    ...(transfersQuery.data?.content ?? []).map((t) => t.toCustodianSubjectId),
-  ].filter((x): x is string => Boolean(x));
+  const toDeptCustodians = useMemo(
+    () => (toDeptCustodiansQuery.data ?? []).filter((c) => c.active),
+    [toDeptCustodiansQuery.data],
+  );
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
@@ -415,7 +420,21 @@ export function TransfersWorkspace() {
                             ? "No confirmed ASSIGNED assets found"
                             : "Select assigned asset"
                       }
-                    />
+                    >
+                      {(val: string | null) => {
+                        const match = assignedAssets.find(
+                          (a) => String(a.id) === val,
+                        );
+                        if (match) {
+                          return `${match.assetTag} — ${match.name} (${match.currentDepartmentCode ?? "Assigned"})`;
+                        }
+                        return assetsLoading
+                          ? "Loading assigned assets..."
+                          : assignedAssets.length === 0
+                            ? "No confirmed ASSIGNED assets found"
+                            : "Select assigned asset";
+                      }}
+                    </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
                     {assignedAssets.length === 0 ? (
@@ -434,9 +453,26 @@ export function TransfersWorkspace() {
               </FormField>
 
               <FormField htmlFor="tr-dept" label="Destination Department" required>
-                <Select value={toDepartmentId} onValueChange={(v) => v && setToDepartmentId(v)}>
+                <Select
+                  value={toDepartmentId}
+                  onValueChange={(v) => {
+                    if (v) {
+                      setToDepartmentId(v);
+                      setToCustodianSubjectId("");
+                    }
+                  }}
+                >
                   <SelectTrigger id="tr-dept">
-                    <SelectValue placeholder="Select destination department" />
+                    <SelectValue placeholder="Select destination department">
+                      {(val: string | null) => {
+                        const match = activeDepartments.find(
+                          (d) => String(d.id) === val,
+                        );
+                        return match
+                          ? `${match.code} — ${match.name}`
+                          : "Select destination department";
+                      }}
+                    </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
                     {activeDepartments
@@ -455,13 +491,71 @@ export function TransfersWorkspace() {
               </FormField>
 
               <div className="md:col-span-2">
-                <SubjectIdInput
-                  id="tr-custodian"
+                <FormField
+                  htmlFor="tr-custodian"
                   label="Destination Custodian"
-                  value={toCustodianSubjectId}
-                  onChange={setToCustodianSubjectId}
-                  knownSubjects={observedCustodians}
-                />
+                  required
+                  helperText={
+                    toDepartmentId
+                      ? "Showing active custodians associated with the destination department."
+                      : "Select a destination department first to load its eligible custodians."
+                  }
+                >
+                  <Select
+                    value={toCustodianSubjectId}
+                    onValueChange={(v) => v && setToCustodianSubjectId(v)}
+                    disabled={!toDepartmentId || toDeptCustodiansQuery.isLoading}
+                  >
+                    <SelectTrigger id="tr-custodian">
+                      <SelectValue
+                        placeholder={
+                          !toDepartmentId
+                            ? "Select destination department first..."
+                            : toDeptCustodiansQuery.isLoading
+                              ? "Loading custodians..."
+                              : toDeptCustodians.length === 0
+                                ? "No active custodians in destination department"
+                                : "Select destination custodian"
+                        }
+                      >
+                        {(val: string | null) => {
+                          const match = toDeptCustodians.find(
+                            (c) => c.keycloakUserId === val,
+                          );
+                          if (match) {
+                            return `${match.fullName} (${match.employeeCode}) — ${match.activeAssignedAssetCount} active asset(s)`;
+                          }
+                          if (!toDepartmentId) {
+                            return "Select destination department first...";
+                          }
+                          if (toDeptCustodiansQuery.isLoading) {
+                            return "Loading custodians...";
+                          }
+                          return toDeptCustodians.length === 0
+                            ? "No active custodians in destination department"
+                            : "Select destination custodian";
+                        }}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      {toDeptCustodians.length === 0 ? (
+                        <SelectItem value="__none__" disabled>
+                          No active custodians associated with this department
+                        </SelectItem>
+                      ) : (
+                        toDeptCustodians.map((c) => (
+                          <SelectItem
+                            key={c.keycloakUserId}
+                            value={c.keycloakUserId}
+                          >
+                            {c.fullName} ({c.employeeCode}) —{" "}
+                            {c.activeAssignedAssetCount} active asset(s)
+                          </SelectItem>
+                        ))
+                      )}
+                    </SelectContent>
+                  </Select>
+                </FormField>
               </div>
 
               <FormField

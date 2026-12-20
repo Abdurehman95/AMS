@@ -35,7 +35,6 @@ import {
 } from "@/shared/components/data-display/data-table";
 import { FeedbackBanner } from "@/shared/components/feedback/feedback-banner";
 import { FormField } from "@/shared/components/forms/form-field";
-import { SubjectIdInput } from "@/shared/components/forms/subject-id-input";
 import { ConfirmationDialog } from "@/shared/components/overlays/confirmation-dialog";
 import {
   Pagination,
@@ -46,6 +45,8 @@ import { WorkflowStepper } from "@/shared/components/workflow/workflow-stepper";
 import {
   useAssetsQuery,
   useAssignmentsQuery,
+  useCustodiansQuery,
+  useDepartmentCustodiansQuery,
   useDepartmentsQuery,
   useReceivedItemsQuery,
 } from "@/shared/hooks/use-dashboard-queries";
@@ -97,6 +98,26 @@ export function AssignmentsWorkspace() {
     page: 0,
     size: 100,
   });
+  const selectedDeptNumber = selectedDepartmentId
+    ? Number(selectedDepartmentId)
+    : null;
+  const deptCustodiansQuery = useDepartmentCustodiansQuery(
+    selectedDeptNumber,
+    true,
+    Boolean(selectedDeptNumber),
+  );
+  const allCustodiansQuery = useCustodiansQuery({ page: 0, size: 100 });
+
+  const custodianBySubject = useMemo(
+    () =>
+      new Map(
+        (allCustodiansQuery.data?.content ?? []).map((c) => [
+          c.keycloakUserId,
+          c,
+        ]),
+      ),
+    [allCustodiansQuery.data],
+  );
 
   const assignableAssets = useMemo(() => {
     const byId = new Map<number, Asset>();
@@ -122,14 +143,33 @@ export function AssignmentsWorkspace() {
   const activeDepartments = (departmentsQuery.data?.content ?? []).filter(
     (d) => d.active,
   );
-  const observedCustodians = (assignmentsQuery.data?.content ?? []).map(
-    (a) => a.custodianSubjectId,
+  const deptCustodians = useMemo(
+    () => (deptCustodiansQuery.data ?? []).filter((c) => c.active),
+    [deptCustodiansQuery.data],
   );
+  const selectedAssetObj = useMemo(
+    () => assignableAssets.find((a) => String(a.id) === selectedAssetId) ?? null,
+    [assignableAssets, selectedAssetId],
+  );
+  const selectedDepartmentObj = useMemo(
+    () => activeDepartments.find((d) => String(d.id) === selectedDepartmentId) ?? null,
+    [activeDepartments, selectedDepartmentId],
+  );
+  const selectedCustodianObj = useMemo(
+    () => deptCustodians.find((c) => c.keycloakUserId === custodianSubjectId) ?? null,
+    [custodianSubjectId, deptCustodians],
+  );
+
+  const handleDepartmentChange = (deptId: string) => {
+    setSelectedDepartmentId(deptId);
+    // Always reset custodian when department changes to prevent cross-department mismatch
+    setCustodianSubjectId("");
+  };
 
   const handleCreate = async (event: FormEvent) => {
     event.preventDefault();
     if (!selectedAssetId || !selectedDepartmentId || !custodianSubjectId.trim()) {
-      setErrorMsg("Select an asset, active department, and custodian Keycloak ID.");
+      setErrorMsg("Select an eligible asset, an active department, and a custodian from that department.");
       return;
     }
     setErrorMsg(null);
@@ -146,12 +186,14 @@ export function AssignmentsWorkspace() {
       notify({
         tone: "success",
         title: "Assignment created (PENDING_CONFIRMATION)",
-        description: `${res.data.assetTag} assigned to ${res.data.departmentCode}. Awaiting custodian receipt confirmation.`,
+        description: `${res.data.assetTag} assigned to ${res.data.departmentCode}. Awaiting custodian physical receipt confirmation.`,
       });
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["dashboard", "assignments"] }),
         queryClient.invalidateQueries({ queryKey: ["dashboard", "assets"] }),
         queryClient.invalidateQueries({ queryKey: ["dashboard", "asset"] }),
+        queryClient.invalidateQueries({ queryKey: ["dashboard", "department"] }),
+        queryClient.invalidateQueries({ queryKey: ["dashboard", "custodians"] }),
       ]);
     } catch (err) {
       const msg = formatQueryError(err);
@@ -214,16 +256,22 @@ export function AssignmentsWorkspace() {
     {
       key: "dept",
       header: "Department & Custodian",
-      cell: (row) => (
-        <div className="text-xs">
-          <p className="font-medium">
-            {row.departmentCode} — {row.departmentName}
-          </p>
-          <p className="font-mono text-[11px] text-muted-foreground">
-            Custodian: {row.custodianSubjectId}
-          </p>
-        </div>
-      ),
+      cell: (row) => {
+        const cust = custodianBySubject.get(row.custodianSubjectId);
+        return (
+          <div className="text-xs">
+            <p className="font-medium">
+              {row.departmentCode} — {row.departmentName}
+            </p>
+            <p className="text-[11px] text-muted-foreground">
+              Custodian:{" "}
+              {cust
+                ? `${cust.fullName} (${cust.employeeCode})`
+                : row.custodianSubjectId}
+            </p>
+          </div>
+        );
+      },
     },
     {
       key: "status",
@@ -425,7 +473,21 @@ export function AssignmentsWorkspace() {
                             ? "No REGISTERED or AVAILABLE assets found"
                             : "Select REGISTERED or AVAILABLE asset"
                       }
-                    />
+                    >
+                      {(val: string | null) => {
+                        const match = assignableAssets.find(
+                          (a) => String(a.id) === val,
+                        );
+                        if (match) {
+                          return `${match.assetTag} — ${match.name} (${match.status})`;
+                        }
+                        return assetsLoading
+                          ? "Loading eligible assets..."
+                          : assignableAssets.length === 0
+                            ? "No REGISTERED or AVAILABLE assets found"
+                            : "Select REGISTERED or AVAILABLE asset";
+                      }}
+                    </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
                     {assignableAssets.length === 0 ? (
@@ -446,10 +508,19 @@ export function AssignmentsWorkspace() {
               <FormField htmlFor="assign-dept" label="Active Department" required>
                 <Select
                   value={selectedDepartmentId}
-                  onValueChange={(v) => v && setSelectedDepartmentId(v)}
+                  onValueChange={(v) => v && handleDepartmentChange(v)}
                 >
                   <SelectTrigger id="assign-dept">
-                    <SelectValue placeholder="Select active department" />
+                    <SelectValue placeholder="Select active department">
+                      {(val: string | null) => {
+                        const match = activeDepartments.find(
+                          (d) => String(d.id) === val,
+                        );
+                        return match
+                          ? `${match.code} — ${match.name}`
+                          : "Select active department";
+                      }}
+                    </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
                     {activeDepartments.map((d) => (
@@ -461,18 +532,122 @@ export function AssignmentsWorkspace() {
                 </Select>
               </FormField>
 
-              <div className="md:col-span-2">
-                <SubjectIdInput
-                  id="assign-custodian"
-                  label="Assigned Custodian"
-                  value={custodianSubjectId}
-                  onChange={setCustodianSubjectId}
-                  knownSubjects={observedCustodians}
-                />
+              <div className="md:col-span-2 space-y-3">
+                <FormField
+                  htmlFor="assign-custodian"
+                  label="Department Custodian"
+                  required
+                  helperText={
+                    selectedDepartmentId
+                      ? "Showing only active employees holding the DEPARTMENT_CUSTODIAN role in the selected department."
+                      : "Select an active department first to load its eligible custodians."
+                  }
+                >
+                  <Select
+                    value={custodianSubjectId}
+                    onValueChange={(v) => v && setCustodianSubjectId(v)}
+                    disabled={!selectedDepartmentId || deptCustodiansQuery.isLoading}
+                  >
+                    <SelectTrigger id="assign-custodian">
+                      <SelectValue
+                        placeholder={
+                          !selectedDepartmentId
+                            ? "Select an active department first..."
+                            : deptCustodiansQuery.isLoading
+                              ? "Loading custodians for department..."
+                              : deptCustodians.length === 0
+                                ? "No active custodians in this department"
+                                : "Select responsible custodian"
+                        }
+                      >
+                        {(val: string | null) => {
+                          const match = deptCustodians.find(
+                            (c) => c.keycloakUserId === val,
+                          );
+                          if (match) {
+                            return `${match.fullName} (${match.employeeCode}) — ${match.activeAssignedAssetCount} active asset(s)`;
+                          }
+                          if (!selectedDepartmentId) {
+                            return "Select an active department first...";
+                          }
+                          if (deptCustodiansQuery.isLoading) {
+                            return "Loading custodians for department...";
+                          }
+                          return deptCustodians.length === 0
+                            ? "No active custodians in this department"
+                            : "Select responsible custodian";
+                        }}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      {deptCustodians.length === 0 ? (
+                        <SelectItem value="__none__" disabled>
+                          No active custodians associated with this department
+                        </SelectItem>
+                      ) : (
+                        deptCustodians.map((c) => (
+                          <SelectItem
+                            key={c.keycloakUserId}
+                            value={c.keycloakUserId}
+                          >
+                            {c.fullName} ({c.employeeCode}) —{" "}
+                            {c.activeAssignedAssetCount} active asset(s)
+                          </SelectItem>
+                        ))
+                      )}
+                    </SelectContent>
+                  </Select>
+                </FormField>
+
+                {selectedDepartmentId &&
+                !deptCustodiansQuery.isLoading &&
+                deptCustodians.length === 0 ? (
+                  <FeedbackBanner
+                    tone="warning"
+                    title="No active custodians associated with this department"
+                    description="A custodian (DEPARTMENT_CUSTODIAN) must be associated with this active department under System Admin -> User Accounts before issuing an assignment."
+                  />
+                ) : null}
+
+                {selectedAssetObj && selectedDepartmentObj && selectedCustodianObj ? (
+                  <div className="rounded-lg border bg-[#F3F5F8] p-3 text-xs space-y-1.5">
+                    <p className="font-semibold text-[#252B35]">
+                      Assignment Review Summary (Status upon submit: PENDING_CONFIRMATION)
+                    </p>
+                    <div className="grid gap-2 sm:grid-cols-3">
+                      <div>
+                        <p className="text-muted-foreground">Asset</p>
+                        <p className="font-medium">
+                          {selectedAssetObj.assetTag} — {selectedAssetObj.name}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-muted-foreground">Department</p>
+                        <p className="font-medium">
+                          {selectedDepartmentObj.code} — {selectedDepartmentObj.name}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-muted-foreground">Responsible Custodian</p>
+                        <p className="font-medium">
+                          {selectedCustodianObj.fullName} ({selectedCustodianObj.employeeCode})
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                ) : null}
               </div>
 
               <div>
-                <Button type="submit" disabled={creating || assignableAssets.length === 0}>
+                <Button
+                  type="submit"
+                  disabled={
+                    creating ||
+                    assignableAssets.length === 0 ||
+                    !selectedDepartmentId ||
+                    !custodianSubjectId
+                  }
+                >
                   {creating ? "Creating Assignment..." : "Issue Assignment"}
                 </Button>
               </div>
