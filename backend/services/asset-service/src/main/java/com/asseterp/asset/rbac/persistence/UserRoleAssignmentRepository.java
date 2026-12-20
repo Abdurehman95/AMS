@@ -34,5 +34,24 @@ public interface UserRoleAssignmentRepository
             WHERE u.role.actorCategory = :actorCategory AND u.role.active = TRUE
             """)
     List<String> findDistinctUserIdsByActorCategory(@Param("actorCategory") ActorCategory actorCategory);
+
+    @Query("""
+            SELECT CASE WHEN COUNT(u) > 0 THEN TRUE ELSE FALSE END
+            FROM UserRoleAssignment u
+            WHERE u.keycloakUserId = :userId
+              AND u.role.actorCategory = :actorCategory
+              AND u.role.active = TRUE
+            """)
+    boolean existsActiveRoleForUserAndActorCategory(
+            @Param("userId") String userId,
+            @Param("actorCategory") ActorCategory actorCategory);
+
+    @Query("""
+            SELECT u.keycloakUserId, u.role.name
+            FROM UserRoleAssignment u
+            WHERE u.keycloakUserId IN :userIds AND u.role.active = TRUE
+            ORDER BY u.role.name ASC
+            """)
+    List<Object[]> findActiveRoleNamesByUserIds(@Param("userIds") Collection<String> userIds);
 }
 

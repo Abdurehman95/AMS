@@ -1,13 +1,17 @@
 package com.asseterp.asset.user.domain;
 
+import com.asseterp.asset.department.domain.Department;
 import com.asseterp.common.persistence.AuditableEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.Objects;
@@ -35,6 +39,10 @@ public class UserAccount extends AuditableEntity {
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 20)
     private UserAccountStatus status = UserAccountStatus.ACTIVE;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "department_id")
+    private Department department;
 
     @Column(name = "phone", length = 40)
     private String phone;
@@ -116,6 +124,20 @@ public class UserAccount extends AuditableEntity {
 
     public UserAccountStatus getStatus() {
         return status;
+    }
+
+    public Department getDepartment() {
+        return department;
+    }
+
+    public void assignDepartment(Department department) {
+        this.department = department;
+    }
+
+    public void updateStatus(UserAccountStatus status) {
+        if (status != null) {
+            this.status = status;
+        }
     }
 
     public String getPhone() {
