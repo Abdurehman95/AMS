@@ -14,6 +14,10 @@ public interface AssetRepository extends JpaRepository<Asset, Long>, JpaSpecific
 
     boolean existsByAssetTagIgnoreCase(String assetTag);
 
+    boolean existsBySerialNumberIgnoreCase(String serialNumber);
+
+    boolean existsBySerialNumberIgnoreCaseAndIdNot(String serialNumber, Long id);
+
     @EntityGraph(attributePaths = {"category", "receivedItem"})
     Optional<Asset> findWithDetailsById(Long id);
 

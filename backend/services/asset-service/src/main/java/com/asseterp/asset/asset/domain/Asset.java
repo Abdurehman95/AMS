@@ -77,6 +77,30 @@ public class Asset extends AuditableEntity {
     @Column(name = "notes")
     private String notes;
 
+    @Column(name = "warranty_expiry_date")
+    private LocalDate warrantyExpiryDate;
+
+    @Column(name = "processor", length = 150)
+    private String processor;
+
+    @Column(name = "ram_spec", length = 80)
+    private String ramSpec;
+
+    @Column(name = "storage_spec", length = 120)
+    private String storageSpec;
+
+    @Column(name = "operating_system", length = 120)
+    private String operatingSystem;
+
+    @Column(name = "ip_address", length = 60)
+    private String ipAddress;
+
+    @Column(name = "mac_address", length = 60)
+    private String macAddress;
+
+    @Column(name = "hostname", length = 120)
+    private String hostname;
+
     @Version
     @Column(name = "version", nullable = false)
     private long version;
@@ -99,22 +123,62 @@ public class Asset extends AuditableEntity {
             AssetCondition initialCondition,
             String location,
             String notes) {
+        return register(
+                assetTag, name, description, category, receivedItem,
+                serialNumber, model, manufacturer, acquisitionDate, acquisitionCost,
+                currencyCode, initialCondition, location, notes,
+                null, null, null, null, null, null, null, null);
+    }
+
+    public static Asset register(
+            String assetTag,
+            String name,
+            String description,
+            AssetCategory category,
+            ReceivedItem receivedItem,
+            String serialNumber,
+            String model,
+            String manufacturer,
+            LocalDate acquisitionDate,
+            BigDecimal acquisitionCost,
+            String currencyCode,
+            AssetCondition initialCondition,
+            String location,
+            String notes,
+            LocalDate warrantyExpiryDate,
+            String processor,
+            String ramSpec,
+            String storageSpec,
+            String operatingSystem,
+            String ipAddress,
+            String macAddress,
+            String hostname) {
         Asset asset = new Asset();
         asset.assetTag = normalizeTag(assetTag);
         asset.name = Objects.requireNonNull(name, "name").trim();
-        asset.description = description != null ? description.trim() : null;
+        asset.description = trimToNull(description);
         asset.category = Objects.requireNonNull(category, "category");
         asset.receivedItem = receivedItem;
-        asset.serialNumber = serialNumber != null ? serialNumber.trim() : null;
-        asset.model = model != null ? model.trim() : null;
-        asset.manufacturer = manufacturer != null ? manufacturer.trim() : null;
+        asset.serialNumber = trimToNull(serialNumber);
+        asset.model = trimToNull(model);
+        asset.manufacturer = trimToNull(manufacturer);
         asset.acquisitionDate = acquisitionDate;
         asset.acquisitionCost = acquisitionCost;
-        asset.currencyCode = currencyCode != null ? currencyCode.trim().toUpperCase(Locale.ROOT) : null;
+        asset.currencyCode = currencyCode != null && !currencyCode.isBlank()
+                ? currencyCode.trim().toUpperCase(Locale.ROOT)
+                : null;
         asset.status = AssetStatus.AVAILABLE;
         asset.currentCondition = initialCondition != null ? initialCondition : AssetCondition.GOOD;
-        asset.location = location != null ? location.trim() : null;
-        asset.notes = notes != null ? notes.trim() : null;
+        asset.location = trimToNull(location);
+        asset.notes = trimToNull(notes);
+        asset.warrantyExpiryDate = warrantyExpiryDate;
+        asset.processor = trimToNull(processor);
+        asset.ramSpec = trimToNull(ramSpec);
+        asset.storageSpec = trimToNull(storageSpec);
+        asset.operatingSystem = trimToNull(operatingSystem);
+        asset.ipAddress = trimToNull(ipAddress);
+        asset.macAddress = trimToNull(macAddress);
+        asset.hostname = trimToNull(hostname);
         return asset;
     }
 
@@ -131,6 +195,61 @@ public class Asset extends AuditableEntity {
         if (notes != null) {
             this.notes = notes.trim();
         }
+    }
+
+    public void updateHardwareSpecs(
+            String serialNumber,
+            String model,
+            String manufacturer,
+            LocalDate warrantyExpiryDate,
+            String processor,
+            String ramSpec,
+            String storageSpec,
+            String operatingSystem,
+            String ipAddress,
+            String macAddress,
+            String hostname) {
+        if (serialNumber != null) {
+            this.serialNumber = trimToNull(serialNumber);
+        }
+        if (model != null) {
+            this.model = trimToNull(model);
+        }
+        if (manufacturer != null) {
+            this.manufacturer = trimToNull(manufacturer);
+        }
+        if (warrantyExpiryDate != null) {
+            this.warrantyExpiryDate = warrantyExpiryDate;
+        }
+        if (processor != null) {
+            this.processor = trimToNull(processor);
+        }
+        if (ramSpec != null) {
+            this.ramSpec = trimToNull(ramSpec);
+        }
+        if (storageSpec != null) {
+            this.storageSpec = trimToNull(storageSpec);
+        }
+        if (operatingSystem != null) {
+            this.operatingSystem = trimToNull(operatingSystem);
+        }
+        if (ipAddress != null) {
+            this.ipAddress = trimToNull(ipAddress);
+        }
+        if (macAddress != null) {
+            this.macAddress = trimToNull(macAddress);
+        }
+        if (hostname != null) {
+            this.hostname = trimToNull(hostname);
+        }
+    }
+
+    private static String trimToNull(String value) {
+        if (value == null) {
+            return null;
+        }
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
     }
 
     public void updateLocation(String location) {
@@ -211,6 +330,38 @@ public class Asset extends AuditableEntity {
 
     public String getNotes() {
         return notes;
+    }
+
+    public LocalDate getWarrantyExpiryDate() {
+        return warrantyExpiryDate;
+    }
+
+    public String getProcessor() {
+        return processor;
+    }
+
+    public String getRamSpec() {
+        return ramSpec;
+    }
+
+    public String getStorageSpec() {
+        return storageSpec;
+    }
+
+    public String getOperatingSystem() {
+        return operatingSystem;
+    }
+
+    public String getIpAddress() {
+        return ipAddress;
+    }
+
+    public String getMacAddress() {
+        return macAddress;
+    }
+
+    public String getHostname() {
+        return hostname;
     }
 
     public long getVersion() {
