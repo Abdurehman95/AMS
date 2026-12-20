@@ -16,8 +16,8 @@ export default async function WorkspacesPage() {
   return (
     <PageContainer>
       <PageHeader
-        title="Module Launcher"
-        description="Fixed Asset & Internal Workshop Management workspaces authorized by your Keycloak realm roles."
+        title="IT Asset Management System — Module Launcher"
+        description="Welcome to the IT Asset Management System. Select an authorized workspace for IT hardware, software licenses, maintenance, approvals, or audit oversight."
       />
       <ModuleLauncher
         initialRoles={session.user.roles}

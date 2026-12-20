@@ -21,7 +21,7 @@ async function LauncherShell({ children }: { children: ReactNode }) {
           <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
             <Building2 className="size-4" aria-hidden="true" />
           </span>
-          <span className="truncate text-sm">Asset-ERP</span>
+          <span className="truncate text-sm">ITAM System</span>
           <span className="hidden text-xs font-normal text-muted-foreground sm:inline">
             Module Launcher
           </span>

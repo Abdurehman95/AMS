@@ -19,7 +19,7 @@ export default async function AdminDashboardPage() {
         title="System Administration Dashboard"
         badge="SYSTEM_ADMIN"
         breadcrumbs={[
-          { label: "Asset-ERP", href: "/" },
+          { label: "ITAM", href: "/" },
           { label: "System Administration" },
         ]}
         description={`Welcome back, ${displayName}! Here's what's happening across your organization today (${currentDateLabel}).`}

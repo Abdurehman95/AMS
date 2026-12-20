@@ -14,9 +14,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Asset-ERP — Integrated Fixed Asset & Workshop Management",
+  title: "IT Asset Management System — ITAM",
   description:
-    "Frontend foundation for the Asset-ERP Fixed Asset Lifecycle and Internal Workshop Maintenance platform.",
+    "Enterprise IT Asset Management System for IT hardware assets and software license lifecycle management.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
