@@ -86,6 +86,14 @@ export function RegistrationWorkspace() {
   const [location, setLocation] = useState("");
   const [description, setDescription] = useState("");
   const [notes, setNotes] = useState("");
+  const [warrantyExpiryDate, setWarrantyExpiryDate] = useState("");
+  const [processor, setProcessor] = useState("");
+  const [ramSpec, setRamSpec] = useState("");
+  const [storageSpec, setStorageSpec] = useState("");
+  const [operatingSystem, setOperatingSystem] = useState("");
+  const [hostname, setHostname] = useState("");
+  const [ipAddress, setIpAddress] = useState("");
+  const [macAddress, setMacAddress] = useState("");
   const [registering, setRegistering] = useState(false);
   const [createdAsset, setCreatedAsset] = useState<Asset | null>(null);
   const registrationFormRef = useRef<HTMLDivElement | null>(null);
@@ -113,7 +121,7 @@ export function RegistrationWorkspace() {
   ).filter((item) => item.qualifiedAssetId === null);
 
   const activeCategories = (categoriesQuery.data?.content ?? []).filter(
-    (cat) => cat.active,
+    (cat) => cat.active && cat.categoryType !== "SOFTWARE",
   );
   const effectiveCategoryId =
     categoryId || (activeCategories[0] ? String(activeCategories[0].id) : "");
@@ -165,11 +173,17 @@ export function RegistrationWorkspace() {
     setSelectedItem(item);
     setAssetName(item.itemName);
     setDescription(item.description ?? "");
+    setSerialNumber(item.serialNumber ?? "");
+    setModel(item.model ?? "");
+    setManufacturer(item.manufacturer ?? "");
+    if (item.itemCondition) {
+      setInitialCondition(item.itemCondition);
+    }
     setAcquisitionDate(item.receivedDate ?? "");
     setAcquisitionCost(
       item.unitCost !== null ? String(item.unitCost) : "",
     );
-    setAssetTag(`AST-${item.id}-${new Date().getFullYear()}`);
+    setAssetTag(`IT-${item.id}-${new Date().getFullYear()}`);
     if (!categoryId && activeCategories.length > 0) {
       setCategoryId(String(activeCategories[0].id));
     }
@@ -208,6 +222,14 @@ export function RegistrationWorkspace() {
         initialCondition,
         location: location.trim() || undefined,
         notes: notes.trim() || undefined,
+        warrantyExpiryDate: warrantyExpiryDate || undefined,
+        processor: processor.trim() || undefined,
+        ramSpec: ramSpec.trim() || undefined,
+        storageSpec: storageSpec.trim() || undefined,
+        operatingSystem: operatingSystem.trim() || undefined,
+        hostname: hostname.trim() || undefined,
+        ipAddress: ipAddress.trim() || undefined,
+        macAddress: macAddress.trim() || undefined,
       });
       setCreatedAsset(res.data);
       setSelectedItem(null);
@@ -219,6 +241,14 @@ export function RegistrationWorkspace() {
       setDescription("");
       setNotes("");
       setLocation("");
+      setWarrantyExpiryDate("");
+      setProcessor("");
+      setRamSpec("");
+      setStorageSpec("");
+      setOperatingSystem("");
+      setHostname("");
+      setIpAddress("");
+      setMacAddress("");
       notify({
         tone: "success",
         title: "Fixed asset registered",
@@ -249,8 +279,15 @@ export function RegistrationWorkspace() {
         <div>
           <p className="font-medium">{row.itemName}</p>
           <p className="font-mono text-xs text-muted-foreground">
-            {row.receivingReference} · {row.receivingType} · Qty {row.quantity}
+            {row.receivingReference} · {row.receivingType} · {row.itemType ?? "HARDWARE"} · Qty {row.quantity}
           </p>
+          {row.serialNumber || row.model || row.softwarePublisher ? (
+            <p className="text-[11px] text-muted-foreground">
+              {row.itemType === "SOFTWARE"
+                ? `${row.softwarePublisher ?? "Publisher"} · ${row.licenseType ?? "License"} (${row.licensingModel ?? "Model"})`
+                : `${row.manufacturer ?? ""} ${row.model ?? ""} ${row.serialNumber ? `· S/N ${row.serialNumber}` : ""}`.trim()}
+            </p>
+          ) : null}
         </div>
       ),
     },
@@ -289,24 +326,38 @@ export function RegistrationWorkspace() {
               placeholder="Qualification notes (required to reject)"
             />
             <div className="flex flex-wrap gap-1.5">
-              <Button
-                type="button"
-                size="xs"
-                disabled={busy}
-                onClick={() => void handleQualify(row, "FIXED_ASSET")}
-              >
-                <CheckCircle2 className="size-3.5" aria-hidden="true" />
-                <span>Fixed Asset</span>
-              </Button>
-              <Button
-                type="button"
-                size="xs"
-                variant="outline"
-                disabled={busy}
-                onClick={() => void handleQualify(row, "INVENTORY_ITEM")}
-              >
-                Inventory Item
-              </Button>
+              {row.itemType === "SOFTWARE" ? (
+                <Button
+                  type="button"
+                  size="xs"
+                  disabled={busy}
+                  onClick={() => void handleQualify(row, "SOFTWARE_LICENSE")}
+                >
+                  <CheckCircle2 className="size-3.5" aria-hidden="true" />
+                  <span>Software License</span>
+                </Button>
+              ) : (
+                <>
+                  <Button
+                    type="button"
+                    size="xs"
+                    disabled={busy}
+                    onClick={() => void handleQualify(row, "FIXED_ASSET")}
+                  >
+                    <CheckCircle2 className="size-3.5" aria-hidden="true" />
+                    <span>Fixed Asset</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => void handleQualify(row, "INVENTORY_ITEM")}
+                  >
+                    Inventory Item
+                  </Button>
+                </>
+              )}
               <ConfirmationDialog
                 title={`Reject qualification for "${row.itemName}"?`}
                 description="Rejected items cannot be registered into the fixed asset register."
@@ -614,6 +665,84 @@ export function RegistrationWorkspace() {
                     placeholder="HQ Vault / IT Stockroom"
                   />
                 </FormField>
+                <FormField htmlFor="reg-warranty" label="Warranty Expiry Date">
+                  <Input
+                    id="reg-warranty"
+                    type="date"
+                    value={warrantyExpiryDate}
+                    onChange={(e) => setWarrantyExpiryDate(e.target.value)}
+                  />
+                </FormField>
+              </div>
+              <div className="rounded-lg border bg-muted/20 p-3">
+                <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  IT Hardware Technical Specifications
+                </p>
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  <FormField htmlFor="reg-cpu" label="Processor">
+                    <Input
+                      id="reg-cpu"
+                      value={processor}
+                      onChange={(e) => setProcessor(e.target.value)}
+                      placeholder="Intel Core Ultra 7 / EPYC"
+                      maxLength={150}
+                    />
+                  </FormField>
+                  <FormField htmlFor="reg-ram" label="RAM Specification">
+                    <Input
+                      id="reg-ram"
+                      value={ramSpec}
+                      onChange={(e) => setRamSpec(e.target.value)}
+                      placeholder="32GB DDR5"
+                      maxLength={80}
+                    />
+                  </FormField>
+                  <FormField htmlFor="reg-storage" label="Storage">
+                    <Input
+                      id="reg-storage"
+                      value={storageSpec}
+                      onChange={(e) => setStorageSpec(e.target.value)}
+                      placeholder="1TB NVMe SSD"
+                      maxLength={120}
+                    />
+                  </FormField>
+                  <FormField htmlFor="reg-os" label="Operating System">
+                    <Input
+                      id="reg-os"
+                      value={operatingSystem}
+                      onChange={(e) => setOperatingSystem(e.target.value)}
+                      placeholder="Windows 11 Pro / Ubuntu 24.04"
+                      maxLength={120}
+                    />
+                  </FormField>
+                  <FormField htmlFor="reg-hostname" label="Hostname">
+                    <Input
+                      id="reg-hostname"
+                      value={hostname}
+                      onChange={(e) => setHostname(e.target.value)}
+                      placeholder="eng-lt-01.corp.local"
+                      maxLength={120}
+                    />
+                  </FormField>
+                  <FormField htmlFor="reg-ip" label="IP Address">
+                    <Input
+                      id="reg-ip"
+                      value={ipAddress}
+                      onChange={(e) => setIpAddress(e.target.value)}
+                      placeholder="10.20.1.44"
+                      maxLength={60}
+                    />
+                  </FormField>
+                  <FormField htmlFor="reg-mac" label="MAC Address">
+                    <Input
+                      id="reg-mac"
+                      value={macAddress}
+                      onChange={(e) => setMacAddress(e.target.value)}
+                      placeholder="AA:BB:CC:DD:EE:01"
+                      maxLength={60}
+                    />
+                  </FormField>
+                </div>
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 <FormField htmlFor="reg-desc" label="Description">
