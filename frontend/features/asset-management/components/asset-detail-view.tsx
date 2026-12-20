@@ -492,6 +492,54 @@ export function AssetDetailView({
               {asset.description || asset.notes || "No description recorded."}
             </p>
           </div>
+          {(asset.processor ||
+            asset.ramSpec ||
+            asset.storageSpec ||
+            asset.operatingSystem ||
+            asset.hostname ||
+            asset.ipAddress ||
+            asset.macAddress ||
+            asset.warrantyExpiryDate) ? (
+            <div className="rounded-lg border bg-muted/20 p-3 text-xs sm:col-span-2 lg:col-span-4">
+              <p className="font-semibold uppercase tracking-wide text-muted-foreground">
+                IT Hardware Technical Specifications
+              </p>
+              <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                <div>
+                  <span className="text-muted-foreground">Processor: </span>
+                  <span className="font-medium">{asset.processor ?? "—"}</span>
+                </div>
+                <div>
+                  <span className="text-muted-foreground">RAM: </span>
+                  <span className="font-medium">{asset.ramSpec ?? "—"}</span>
+                </div>
+                <div>
+                  <span className="text-muted-foreground">Storage: </span>
+                  <span className="font-medium">{asset.storageSpec ?? "—"}</span>
+                </div>
+                <div>
+                  <span className="text-muted-foreground">OS: </span>
+                  <span className="font-medium">{asset.operatingSystem ?? "—"}</span>
+                </div>
+                <div>
+                  <span className="text-muted-foreground">Hostname: </span>
+                  <span className="font-mono font-medium">{asset.hostname ?? "—"}</span>
+                </div>
+                <div>
+                  <span className="text-muted-foreground">IP Address: </span>
+                  <span className="font-mono font-medium">{asset.ipAddress ?? "—"}</span>
+                </div>
+                <div>
+                  <span className="text-muted-foreground">MAC Address: </span>
+                  <span className="font-mono font-medium">{asset.macAddress ?? "—"}</span>
+                </div>
+                <div>
+                  <span className="text-muted-foreground">Warranty Expiry: </span>
+                  <span className="font-medium">{asset.warrantyExpiryDate ?? "—"}</span>
+                </div>
+              </div>
+            </div>
+          ) : null}
         </CardContent>
       </Card>
 
