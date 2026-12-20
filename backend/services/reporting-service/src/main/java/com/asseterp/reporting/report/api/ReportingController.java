@@ -131,6 +131,42 @@ public class ReportingController {
                 CorrelationIdHolder.getCurrentCorrelationId());
     }
 
+    @GetMapping("/software/utilization")
+    @PreAuthorize("@authz.hasAnyPermission(authentication, 'REPORTS_INVENTORY_VIEW','REPORTS_MANAGEMENT_SUMMARY_VIEW','AUDIT_LOGS_VIEW','SOFTWARE_READ')")
+    public ApiResponse<PageResponse<Map<String, Object>>> softwareUtilization(
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) String licenseType,
+            Pageable pageable,
+            Authentication authentication) {
+        String actor = SecuritySubjectUtils.requireSubject(authentication);
+        return ApiResponse.ok(
+                "Software license utilization report generated",
+                reportingService.generateSoftwareUtilizationReport(status, licenseType, pageable, actor),
+                CorrelationIdHolder.getCurrentCorrelationId());
+    }
+
+    @GetMapping("/software/expirations")
+    @PreAuthorize("@authz.hasAnyPermission(authentication, 'REPORTS_INVENTORY_VIEW','REPORTS_MANAGEMENT_SUMMARY_VIEW','AUDIT_LOGS_VIEW','SOFTWARE_READ')")
+    public ApiResponse<List<Map<String, Object>>> softwareExpirations(
+            @RequestParam(defaultValue = "60") int days,
+            Authentication authentication) {
+        String actor = SecuritySubjectUtils.requireSubject(authentication);
+        return ApiResponse.ok(
+                "Software license expiration report generated",
+                reportingService.generateSoftwareExpirationsReport(days, actor),
+                CorrelationIdHolder.getCurrentCorrelationId());
+    }
+
+    @GetMapping("/software/summary")
+    @PreAuthorize("@authz.hasAnyPermission(authentication, 'REPORTS_INVENTORY_VIEW','REPORTS_MANAGEMENT_SUMMARY_VIEW','AUDIT_LOGS_VIEW','SOFTWARE_READ')")
+    public ApiResponse<Map<String, Object>> softwareSummary(Authentication authentication) {
+        String actor = SecuritySubjectUtils.requireSubject(authentication);
+        return ApiResponse.ok(
+                "Software license summary report generated",
+                reportingService.getSoftwareSummaryReport(actor),
+                CorrelationIdHolder.getCurrentCorrelationId());
+    }
+
     @GetMapping("/assets/lifecycle/{assetId}")
     @PreAuthorize("@authz.hasAnyPermission(authentication, 'REPORTS_MANAGEMENT_SUMMARY_VIEW','AUDIT_LOGS_VIEW')")
     public ApiResponse<AssetLifecycleReportResponse> lifecycleReport(

@@ -110,6 +110,32 @@ public class ReportingService {
     }
 
     @Transactional
+    public PageResponse<Map<String, Object>> generateSoftwareUtilizationReport(
+            String status, String licenseType, Pageable pageable, String actor) {
+        Pageable validated = PageableValidator.validate(
+                pageable, Set.of("id", "licenseCode", "expirationDate", "purchasedQuantity", "allocatedQuantity"),
+                Sort.by(Sort.Direction.ASC, "expirationDate"));
+        PageResponse<Map<String, Object>> result = integrationClient.fetchSoftwareLicenses(status, licenseType, validated);
+        recordReport("SOFTWARE_UTILIZATION", actor, null, null,
+                "status=" + status + ",licenseType=" + licenseType, result.totalElements());
+        return result;
+    }
+
+    @Transactional
+    public List<Map<String, Object>> generateSoftwareExpirationsReport(int days, String actor) {
+        List<Map<String, Object>> result = integrationClient.fetchSoftwareExpirations(days);
+        recordReport("SOFTWARE_EXPIRATIONS", actor, null, null, "days=" + days, result.size());
+        return result;
+    }
+
+    @Transactional
+    public Map<String, Object> getSoftwareSummaryReport(String actor) {
+        Map<String, Object> summary = integrationClient.fetchSoftwareSummary();
+        recordReport("SOFTWARE_SUMMARY", actor, null, null, "summary", 1L);
+        return summary;
+    }
+
+    @Transactional
     public AssetLifecycleReportResponse generateLifecycleReport(Long assetId, String actor) {
         Map<String, Object> summary = integrationClient.fetchAssetSummary(assetId);
         List<Map<String, Object>> lifecycle = integrationClient.fetchAssetLifecycle(assetId);

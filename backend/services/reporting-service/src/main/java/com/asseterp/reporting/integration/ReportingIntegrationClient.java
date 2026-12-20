@@ -133,6 +133,33 @@ public class ReportingIntegrationClient {
                 "Maintenance Service");
     }
 
+    public PageResponse<Map<String, Object>> fetchSoftwareLicenses(
+            String status, String licenseType, Pageable pageable) {
+        UriComponentsBuilder uri = UriComponentsBuilder
+                .fromUriString(assetServiceUrl + "/internal/v1/reporting/software-licenses")
+                .queryParam("page", pageable.getPageNumber())
+                .queryParam("size", pageable.getPageSize());
+        appendSortParams(uri, pageable);
+        addIfPresent(uri, "status", status);
+        addIfPresent(uri, "licenseType", licenseType);
+
+        return executeGet(uri.toUriString(), PAGE_MAP_TYPE, "Asset Service");
+    }
+
+    public List<Map<String, Object>> fetchSoftwareExpirations(int days) {
+        UriComponentsBuilder uri = UriComponentsBuilder
+                .fromUriString(assetServiceUrl + "/internal/v1/reporting/software-expirations")
+                .queryParam("days", days);
+        return executeGet(uri.toUriString(), LIST_MAP_TYPE, "Asset Service");
+    }
+
+    public Map<String, Object> fetchSoftwareSummary() {
+        return executeGet(
+                assetServiceUrl + "/internal/v1/reporting/software-summary",
+                MAP_TYPE,
+                "Asset Service");
+    }
+
     private <T> T executeGet(String url, ParameterizedTypeReference<T> typeRef, String serviceLabel) {
         try {
             return restClient.get()
