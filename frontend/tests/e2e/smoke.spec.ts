@@ -382,7 +382,10 @@ async function mockOfflineDashboardApis(
         timestamp: "2026-12-15T00:00:00Z",
         correlationId: "e2e",
         data:
-          url.includes("/my-pending") || url.includes("/api/v1/permissions")
+          url.includes("/my-pending") ||
+          url.includes("/api/v1/permissions") ||
+          url.includes("/api/v1/users/directory") ||
+          /\/api\/v1\/departments\/\d+\/custodians/.test(url)
             ? []
             : {
               content: [],
@@ -472,7 +475,7 @@ test.describe("P3 landing, 7 role dashboards, navigation & responsive E2E", () =
     }> = [
       {
         role: "SYSTEM_ADMIN",
-        expectedSection: "Welcome to Asset-ERP",
+        expectedSection: "Module Launcher",
         expectedRouteOverride: "/workspaces",
         deniedRoute: "/custodian",
       },
@@ -915,12 +918,17 @@ test.describe("P3 landing, 7 role dashboards, navigation & responsive E2E", () =
       "/store/receiving",
       "/store/verification",
       "/assets/registration",
+      "/assets/software",
       "/assets/transfers",
       "/assets/disposals",
       "/custodian",
+      "/custodian/software",
       "/maintenance/orders",
+      "/maintenance/software",
       "/manager/transfers",
+      "/manager/licenses",
       "/auditor/reports",
+      "/auditor/software",
     ]) {
       await page.goto(subRoute, { waitUntil: "domcontentloaded" });
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
