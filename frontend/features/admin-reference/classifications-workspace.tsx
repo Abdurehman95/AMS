@@ -20,7 +20,10 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import type { AssetCategory } from "@/entities/asset/model/asset.types";
+import type {
+  AssetCategory,
+  CategoryType,
+} from "@/entities/asset/model/asset.types";
 import { useAuth } from "@/features/authentication/hooks/use-auth";
 import { hasUserPermission } from "@/features/authentication/utils/roles";
 import { resolveErrorMessage } from "@/features/dashboards/shared/format-error";
@@ -50,6 +53,7 @@ export function ClassificationsWorkspace() {
 
   const [search, setSearch] = useState("");
   const [activeFilter, setActiveFilter] = useState<"ALL" | "ACTIVE" | "INACTIVE">("ALL");
+  const [typeFilter, setTypeFilter] = useState<"ALL" | CategoryType>("ALL");
   const { page, size: pageSize, setPage, setSize: setPageSize } = usePagination(10);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -57,11 +61,13 @@ export function ClassificationsWorkspace() {
   const [catCode, setCatCode] = useState("");
   const [catName, setCatName] = useState("");
   const [catDescription, setCatDescription] = useState("");
+  const [catType, setCatType] = useState<CategoryType>("HARDWARE");
   const [saving, setSaving] = useState(false);
 
   const categoriesQuery = useCategoriesQuery({
     query: search.trim() || undefined,
     active: activeFilter === "ALL" ? undefined : activeFilter === "ACTIVE",
+    categoryType: typeFilter === "ALL" ? undefined : typeFilter,
     page,
     size: pageSize,
   });
@@ -71,6 +77,7 @@ export function ClassificationsWorkspace() {
     setCatCode("");
     setCatName("");
     setCatDescription("");
+    setCatType("HARDWARE");
   };
 
   const handleSave = async (event: FormEvent) => {
@@ -82,6 +89,7 @@ export function ClassificationsWorkspace() {
         await assetServiceClient.updateCategory(editingCat.id, {
           name: catName.trim(),
           description: catDescription.trim() || undefined,
+          categoryType: catType,
         });
         notify({
           tone: "success",
@@ -93,6 +101,7 @@ export function ClassificationsWorkspace() {
           code: catCode.trim().toUpperCase(),
           name: catName.trim(),
           description: catDescription.trim() || undefined,
+          categoryType: catType,
         });
         notify({
           tone: "success",
@@ -149,6 +158,16 @@ export function ClassificationsWorkspace() {
       ),
     },
     {
+      key: "categoryType",
+      header: "Type",
+      cell: (row) => (
+        <StatusBadge
+          label={row.categoryType ?? "HARDWARE"}
+          tone={row.categoryType === "SOFTWARE" ? "info" : "neutral"}
+        />
+      ),
+    },
+    {
       key: "active",
       header: "Status",
       cell: (row) => (
@@ -173,6 +192,7 @@ export function ClassificationsWorkspace() {
                 setCatCode(row.code);
                 setCatName(row.name);
                 setCatDescription(row.description ?? "");
+                setCatType(row.categoryType ?? "HARDWARE");
               }}
             >
               <Edit3 className="size-3" aria-hidden="true" />
@@ -227,7 +247,7 @@ export function ClassificationsWorkspace() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <form onSubmit={handleSave} className="grid gap-3 md:grid-cols-3">
+            <form onSubmit={handleSave} className="grid gap-3 md:grid-cols-4">
               <FormField htmlFor="cls-code" label="Classification Code" required>
                 <Input
                   id="cls-code"
@@ -235,7 +255,7 @@ export function ClassificationsWorkspace() {
                   onChange={(e) => setCatCode(e.target.value)}
                   disabled={Boolean(editingCat)}
                   maxLength={30}
-                  placeholder="IT-EQUIP"
+                  placeholder="IT-LAPTOP"
                   required
                 />
               </FormField>
@@ -245,9 +265,23 @@ export function ClassificationsWorkspace() {
                   value={catName}
                   onChange={(e) => setCatName(e.target.value)}
                   maxLength={120}
-                  placeholder="IT Equipment"
+                  placeholder="Enterprise Laptops"
                   required
                 />
+              </FormField>
+              <FormField htmlFor="cls-type" label="Classification Type" required>
+                <Select
+                  value={catType}
+                  onValueChange={(val) => val && setCatType(val as CategoryType)}
+                >
+                  <SelectTrigger id="cls-type">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="HARDWARE">HARDWARE</SelectItem>
+                    <SelectItem value="SOFTWARE">SOFTWARE</SelectItem>
+                  </SelectContent>
+                </Select>
               </FormField>
               <FormField htmlFor="cls-desc" label="Description">
                 <Textarea
@@ -255,10 +289,10 @@ export function ClassificationsWorkspace() {
                   value={catDescription}
                   onChange={(e) => setCatDescription(e.target.value)}
                   rows={1}
-                  placeholder="Laptops, servers, networking hardware"
+                  placeholder="Laptops, servers, or software suites"
                 />
               </FormField>
-              <div className="flex flex-wrap gap-2 md:col-span-3">
+              <div className="flex flex-wrap gap-2 md:col-span-4">
                 <Button type="submit" disabled={saving}>
                   <Plus className="size-4" aria-hidden="true" />
                   <span>
@@ -291,6 +325,24 @@ export function ClassificationsWorkspace() {
             </CardDescription>
           </div>
           <div className="flex flex-wrap gap-2">
+            <Select
+              value={typeFilter}
+              onValueChange={(val) => {
+                if (val) {
+                  setTypeFilter(val as "ALL" | CategoryType);
+                  setPage(0);
+                }
+              }}
+            >
+              <SelectTrigger className="w-36">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">All Types</SelectItem>
+                <SelectItem value="HARDWARE">HARDWARE</SelectItem>
+                <SelectItem value="SOFTWARE">SOFTWARE</SelectItem>
+              </SelectContent>
+            </Select>
             <Select
               value={activeFilter}
               onValueChange={(val) => {
