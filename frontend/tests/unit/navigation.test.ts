@@ -46,13 +46,14 @@ describe("workspace navigation configuration", () => {
       "/custodian/assets",
       "/custodian/receipts",
       "/custodian/requests",
+      "/custodian/software",
       "/workspaces",
     ]);
     expect(hrefs).not.toContain("/assets");
     expect(hrefs).not.toContain("/admin");
   });
 
-  it("keeps AUDITOR navigation read-only within Audit & Oversight", () => {
+  it("keeps AUDITOR navigation read-only within IT Audit & Oversight", () => {
     const groups = getNavigationForPath("/auditor", ["AUDITOR"]);
     const hrefs = hrefsOf(groups);
     expect(hrefs).toEqual([
@@ -60,6 +61,7 @@ describe("workspace navigation configuration", () => {
       "/auditor/assets",
       "/auditor/histories",
       "/auditor/reports",
+      "/auditor/software",
       "/workspaces",
     ]);
   });
@@ -92,12 +94,18 @@ describe("workspace navigation configuration", () => {
 
   it("resolves breadcrumb labels scoped to the owning workspace", () => {
     expect(getRouteBreadcrumbLabel("/maintenance")).toBe(
-      "Workshop Maintenance",
+      "IT Support & Maintenance",
     );
     expect(getRouteBreadcrumbLabel("/maintenance/orders")).toBe(
-      "Workshop Maintenance / Requests & Work Orders",
+      "IT Support & Maintenance / Requests & Work Orders",
     );
-    expect(getRouteBreadcrumbLabel("/auditor")).toBe("Audit & Oversight");
+    expect(getRouteBreadcrumbLabel("/maintenance/software")).toBe(
+      "IT Support & Maintenance / Software Installations",
+    );
+    expect(getRouteBreadcrumbLabel("/auditor")).toBe("IT Audit & Oversight");
+    expect(getRouteBreadcrumbLabel("/auditor/software")).toBe(
+      "IT Audit & Oversight / Software & Licenses",
+    );
     expect(getRouteBreadcrumbLabel("/admin/departments")).toBe(
       "System Administration / Departments",
     );

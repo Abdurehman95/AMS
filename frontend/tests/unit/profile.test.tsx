@@ -106,7 +106,7 @@ describe("Shared User Profile (/profile) & /api/profile security", () => {
     expect(canAccessRoute(["STORE_OFFICER"], "/auditor/profile")).toBe(false);
 
     expect(getRouteBreadcrumbLabel("/assets/profile")).toBe(
-      "Asset Management / My Profile",
+      "IT Asset Management / My Profile",
     );
     expect(getRouteBreadcrumbLabel("/custodian/profile")).toBe(
       "Department Custodian / My Profile",

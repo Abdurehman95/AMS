@@ -304,6 +304,7 @@ describe("P0 System Administration Workspace", () => {
         code: "VEH",
         name: "Vehicles",
         description: undefined,
+        categoryType: "HARDWARE",
       });
     });
   });

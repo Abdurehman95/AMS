@@ -126,7 +126,7 @@ describe("P1 shared components and AppShell", () => {
     expect(screen.getByRole("heading", { name: "Assets Workspace" })).toBeInTheDocument();
     expect(screen.getByText("Current Workspace")).toBeInTheDocument();
     expect(
-      screen.getAllByText("Asset Management").length,
+      screen.getAllByText("IT Asset Management").length,
     ).toBeGreaterThan(0);
     const sidebarNav = screen.getByRole("navigation", { name: "Primary navigation" });
     expect(within(sidebarNav).getByRole("link", { name: "Dashboard" })).toHaveAttribute(
@@ -188,7 +188,7 @@ describe("P1 shared components and AppShell", () => {
       within(sidebarNav).getByRole("link", { name: "Confirm Receipts" }),
     ).toHaveAttribute("href", "/custodian/receipts");
     expect(
-      within(sidebarNav).getByRole("link", { name: "Requests & Issues" }),
+      within(sidebarNav).getByRole("link", { name: "Requests & Returns" }),
     ).toHaveAttribute("href", "/custodian/requests");
     expect(refreshMock).toHaveBeenCalledTimes(1);
   });
