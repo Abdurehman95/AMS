@@ -3,7 +3,10 @@ import {
   handleKeycloakAdminError,
   requireSystemAdminApi,
 } from "@/app/api/admin/keycloak/guard";
-import { setKeycloakUserEnabled } from "@/services/keycloak-admin/client";
+import {
+  setKeycloakUserEnabled,
+  updateKeycloakActorUser,
+} from "@/services/keycloak-admin/client";
 
 export async function PATCH(
   request: NextRequest,
@@ -16,15 +19,31 @@ export async function PATCH(
 
   try {
     const { userId } = await context.params;
-    const body = (await request.json()) as { enabled?: boolean };
-    if (typeof body.enabled !== "boolean") {
+    const body = (await request.json()) as {
+      enabled?: boolean;
+      firstName?: string;
+      lastName?: string;
+      email?: string;
+    };
+
+    const hasProfileFields =
+      body.firstName !== undefined ||
+      body.lastName !== undefined ||
+      body.email !== undefined;
+
+    if (!hasProfileFields && typeof body.enabled !== "boolean") {
       return NextResponse.json(
-        { detail: "Boolean `enabled` field is required." },
+        {
+          detail:
+            "At least one updatable field (`enabled`, `firstName`, `lastName`, `email`) is required.",
+        },
         { status: 400 },
       );
     }
 
-    const updated = await setKeycloakUserEnabled(userId, body.enabled);
+    const updated = hasProfileFields
+      ? await updateKeycloakActorUser(userId, body)
+      : await setKeycloakUserEnabled(userId, body.enabled as boolean);
     return NextResponse.json({ user: updated });
   } catch (error) {
     return handleKeycloakAdminError(error);

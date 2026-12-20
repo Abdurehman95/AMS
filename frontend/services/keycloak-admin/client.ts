@@ -454,6 +454,74 @@ export async function setKeycloakUserEnabled(
   };
 }
 
+export async function updateKeycloakActorUser(
+  userId: string,
+  input: {
+    firstName?: string;
+    lastName?: string;
+    email?: string;
+    enabled?: boolean;
+  },
+): Promise<KeycloakActorUser> {
+  const { token, keycloakUrl, realm } = await fetchAdminToken();
+
+  const rawUser = await kcJson<RawKeycloakUser>(
+    `${keycloakUrl}/admin/realms/${encodeURIComponent(realm)}/users/${encodeURIComponent(userId)}`,
+    token,
+  );
+  const currentUser = await loadSingleUser(keycloakUrl, realm, token, rawUser);
+
+  if (input.enabled === false && currentUser.roles.includes("SYSTEM_ADMIN")) {
+    const admins = await kcJson<RawKeycloakUser[]>(
+      `${keycloakUrl}/admin/realms/${encodeURIComponent(realm)}/roles/SYSTEM_ADMIN/users?max=50`,
+      token,
+    );
+    const activeAdmins = admins.filter(
+      (u) => (u.enabled ?? true) && !u.username.startsWith("service-account-"),
+    );
+    if (activeAdmins.length <= 1 && activeAdmins.some((u) => u.id === userId)) {
+      throw new KeycloakAdminError(
+        409,
+        "LAST_SYSTEM_ADMIN",
+        "Cannot disable the last active System Administrator.",
+      );
+    }
+  }
+
+  await kcJson<void>(
+    `${keycloakUrl}/admin/realms/${encodeURIComponent(realm)}/users/${encodeURIComponent(userId)}`,
+    token,
+    {
+      method: "PUT",
+      body: JSON.stringify({
+        username: rawUser.username,
+        firstName:
+          input.firstName !== undefined
+            ? input.firstName.trim() || null
+            : rawUser.firstName ?? null,
+        lastName:
+          input.lastName !== undefined
+            ? input.lastName.trim() || null
+            : rawUser.lastName ?? null,
+        email:
+          input.email !== undefined
+            ? input.email.trim() || null
+            : rawUser.email ?? null,
+        enabled:
+          typeof input.enabled === "boolean"
+            ? input.enabled
+            : rawUser.enabled ?? true,
+      }),
+    },
+  );
+
+  const updatedRaw = await kcJson<RawKeycloakUser>(
+    `${keycloakUrl}/admin/realms/${encodeURIComponent(realm)}/users/${encodeURIComponent(userId)}`,
+    token,
+  );
+  return loadSingleUser(keycloakUrl, realm, token, updatedRaw);
+}
+
 export async function ensureKeycloakRealmRole(
   name: string,
   description?: string,
