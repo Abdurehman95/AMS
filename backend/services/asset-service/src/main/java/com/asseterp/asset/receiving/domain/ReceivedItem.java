@@ -1,5 +1,6 @@
 package com.asseterp.asset.receiving.domain;
 
+import com.asseterp.asset.asset.domain.AssetCondition;
 import com.asseterp.common.persistence.AuditableEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -40,6 +41,35 @@ public class ReceivedItem extends AuditableEntity {
 
     @Column(name = "unit_cost", precision = 19, scale = 2)
     private BigDecimal unitCost;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "item_type", nullable = false, length = 20)
+    private ReceivedItemType itemType = ReceivedItemType.HARDWARE;
+
+    @Column(name = "manufacturer", length = 120)
+    private String manufacturer;
+
+    @Column(name = "model", length = 120)
+    private String model;
+
+    @Column(name = "serial_number", length = 120)
+    private String serialNumber;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "item_condition", length = 30)
+    private AssetCondition itemCondition;
+
+    @Column(name = "software_publisher", length = 150)
+    private String softwarePublisher;
+
+    @Column(name = "license_type", length = 40)
+    private String licenseType;
+
+    @Column(name = "licensing_model", length = 40)
+    private String licensingModel;
+
+    @Column(name = "license_agreement_ref", length = 150)
+    private String licenseAgreementRef;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "verification_status", nullable = false, length = 20)
@@ -83,15 +113,64 @@ public class ReceivedItem extends AuditableEntity {
             String description,
             Integer quantity,
             BigDecimal unitCost) {
+        return create(
+                receivingRecord,
+                itemName,
+                description,
+                quantity,
+                unitCost,
+                ReceivedItemType.HARDWARE,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null);
+    }
+
+    public static ReceivedItem create(
+            ReceivingRecord receivingRecord,
+            String itemName,
+            String description,
+            Integer quantity,
+            BigDecimal unitCost,
+            ReceivedItemType itemType,
+            String manufacturer,
+            String model,
+            String serialNumber,
+            AssetCondition itemCondition,
+            String softwarePublisher,
+            String licenseType,
+            String licensingModel,
+            String licenseAgreementRef) {
         ReceivedItem item = new ReceivedItem();
         item.receivingRecord = Objects.requireNonNull(receivingRecord, "receivingRecord");
         item.itemName = Objects.requireNonNull(itemName, "itemName").trim();
-        item.description = description != null ? description.trim() : null;
+        item.description = trimToNull(description);
         item.quantity = Objects.requireNonNull(quantity, "quantity");
         item.unitCost = unitCost;
+        item.itemType = itemType != null ? itemType : ReceivedItemType.HARDWARE;
+        item.manufacturer = trimToNull(manufacturer);
+        item.model = trimToNull(model);
+        item.serialNumber = trimToNull(serialNumber);
+        item.itemCondition = itemCondition;
+        item.softwarePublisher = trimToNull(softwarePublisher);
+        item.licenseType = trimToNull(licenseType);
+        item.licensingModel = trimToNull(licensingModel);
+        item.licenseAgreementRef = trimToNull(licenseAgreementRef);
         item.verificationStatus = VerificationStatus.PENDING;
         item.qualificationStatus = QualificationStatus.PENDING;
         return item;
+    }
+
+    private static String trimToNull(String value) {
+        if (value == null) {
+            return null;
+        }
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
     }
 
     public void verify(VerificationStatus outcome, String notes, String actorSubjectId) {
@@ -134,6 +213,42 @@ public class ReceivedItem extends AuditableEntity {
 
     public BigDecimal getUnitCost() {
         return unitCost;
+    }
+
+    public ReceivedItemType getItemType() {
+        return itemType;
+    }
+
+    public String getManufacturer() {
+        return manufacturer;
+    }
+
+    public String getModel() {
+        return model;
+    }
+
+    public String getSerialNumber() {
+        return serialNumber;
+    }
+
+    public AssetCondition getItemCondition() {
+        return itemCondition;
+    }
+
+    public String getSoftwarePublisher() {
+        return softwarePublisher;
+    }
+
+    public String getLicenseType() {
+        return licenseType;
+    }
+
+    public String getLicensingModel() {
+        return licensingModel;
+    }
+
+    public String getLicenseAgreementRef() {
+        return licenseAgreementRef;
     }
 
     public VerificationStatus getVerificationStatus() {
