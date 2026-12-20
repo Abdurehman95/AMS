@@ -53,6 +53,16 @@ public final class PermissionCodes {
     public static final String AUDIT_LOGS_VIEW = "AUDIT_LOGS_VIEW";
     public static final String AUDIT_USER_TRAIL_VIEW = "AUDIT_USER_TRAIL_VIEW";
 
+    public static final String ASSET_RETURN_REQUEST = "ASSET_RETURN_REQUEST";
+    public static final String ASSET_RETURN_CONFIRM = "ASSET_RETURN_CONFIRM";
+    public static final String SOFTWARE_READ = "SOFTWARE_READ";
+    public static final String SOFTWARE_PRODUCT_MANAGE = "SOFTWARE_PRODUCT_MANAGE";
+    public static final String SOFTWARE_LICENSE_MANAGE = "SOFTWARE_LICENSE_MANAGE";
+    public static final String SOFTWARE_ALLOCATE = "SOFTWARE_ALLOCATE";
+    public static final String SOFTWARE_INSTALL_MANAGE = "SOFTWARE_INSTALL_MANAGE";
+    public static final String SOFTWARE_RENEWAL_MANAGE = "SOFTWARE_RENEWAL_MANAGE";
+    public static final String SOFTWARE_RENEWAL_APPROVE = "SOFTWARE_RENEWAL_APPROVE";
+
     private PermissionCodes() {
     }
 }
