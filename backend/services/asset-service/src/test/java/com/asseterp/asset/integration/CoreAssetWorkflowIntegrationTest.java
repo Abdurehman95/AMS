@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -87,6 +88,37 @@ class CoreAssetWorkflowIntegrationTest {
                 .andExpect(status().isCreated())
                 .andReturn();
         Number deptOpsId = JsonPath.read(deptOpsRes.getResponse().getContentAsString(), "$.data.id");
+
+        // Register custodians with DEPARTMENT_CUSTODIAN role and associate with their respective departments
+        mockMvc.perform(put("/api/v1/role-assignments/users/cust-fin-1")
+                        .with(jwtFor("admin-1", "SYSTEM_ADMIN"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"username":"cust-fin-1","roleNames":["DEPARTMENT_CUSTODIAN"]}
+                                """))
+                .andExpect(status().isOk());
+        mockMvc.perform(put("/api/v1/custodians/cust-fin-1/department")
+                        .with(jwtFor("admin-1", "SYSTEM_ADMIN"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"departmentId":%d,"employeeCode":"EMP-FIN-1","fullName":"Finance Custodian"}
+                                """.formatted(deptFinId.longValue())))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(put("/api/v1/role-assignments/users/cust-ops-1")
+                        .with(jwtFor("admin-1", "SYSTEM_ADMIN"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"username":"cust-ops-1","roleNames":["DEPARTMENT_CUSTODIAN"]}
+                                """))
+                .andExpect(status().isOk());
+        mockMvc.perform(put("/api/v1/custodians/cust-ops-1/department")
+                        .with(jwtFor("admin-1", "SYSTEM_ADMIN"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"departmentId":%d,"employeeCode":"EMP-OPS-1","fullName":"Ops Custodian"}
+                                """.formatted(deptOpsId.longValue())))
+                .andExpect(status().isOk());
 
         MvcResult catRes = mockMvc.perform(post("/api/v1/asset-categories")
                         .with(jwtFor("officer-1", "ASSET_OFFICER"))

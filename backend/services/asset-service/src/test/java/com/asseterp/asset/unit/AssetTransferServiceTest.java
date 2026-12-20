@@ -12,6 +12,7 @@ import com.asseterp.asset.audit.AuditPublisher;
 import com.asseterp.asset.category.domain.AssetCategory;
 import com.asseterp.asset.department.application.DepartmentService;
 import com.asseterp.asset.department.domain.Department;
+import com.asseterp.asset.employee.application.CustodianEligibilityValidator;
 import com.asseterp.asset.transfer.api.dto.TransferDecisionRequest;
 import com.asseterp.asset.transfer.application.AssetTransferService;
 import com.asseterp.asset.transfer.domain.AssetTransferRequest;
@@ -29,6 +30,7 @@ class AssetTransferServiceTest {
     private final AssetAssignmentRepository assignmentRepository = mock(AssetAssignmentRepository.class);
     private final DepartmentService departmentService = mock(DepartmentService.class);
     private final UserAccountSyncService userAccountSyncService = mock(UserAccountSyncService.class);
+    private final CustodianEligibilityValidator custodianEligibilityValidator = mock(CustodianEligibilityValidator.class);
     private final AuditPublisher auditPublisher = mock(AuditPublisher.class);
 
     private final AssetTransferService service = new AssetTransferService(
@@ -37,6 +39,7 @@ class AssetTransferServiceTest {
             assignmentRepository,
             departmentService,
             userAccountSyncService,
+            custodianEligibilityValidator,
             auditPublisher);
 
     @Test
