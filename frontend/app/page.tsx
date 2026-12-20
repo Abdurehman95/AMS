@@ -1,27 +1,15 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import { sanitizeRedirectPath } from "@/features/authentication/utils/redirect";
+import { ItamLandingPage } from "@/components/landing/itam-landing-page";
 import { getDefaultDashboardRoute } from "@/features/authentication/utils/roles";
 import { getServerSession } from "@/services/auth-service/session";
 import { LoadingState } from "@/shared/components/feedback/loading-state";
 
-interface HomePageProps {
-  searchParams?: Promise<{
-    callbackUrl?: string;
-  }>;
-}
-
-export async function LandingRedirector({ searchParams }: HomePageProps) {
+export async function LandingRedirector() {
   const session = await getServerSession();
-  const params = searchParams ? await searchParams : undefined;
 
   if (!session) {
-    const safeCallback = sanitizeRedirectPath(params?.callbackUrl, "");
-    const target = safeCallback
-      ? `/login?callbackUrl=${encodeURIComponent(safeCallback)}`
-      : "/login";
-    redirect(target);
-    return null;
+    return <ItamLandingPage />;
   }
 
   const dashboardRoute = getDefaultDashboardRoute(session.user.roles);
@@ -34,16 +22,16 @@ export async function LandingRedirector({ searchParams }: HomePageProps) {
   return null;
 }
 
-export default function HomePage({ searchParams }: HomePageProps) {
+export default function HomePage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-background p-6">
-          <LoadingState label="Redirecting to Asset-ERP..." />
+        <div className="flex min-h-screen items-center justify-center bg-white p-6">
+          <LoadingState label="Loading ITAM..." />
         </div>
       }
     >
-      <LandingRedirector searchParams={searchParams} />
+      <LandingRedirector />
     </Suspense>
   );
 }
