@@ -4,17 +4,26 @@ import com.asseterp.asset.asset.api.dto.AssetResponse;
 import com.asseterp.asset.asset.application.AssetService;
 import com.asseterp.asset.asset.domain.AssetCondition;
 import com.asseterp.asset.asset.domain.AssetStatus;
+import com.asseterp.asset.assetreturn.api.dto.AssetReturnResponse;
+import com.asseterp.asset.assetreturn.application.AssetReturnService;
+import com.asseterp.asset.assetreturn.domain.AssetReturnStatus;
 import com.asseterp.asset.assignment.api.dto.AssetAssignmentResponse;
 import com.asseterp.asset.assignment.application.AssetAssignmentService;
 import com.asseterp.asset.assignment.domain.AssignmentStatus;
 import com.asseterp.asset.disposal.api.dto.DisposalRecordResponse;
 import com.asseterp.asset.disposal.persistence.DisposalRecordRepository;
+import com.asseterp.asset.software.api.dto.SoftwareLicenseResponse;
+import com.asseterp.asset.software.api.dto.SoftwareSummaryResponse;
+import com.asseterp.asset.software.application.SoftwareLicenseService;
+import com.asseterp.asset.software.domain.SoftwareLicenseStatus;
+import com.asseterp.asset.software.domain.SoftwareLicenseType;
 import com.asseterp.asset.transfer.api.dto.AssetTransferResponse;
 import com.asseterp.asset.transfer.application.AssetTransferService;
 import com.asseterp.asset.transfer.domain.TransferStatus;
 import com.asseterp.common.pagination.PageResponse;
 import com.asseterp.common.pagination.PageableValidator;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Set;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -40,16 +49,22 @@ public class InternalReportingFeedController {
     private final AssetAssignmentService assignmentService;
     private final AssetTransferService transferService;
     private final DisposalRecordRepository disposalRecordRepository;
+    private final SoftwareLicenseService softwareLicenseService;
+    private final AssetReturnService assetReturnService;
 
     public InternalReportingFeedController(
             AssetService assetService,
             AssetAssignmentService assignmentService,
             AssetTransferService transferService,
-            DisposalRecordRepository disposalRecordRepository) {
+            DisposalRecordRepository disposalRecordRepository,
+            SoftwareLicenseService softwareLicenseService,
+            AssetReturnService assetReturnService) {
         this.assetService = assetService;
         this.assignmentService = assignmentService;
         this.transferService = transferService;
         this.disposalRecordRepository = disposalRecordRepository;
+        this.softwareLicenseService = softwareLicenseService;
+        this.assetReturnService = assetReturnService;
     }
 
     @GetMapping("/assets")
@@ -107,6 +122,37 @@ public class InternalReportingFeedController {
         return PageResponse.from(disposalRecordRepository
                 .findAll(spec, validated)
                 .map(DisposalRecordResponse::from));
+    }
+
+    @GetMapping("/software-licenses")
+    @PreAuthorize("hasAnyRole('ASSET_OFFICER','AUTHORIZED_MANAGER','AUDITOR','SYSTEM_ADMIN','INTERNAL_SERVICE') or @authz.hasAnyPermission(authentication, 'REPORTS_INVENTORY_VIEW','REPORTS_MANAGEMENT_SUMMARY_VIEW','AUDIT_LOGS_VIEW','SOFTWARE_READ')")
+    public PageResponse<SoftwareLicenseResponse> softwareLicenses(
+            @RequestParam(required = false) SoftwareLicenseStatus status,
+            @RequestParam(required = false) SoftwareLicenseType licenseType,
+            Pageable pageable) {
+        return softwareLicenseService.search(null, licenseType, status, null, pageable);
+    }
+
+    @GetMapping("/software-expirations")
+    @PreAuthorize("hasAnyRole('ASSET_OFFICER','AUTHORIZED_MANAGER','AUDITOR','SYSTEM_ADMIN','INTERNAL_SERVICE') or @authz.hasAnyPermission(authentication, 'REPORTS_INVENTORY_VIEW','REPORTS_MANAGEMENT_SUMMARY_VIEW','AUDIT_LOGS_VIEW','SOFTWARE_READ')")
+    public List<SoftwareLicenseResponse> softwareExpirations(
+            @RequestParam(defaultValue = "60") int days) {
+        return softwareLicenseService.findExpiring(days);
+    }
+
+    @GetMapping("/software-summary")
+    @PreAuthorize("hasAnyRole('ASSET_OFFICER','AUTHORIZED_MANAGER','AUDITOR','SYSTEM_ADMIN','INTERNAL_SERVICE') or @authz.hasAnyPermission(authentication, 'REPORTS_INVENTORY_VIEW','REPORTS_MANAGEMENT_SUMMARY_VIEW','AUDIT_LOGS_VIEW','SOFTWARE_READ')")
+    public SoftwareSummaryResponse softwareSummary() {
+        return softwareLicenseService.getSummary();
+    }
+
+    @GetMapping("/asset-returns")
+    @PreAuthorize("hasAnyRole('ASSET_OFFICER','AUTHORIZED_MANAGER','AUDITOR','SYSTEM_ADMIN','INTERNAL_SERVICE') or @authz.hasAnyPermission(authentication, 'REPORTS_MANAGEMENT_SUMMARY_VIEW','AUDIT_LOGS_VIEW','ASSIGNMENT_READ')")
+    public PageResponse<AssetReturnResponse> assetReturns(
+            @RequestParam(required = false) AssetReturnStatus status,
+            Pageable pageable,
+            Authentication authentication) {
+        return assetReturnService.search(status, null, null, pageable, authentication);
     }
 }
 
