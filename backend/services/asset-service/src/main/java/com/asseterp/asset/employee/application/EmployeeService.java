@@ -1,13 +1,18 @@
 package com.asseterp.asset.employee.application;
 
+import com.asseterp.asset.assignment.persistence.AssetAssignmentRepository;
 import com.asseterp.asset.audit.AuditPublisher;
 import com.asseterp.asset.department.application.DepartmentService;
 import com.asseterp.asset.department.domain.Department;
 import com.asseterp.asset.employee.api.dto.CreateEmployeeRequest;
+import com.asseterp.asset.employee.api.dto.EmployeeDepartmentHistoryResponse;
 import com.asseterp.asset.employee.api.dto.EmployeeResponse;
 import com.asseterp.asset.employee.api.dto.UpdateEmployeeRequest;
 import com.asseterp.asset.employee.domain.Employee;
+import com.asseterp.asset.employee.domain.EmployeeDepartmentHistory;
+import com.asseterp.asset.employee.persistence.EmployeeDepartmentHistoryRepository;
 import com.asseterp.asset.employee.persistence.EmployeeRepository;
+import com.asseterp.asset.transfer.persistence.AssetTransferRequestRepository;
 import com.asseterp.common.error.BusinessRuleException;
 import com.asseterp.common.error.ResourceConflictException;
 import com.asseterp.common.error.ResourceNotFoundException;
@@ -36,15 +41,24 @@ public class EmployeeService {
             Sort.by(Sort.Direction.ASC, "fullName").and(Sort.by("id"));
 
     private final EmployeeRepository employeeRepository;
+    private final EmployeeDepartmentHistoryRepository departmentHistoryRepository;
     private final DepartmentService departmentService;
+    private final AssetAssignmentRepository assignmentRepository;
+    private final AssetTransferRequestRepository transferRepository;
     private final AuditPublisher auditPublisher;
 
     public EmployeeService(
             EmployeeRepository employeeRepository,
+            EmployeeDepartmentHistoryRepository departmentHistoryRepository,
             DepartmentService departmentService,
+            AssetAssignmentRepository assignmentRepository,
+            AssetTransferRequestRepository transferRepository,
             AuditPublisher auditPublisher) {
         this.employeeRepository = employeeRepository;
+        this.departmentHistoryRepository = departmentHistoryRepository;
         this.departmentService = departmentService;
+        this.assignmentRepository = assignmentRepository;
+        this.transferRepository = transferRepository;
         this.auditPublisher = auditPublisher;
     }
 
@@ -75,6 +89,7 @@ public class EmployeeService {
                     request.jobTitle(),
                     department,
                     cleanKeycloakId));
+            recordDepartmentChange(saved, null, department, "Initial employee department association");
             auditPublisher.publish("EMPLOYEE", saved.getId(), "CREATE_EMPLOYEE",
                     Map.of("employeeCode", saved.getEmployeeCode(),
                             "fullName", saved.getFullName(),
@@ -136,7 +151,12 @@ public class EmployeeService {
                     });
         }
 
-        Department department = resolveDepartment(request.departmentId(), true);
+        Long previousDeptId = employee.getDepartment() != null ? employee.getDepartment().getId() : null;
+        boolean departmentChanged = request.departmentId() != null
+                && !request.departmentId().equals(previousDeptId);
+        Department department = resolveDepartment(
+                request.departmentId(),
+                departmentChanged || previousDeptId == null);
         employee.updateDetails(
                 request.fullName(),
                 request.email(),
@@ -147,6 +167,7 @@ public class EmployeeService {
 
         try {
             Employee saved = employeeRepository.saveAndFlush(employee);
+            recordDepartmentChange(saved, previousDeptId, department, "Employee department association updated");
             auditPublisher.publish("EMPLOYEE", saved.getId(), "UPDATE_EMPLOYEE",
                     Map.of("employeeCode", saved.getEmployeeCode(),
                             "fullName", saved.getFullName(),
@@ -176,6 +197,55 @@ public class EmployeeService {
         auditPublisher.publish("EMPLOYEE", saved.getId(), "ACTIVATE_EMPLOYEE",
                 Map.of("employeeCode", saved.getEmployeeCode(), "active", true));
         return EmployeeResponse.from(saved);
+    }
+
+    @Transactional(readOnly = true)
+    public List<EmployeeDepartmentHistoryResponse> getDepartmentHistory(Long id) {
+        requireEmployee(id);
+        return departmentHistoryRepository.findByEmployeeIdOrderByAssignedAtDescIdDesc(id)
+                .stream()
+                .map(EmployeeDepartmentHistoryResponse::from)
+                .toList();
+    }
+
+    @Transactional
+    public void deleteEmployee(Long id) {
+        Employee employee = requireEmployee(id);
+        String subject = employee.getKeycloakUserId();
+        boolean hasHistory = departmentHistoryRepository.existsByEmployeeId(id)
+                || (subject != null && (assignmentRepository.existsByCustodianSubjectId(subject)
+                        || transferRepository.existsByFromCustodianSubjectIdOrToCustodianSubjectIdOrRequestedBySubjectId(
+                                subject, subject, subject)));
+        if (hasHistory) {
+            throw new ResourceConflictException(
+                    "CUSTODIAN_HAS_HISTORY",
+                    "Employee or custodian with assignment, transfer, or department history cannot be deleted. Deactivate instead.");
+        }
+        throw new ResourceConflictException(
+                "EMPLOYEE_DELETE_UNSUPPORTED",
+                "Employees preserve organizational history and must be deactivated instead of deleted.");
+    }
+
+    private void recordDepartmentChange(
+            Employee employee,
+            Long previousDepartmentId,
+            Department nextDepartment,
+            String reason) {
+        Long nextDeptId = nextDepartment != null ? nextDepartment.getId() : null;
+        if (previousDepartmentId == null && nextDeptId == null) {
+            return;
+        }
+        if (previousDepartmentId != null && previousDepartmentId.equals(nextDeptId)) {
+            return;
+        }
+        departmentHistoryRepository.findByEmployeeIdAndActiveTrue(employee.getId()).ifPresent(open -> {
+            open.close(reason);
+            departmentHistoryRepository.saveAndFlush(open);
+        });
+        if (nextDepartment != null) {
+            departmentHistoryRepository.saveAndFlush(
+                    EmployeeDepartmentHistory.open(employee, nextDepartment, null, reason));
+        }
     }
 
     private Department resolveDepartment(Long departmentId, boolean requireActive) {

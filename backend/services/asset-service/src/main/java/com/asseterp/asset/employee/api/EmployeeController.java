@@ -1,6 +1,7 @@
 package com.asseterp.asset.employee.api;
 
 import com.asseterp.asset.employee.api.dto.CreateEmployeeRequest;
+import com.asseterp.asset.employee.api.dto.EmployeeDepartmentHistoryResponse;
 import com.asseterp.asset.employee.api.dto.EmployeeResponse;
 import com.asseterp.asset.employee.api.dto.UpdateEmployeeRequest;
 import com.asseterp.asset.employee.application.EmployeeService;
@@ -8,9 +9,11 @@ import com.asseterp.common.api.ApiResponse;
 import com.asseterp.common.logging.CorrelationIdHolder;
 import com.asseterp.common.pagination.PageResponse;
 import jakarta.validation.Valid;
+import java.util.List;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -88,6 +91,22 @@ public class EmployeeController {
                 "Employee activated",
                 employeeService.activate(id),
                 CorrelationIdHolder.getCurrentCorrelationId());
+    }
+
+    @GetMapping("/{id}/department-history")
+    @PreAuthorize("isAuthenticated()")
+    public ApiResponse<List<EmployeeDepartmentHistoryResponse>> departmentHistory(@PathVariable Long id) {
+        return ApiResponse.ok(
+                "Employee department history retrieved",
+                employeeService.getDepartmentHistory(id),
+                CorrelationIdHolder.getCurrentCorrelationId());
+    }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("@authz.hasPermission(authentication, 'EMPLOYEE_DEACTIVATE')")
+    public void delete(@PathVariable Long id) {
+        employeeService.deleteEmployee(id);
     }
 }
 
