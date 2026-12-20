@@ -39,7 +39,7 @@ function SidebarBrand({
       </span>
       {!collapsed ? (
         <div className="flex min-w-0 flex-col leading-tight">
-          <span className="truncate text-sm font-semibold">Asset-ERP</span>
+          <span className="truncate text-sm font-semibold">ITAM System</span>
           <span className="truncate text-[11px] font-normal text-muted-foreground">
             {workspaceTitle ?? "Enterprise Platform"}
           </span>
@@ -137,7 +137,7 @@ export function AppSidebar({
               <span className="flex size-7 items-center justify-center rounded-md bg-primary text-primary-foreground">
                 <Building2 className="size-4" aria-hidden="true" />
               </span>
-              <span>Asset-ERP</span>
+              <span>ITAM System</span>
             </SheetTitle>
           </SheetHeader>
           {workspaceTitle ? (

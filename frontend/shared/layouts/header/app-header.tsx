@@ -85,7 +85,7 @@ export function AppHeader({
 
   const pageLabel = getRouteBreadcrumbLabel(pathname);
   const breadcrumbs: BreadcrumbEntry[] = [
-    { label: "Asset-ERP", href: "/" },
+    { label: "ITAM", href: "/" },
     { label: pageLabel },
   ];
 

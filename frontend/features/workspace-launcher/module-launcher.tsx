@@ -19,7 +19,7 @@ import {
 import { EmptyState } from "@/shared/components/feedback/empty-state";
 import { FeedbackBanner } from "@/shared/components/feedback/feedback-banner";
 import { LoadingState } from "@/shared/components/feedback/loading-state";
-import { ROLE_LABELS, type ApplicationRole } from "@/shared/constants/roles";
+import type { ApplicationRole } from "@/shared/constants/roles";
 import { cn } from "cn";
 
 interface ModuleLauncherProps {
@@ -55,7 +55,6 @@ function AccessBadge({ mod }: { mod: ResolvedWorkspaceModule }) {
 
 export function ModuleLauncher({
   initialRoles,
-  displayName,
 }: ModuleLauncherProps) {
   const { user, isLoading } = useAuth();
   const effectiveRoles =
@@ -79,46 +78,12 @@ export function ModuleLauncher({
     );
   }
 
-  const isSystemAdmin = effectiveRoles.includes("SYSTEM_ADMIN");
   const hasOversightOrRestricted = modules.some(
     (mod) => mod.accessLevel !== "FULL",
   );
 
   return (
     <div className="space-y-6">
-      <div className="rounded-xl border border-border/90 bg-card p-5 shadow-xs">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <div className="flex items-center gap-2">
-              <span
-                className="h-2.5 w-2.5 rounded-full bg-brand-orange"
-                aria-hidden="true"
-              />
-              <p className="text-xs font-semibold uppercase tracking-wider text-primary">
-                Asset-ERP Integrated Workspaces
-              </p>
-            </div>
-            <h2 className="mt-1 text-xl font-bold tracking-tight text-foreground">
-              Welcome to Asset-ERP. Select a workspace to continue.
-            </h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {displayName ? `Signed in as ${displayName}. ` : ""}
-              {isSystemAdmin
-                ? "All seven Asset-ERP operational modules are shown below. Actions inside any workspace strictly follow the roles and backend permissions assigned to your account."
-                : "Your active Keycloak realm roles grant access to the Asset-ERP workspaces below."}
-            </p>
-          </div>
-
-          <div className="flex flex-wrap gap-1.5" aria-label="Active assigned roles">
-            {effectiveRoles.map((role) => (
-              <Badge key={role} variant="outline" className="text-xs">
-                {ROLE_LABELS[role]}
-              </Badge>
-            ))}
-          </div>
-        </div>
-      </div>
-
       {hasOversightOrRestricted ? (
         <FeedbackBanner
           tone="info"
