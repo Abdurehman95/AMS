@@ -1,6 +1,7 @@
 package com.asseterp.asset.category.api.dto;
 
 import com.asseterp.asset.category.domain.AssetCategory;
+import com.asseterp.asset.category.domain.CategoryType;
 import java.time.Instant;
 
 public record AssetCategoryResponse(
@@ -8,6 +9,7 @@ public record AssetCategoryResponse(
         String code,
         String name,
         String description,
+        CategoryType categoryType,
         boolean active,
         long version,
         Instant createdAt,
@@ -19,6 +21,7 @@ public record AssetCategoryResponse(
                 category.getCode(),
                 category.getName(),
                 category.getDescription(),
+                category.getCategoryType(),
                 category.isActive(),
                 category.getVersion(),
                 category.getCreatedAt(),

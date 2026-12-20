@@ -5,6 +5,7 @@ import com.asseterp.asset.category.api.dto.AssetCategoryResponse;
 import com.asseterp.asset.category.api.dto.CreateAssetCategoryRequest;
 import com.asseterp.asset.category.api.dto.UpdateAssetCategoryRequest;
 import com.asseterp.asset.category.domain.AssetCategory;
+import com.asseterp.asset.category.domain.CategoryType;
 import com.asseterp.asset.category.persistence.AssetCategoryRepository;
 import com.asseterp.common.error.ResourceConflictException;
 import com.asseterp.common.error.ResourceNotFoundException;
@@ -53,9 +54,9 @@ public class AssetCategoryService {
         }
         try {
             AssetCategory saved = categoryRepository.saveAndFlush(
-                    AssetCategory.create(normalizedCode, cleanName, request.description()));
+                    AssetCategory.create(normalizedCode, cleanName, request.description(), request.categoryType()));
             auditPublisher.publish("ASSET_CATEGORY", saved.getId(), "CREATE_ASSET_CATEGORY",
-                    Map.of("code", saved.getCode(), "name", saved.getName()));
+                    Map.of("code", saved.getCode(), "name", saved.getName(), "categoryType", saved.getCategoryType().name()));
             return AssetCategoryResponse.from(saved);
         } catch (DataIntegrityViolationException ex) {
             throw new ResourceConflictException(
@@ -66,12 +67,24 @@ public class AssetCategoryService {
 
     @Transactional(readOnly = true)
     public PageResponse<AssetCategoryResponse> search(Boolean active, String query, Pageable pageable) {
+        return search(active, null, query, pageable);
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<AssetCategoryResponse> search(
+            Boolean active,
+            CategoryType categoryType,
+            String query,
+            Pageable pageable) {
         Pageable validated = PageableValidator.validate(pageable, ALLOWED_SORT_FIELDS, DEFAULT_SORT);
         String cleanQuery = query != null && !query.isBlank() ? query.trim().toLowerCase(Locale.ROOT) : null;
         Specification<AssetCategory> spec = (root, cq, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
             if (active != null) {
                 predicates.add(cb.equal(root.get("active"), active));
+            }
+            if (categoryType != null) {
+                predicates.add(cb.equal(root.get("categoryType"), categoryType));
             }
             if (cleanQuery != null) {
                 String pattern = "%" + cleanQuery + "%";
@@ -100,10 +113,10 @@ public class AssetCategoryService {
                     "CATEGORY_NAME_EXISTS",
                     "Asset category with name '" + cleanName + "' already exists.");
         }
-        category.updateMetadata(cleanName, request.description());
+        category.updateMetadata(cleanName, request.description(), request.categoryType());
         AssetCategory saved = categoryRepository.saveAndFlush(category);
         auditPublisher.publish("ASSET_CATEGORY", saved.getId(), "UPDATE_ASSET_CATEGORY",
-                Map.of("code", saved.getCode(), "name", saved.getName()));
+                Map.of("code", saved.getCode(), "name", saved.getName(), "categoryType", saved.getCategoryType().name()));
         return AssetCategoryResponse.from(saved);
     }
 

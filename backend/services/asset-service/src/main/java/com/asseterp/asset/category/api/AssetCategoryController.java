@@ -4,6 +4,7 @@ import com.asseterp.asset.category.api.dto.AssetCategoryResponse;
 import com.asseterp.asset.category.api.dto.CreateAssetCategoryRequest;
 import com.asseterp.asset.category.api.dto.UpdateAssetCategoryRequest;
 import com.asseterp.asset.category.application.AssetCategoryService;
+import com.asseterp.asset.category.domain.CategoryType;
 import com.asseterp.common.api.ApiResponse;
 import com.asseterp.common.logging.CorrelationIdHolder;
 import com.asseterp.common.pagination.PageResponse;
@@ -45,11 +46,12 @@ public class AssetCategoryController {
     @PreAuthorize("isAuthenticated()")
     public ApiResponse<PageResponse<AssetCategoryResponse>> list(
             @RequestParam(required = false) Boolean active,
+            @RequestParam(required = false) CategoryType categoryType,
             @RequestParam(required = false) String query,
             Pageable pageable) {
         return ApiResponse.ok(
                 "Asset categories retrieved",
-                categoryService.search(active, query, pageable),
+                categoryService.search(active, categoryType, query, pageable),
                 CorrelationIdHolder.getCurrentCorrelationId());
     }
 
