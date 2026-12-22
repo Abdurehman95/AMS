@@ -56,7 +56,17 @@ public final class DefaultRolePermissions {
                     PermissionCodes.REPORTS_MANAGEMENT_SUMMARY_VIEW,
                     PermissionCodes.AUDIT_LOGS_VIEW,
                     PermissionCodes.AUDIT_USER_TRAIL_VIEW,
-                    PermissionCodes.SOFTWARE_READ
+                    PermissionCodes.SOFTWARE_READ,
+                    PermissionCodes.HARDWARE_MODEL_READ,
+                    PermissionCodes.HARDWARE_MODEL_MANAGE,
+                    PermissionCodes.LOCATION_READ,
+                    PermissionCodes.LOCATION_MANAGE,
+                    PermissionCodes.INVENTORY_READ,
+                    PermissionCodes.INVENTORY_THRESHOLD_MANAGE,
+                    PermissionCodes.INVENTORY_ALERT_READ,
+                    PermissionCodes.KIT_READ,
+                    PermissionCodes.OFFBOARDING_READ,
+                    PermissionCodes.ACTIVITY_READ
             ),
             CommonRoles.STORE_OFFICER, Set.of(
                     PermissionCodes.ASSET_READ,
@@ -65,7 +75,13 @@ public final class DefaultRolePermissions {
                     PermissionCodes.RECEIVING_VERIFY,
                     PermissionCodes.SPARE_PARTS_READ,
                     PermissionCodes.SPARE_PARTS_CREATE,
-                    PermissionCodes.REPORTS_INVENTORY_VIEW
+                    PermissionCodes.REPORTS_INVENTORY_VIEW,
+                    PermissionCodes.HARDWARE_MODEL_READ,
+                    PermissionCodes.LOCATION_READ,
+                    PermissionCodes.INVENTORY_READ,
+                    PermissionCodes.INVENTORY_MANAGE,
+                    PermissionCodes.INVENTORY_ALERT_READ,
+                    PermissionCodes.ACTIVITY_READ
             ),
             CommonRoles.ASSET_OFFICER, Set.of(
                     PermissionCodes.ASSET_READ,
@@ -96,7 +112,22 @@ public final class DefaultRolePermissions {
                     PermissionCodes.SOFTWARE_LICENSE_MANAGE,
                     PermissionCodes.SOFTWARE_ALLOCATE,
                     PermissionCodes.SOFTWARE_INSTALL_MANAGE,
-                    PermissionCodes.SOFTWARE_RENEWAL_MANAGE
+                    PermissionCodes.SOFTWARE_RENEWAL_MANAGE,
+                    PermissionCodes.HARDWARE_MODEL_READ,
+                    PermissionCodes.HARDWARE_MODEL_MANAGE,
+                    PermissionCodes.LOCATION_READ,
+                    PermissionCodes.LOCATION_MANAGE,
+                    PermissionCodes.LOCATION_MOVE,
+                    PermissionCodes.INVENTORY_READ,
+                    PermissionCodes.INVENTORY_MANAGE,
+                    PermissionCodes.INVENTORY_THRESHOLD_MANAGE,
+                    PermissionCodes.INVENTORY_ALERT_READ,
+                    PermissionCodes.KIT_READ,
+                    PermissionCodes.KIT_MANAGE,
+                    PermissionCodes.KIT_ISSUE,
+                    PermissionCodes.OFFBOARDING_READ,
+                    PermissionCodes.OFFBOARDING_MANAGE,
+                    PermissionCodes.ACTIVITY_READ
             ),
             CommonRoles.DEPARTMENT_CUSTODIAN, Set.of(
                     PermissionCodes.ASSET_READ,
@@ -107,7 +138,11 @@ public final class DefaultRolePermissions {
                     PermissionCodes.TRANSFER_RECEIPT_CONFIRM,
                     PermissionCodes.MAINTENANCE_READ,
                     PermissionCodes.MAINTENANCE_CREATE,
-                    PermissionCodes.SOFTWARE_READ
+                    PermissionCodes.SOFTWARE_READ,
+                    PermissionCodes.LOCATION_READ,
+                    PermissionCodes.KIT_READ,
+                    PermissionCodes.OFFBOARDING_READ,
+                    PermissionCodes.ACTIVITY_READ
             ),
             CommonRoles.WORKSHOP_TECHNICIAN, Set.of(
                     PermissionCodes.ASSET_READ,
@@ -118,7 +153,11 @@ public final class DefaultRolePermissions {
                     PermissionCodes.SPARE_PARTS_READ,
                     PermissionCodes.SPARE_PARTS_CREATE,
                     PermissionCodes.SOFTWARE_READ,
-                    PermissionCodes.SOFTWARE_INSTALL_MANAGE
+                    PermissionCodes.SOFTWARE_INSTALL_MANAGE,
+                    PermissionCodes.HARDWARE_MODEL_READ,
+                    PermissionCodes.LOCATION_READ,
+                    PermissionCodes.INVENTORY_READ,
+                    PermissionCodes.ACTIVITY_READ
             ),
             CommonRoles.AUTHORIZED_MANAGER, Set.of(
                     PermissionCodes.ASSET_READ,
@@ -135,7 +174,15 @@ public final class DefaultRolePermissions {
                     PermissionCodes.REPORTS_INVENTORY_VIEW,
                     PermissionCodes.REPORTS_MANAGEMENT_SUMMARY_VIEW,
                     PermissionCodes.AUDIT_LOGS_VIEW,
-                    PermissionCodes.AUDIT_USER_TRAIL_VIEW
+                    PermissionCodes.AUDIT_USER_TRAIL_VIEW,
+                    PermissionCodes.HARDWARE_MODEL_READ,
+                    PermissionCodes.LOCATION_READ,
+                    PermissionCodes.INVENTORY_READ,
+                    PermissionCodes.INVENTORY_ALERT_READ,
+                    PermissionCodes.KIT_READ,
+                    PermissionCodes.OFFBOARDING_READ,
+                    PermissionCodes.OFFBOARDING_EXCEPTION_APPROVE,
+                    PermissionCodes.ACTIVITY_READ
             ),
             CommonRoles.AUDITOR, Set.of(
                     PermissionCodes.ASSET_READ,
@@ -151,7 +198,14 @@ public final class DefaultRolePermissions {
                     PermissionCodes.REPORTS_INVENTORY_VIEW,
                     PermissionCodes.REPORTS_MANAGEMENT_SUMMARY_VIEW,
                     PermissionCodes.AUDIT_LOGS_VIEW,
-                    PermissionCodes.AUDIT_USER_TRAIL_VIEW
+                    PermissionCodes.AUDIT_USER_TRAIL_VIEW,
+                    PermissionCodes.HARDWARE_MODEL_READ,
+                    PermissionCodes.LOCATION_READ,
+                    PermissionCodes.INVENTORY_READ,
+                    PermissionCodes.INVENTORY_ALERT_READ,
+                    PermissionCodes.KIT_READ,
+                    PermissionCodes.OFFBOARDING_READ,
+                    PermissionCodes.ACTIVITY_READ
             )
     );
 
