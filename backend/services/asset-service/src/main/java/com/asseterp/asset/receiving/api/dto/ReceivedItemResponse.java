@@ -39,9 +39,19 @@ public record ReceivedItemResponse(
         String qualifiedBy,
         Instant qualifiedAt,
         Long qualifiedAssetId,
+        long registeredAssetCount,
+        int remainingAssetQuantity,
         Instant createdAt
 ) {
     public static ReceivedItemResponse from(ReceivedItem item) {
+        long fallbackCount = item.getQualifiedAssetId() != null ? 1L : 0L;
+        return from(item, fallbackCount);
+    }
+
+    public static ReceivedItemResponse from(ReceivedItem item, long registeredAssetCount) {
+        int totalQty = item.getQuantity() != null ? item.getQuantity() : 0;
+        long safeCount = Math.max(0L, registeredAssetCount);
+        int remaining = Math.max(0, totalQty - (int) Math.min(Integer.MAX_VALUE, safeCount));
         return new ReceivedItemResponse(
                 item.getId(),
                 item.getReceivingRecord().getId(),
@@ -71,6 +81,8 @@ public record ReceivedItemResponse(
                 item.getQualifiedBy(),
                 item.getQualifiedAt(),
                 item.getQualifiedAssetId(),
+                safeCount,
+                remaining,
                 item.getCreatedAt());
     }
 }

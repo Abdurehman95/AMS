@@ -1,5 +1,6 @@
 package com.asseterp.asset.receiving.application;
 
+import com.asseterp.asset.asset.persistence.AssetRepository;
 import com.asseterp.asset.audit.AuditPublisher;
 import com.asseterp.asset.receiving.api.dto.AddReceivedItemRequest;
 import com.asseterp.asset.receiving.api.dto.CreateReceivingRecordRequest;
@@ -23,10 +24,12 @@ import com.asseterp.common.pagination.PageResponse;
 import com.asseterp.common.pagination.PageableValidator;
 import jakarta.persistence.criteria.Predicate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -47,6 +50,12 @@ public class ReceivingService {
     private final ReceivingRecordRepository receivingRecordRepository;
     private final ReceivedItemRepository receivedItemRepository;
     private final AuditPublisher auditPublisher;
+    private AssetRepository assetRepository;
+
+    @Autowired(required = false)
+    public void setAssetRepository(AssetRepository assetRepository) {
+        this.assetRepository = assetRepository;
+    }
 
     public ReceivingService(
             ReceivingRecordRepository receivingRecordRepository,
@@ -160,9 +169,10 @@ public class ReceivingService {
     @Transactional(readOnly = true)
     public ReceivingRecordResponse getRecord(Long id) {
         ReceivingRecord record = requireReceivingRecord(id);
-        List<ReceivedItemResponse> items = receivedItemRepository.findByReceivingRecordIdOrderByIdAsc(id)
-                .stream()
-                .map(ReceivedItemResponse::from)
+        List<ReceivedItem> rawItems = receivedItemRepository.findByReceivingRecordIdOrderByIdAsc(id);
+        Map<Long, Long> countMap = loadRegisteredAssetCounts(rawItems);
+        List<ReceivedItemResponse> items = rawItems.stream()
+                .map(item -> ReceivedItemResponse.from(item, resolveRegisteredCount(item, countMap)))
                 .toList();
         return ReceivingRecordResponse.from(record, items);
     }
@@ -206,13 +216,46 @@ public class ReceivingService {
             }
             return cb.and(predicates.toArray(Predicate[]::new));
         };
-        return PageResponse.from(receivedItemRepository.findAll(spec, validated)
-                .map(ReceivedItemResponse::from));
+        var pageResult = receivedItemRepository.findAll(spec, validated);
+        Map<Long, Long> countMap = loadRegisteredAssetCounts(pageResult.getContent());
+        return PageResponse.from(pageResult
+                .map(item -> ReceivedItemResponse.from(item, resolveRegisteredCount(item, countMap))));
     }
 
     @Transactional(readOnly = true)
     public ReceivedItemResponse getItem(Long id) {
-        return ReceivedItemResponse.from(requireReceivedItem(id));
+        ReceivedItem item = requireReceivedItem(id);
+        long count = assetRepository != null
+                ? assetRepository.countByReceivedItemId(item.getId())
+                : (item.getQualifiedAssetId() != null ? 1L : 0L);
+        return ReceivedItemResponse.from(item, count);
+    }
+
+    private Map<Long, Long> loadRegisteredAssetCounts(List<ReceivedItem> items) {
+        if (assetRepository == null || items == null || items.isEmpty()) {
+            return Map.of();
+        }
+        List<Long> ids = items.stream()
+                .map(ReceivedItem::getId)
+                .filter(java.util.Objects::nonNull)
+                .toList();
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, Long> counts = new HashMap<>();
+        for (Object[] row : assetRepository.countGroupedByReceivedItemIds(ids)) {
+            if (row != null && row.length >= 2 && row[0] instanceof Long id && row[1] instanceof Number cnt) {
+                counts.put(id, cnt.longValue());
+            }
+        }
+        return counts;
+    }
+
+    private long resolveRegisteredCount(ReceivedItem item, Map<Long, Long> countMap) {
+        if (assetRepository == null) {
+            return item.getQualifiedAssetId() != null ? 1L : 0L;
+        }
+        return countMap.getOrDefault(item.getId(), 0L);
     }
 
     @Transactional
