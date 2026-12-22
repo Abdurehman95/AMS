@@ -163,6 +163,15 @@ public class SoftwareLicenseService {
                             + ") cannot be reduced below active allocations (" + license.getAllocatedQuantity() + ").");
         }
 
+        if (request.expirationDate() != null
+                && license.getExpirationDate() != null
+                && request.expirationDate().isAfter(license.getExpirationDate())) {
+            throw new BusinessRuleException(
+                    "RENEWAL_REQUIRED_FOR_EXPIRY_EXTENSION",
+                    HttpStatus.CONFLICT,
+                    "Extending an entitlement expiration date requires an approved license renewal request.");
+        }
+
         LocalDate nextPurchaseDate = request.purchaseDate() != null ? request.purchaseDate() : license.getPurchaseDate();
         LocalDate nextExpirationDate = request.expirationDate() != null ? request.expirationDate() : license.getExpirationDate();
         if (nextPurchaseDate != null && nextExpirationDate != null && nextExpirationDate.isBefore(nextPurchaseDate)) {

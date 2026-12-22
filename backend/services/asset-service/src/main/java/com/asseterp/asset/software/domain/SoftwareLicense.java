@@ -115,7 +115,7 @@ public class SoftwareLicense extends AuditableEntity {
         license.purchasedQuantity = Objects.requireNonNull(purchasedQuantity, "purchasedQuantity");
         license.allocatedQuantity = 0;
         license.purchaseDate = purchaseDate;
-        license.expirationDate = licenseType == SoftwareLicenseType.PERPETUAL ? expirationDate : expirationDate;
+        license.expirationDate = licenseType == SoftwareLicenseType.PERPETUAL ? null : expirationDate;
         license.purchaseCost = purchaseCost;
         license.contractReference = trimToNull(contractReference);
         license.setLicenseKey(rawLicenseKey);
