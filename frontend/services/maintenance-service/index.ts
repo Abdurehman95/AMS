@@ -1,4 +1,5 @@
 import type { MaintenanceApproval } from "@/entities/approval/model/approval.types";
+import type { MaintenanceActivity } from "@/entities/itam-ops/model/itam-ops.types";
 import type {
   CompleteMaintenancePayload,
   CreateMaintenanceRequestPayload,
@@ -218,6 +219,31 @@ export const maintenanceServiceClient = {
     const response = await apiClient.get<ApiResponse<MaterialUsage[]>>(
       `/api/v1/maintenance/assets/${assetId}/materials-history`,
     );
+    return response.data;
+  },
+
+  async updateSparePartThreshold(partId: number, minimumQuantity: number | null) {
+    const response = await apiClient.patch<ApiResponse<SparePart>>(
+      `/api/v1/maintenance/spare-parts/${partId}/threshold`,
+      { minimumQuantity },
+    );
+    return response.data;
+  },
+
+  async restockSparePart(partId: number, quantity: number) {
+    const response = await apiClient.post<ApiResponse<SparePart>>(
+      `/api/v1/maintenance/spare-parts/${partId}/restock`,
+      { quantity },
+    );
+    return response.data;
+  },
+
+  async listActivity(
+    params?: PaginationParams & { eventType?: string; assetId?: number },
+  ) {
+    const response = await apiClient.get<
+      ApiResponse<PageResponse<MaintenanceActivity>>
+    >("/api/v1/maintenance/activity", { params });
     return response.data;
   },
 };
