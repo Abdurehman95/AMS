@@ -2,7 +2,7 @@
 
 import { useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, CheckCircle2, FileCheck2, PlusCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -33,6 +33,7 @@ import { useAuth } from "@/features/authentication/hooks/use-auth";
 import { hasUserPermission } from "@/features/authentication/utils/roles";
 import { formatQueryError, resolveErrorMessage } from "@/features/dashboards/shared/format-error";
 import { assetServiceClient } from "@/services/asset-service";
+import { itamOpsServiceClient } from "@/services/itam-ops-service";
 import {
   DataTable,
   type DataTableColumn,
@@ -83,6 +84,8 @@ export function RegistrationWorkspace() {
   const [currencyCode, setCurrencyCode] = useState("ETB");
   const [initialCondition, setInitialCondition] =
     useState<AssetCondition>("NEW");
+  const [hardwareModelId, setHardwareModelId] = useState("");
+  const [locationId, setLocationId] = useState("");
   const [location, setLocation] = useState("");
   const [description, setDescription] = useState("");
   const [notes, setNotes] = useState("");
@@ -116,9 +119,57 @@ export function RegistrationWorkspace() {
 
   const categoriesQuery = useCategoriesQuery({ active: true, page: 0, size: 100 });
 
+  const hardwareModelsQuery = useQuery({
+    queryKey: ["itam-ops", "hardware-models", "reg-picker"],
+    enabled: canRegister,
+    queryFn: async () => {
+      try {
+        const res = await itamOpsServiceClient.listHardwareModels({
+          active: true,
+          page: 0,
+          size: 100,
+        });
+        return res.data;
+      } catch {
+        return null;
+      }
+    },
+  });
+
+  const locationsQuery = useQuery({
+    queryKey: ["itam-ops", "locations", "reg-picker"],
+    enabled: canRegister,
+    queryFn: async () => {
+      try {
+        const res = await itamOpsServiceClient.listLocations({
+          active: true,
+          page: 0,
+          size: 100,
+        });
+        return res.data;
+      } catch {
+        return null;
+      }
+    },
+  });
+
+  const getRegisteredCount = (item: ReceivedItem) =>
+    item.registeredAssetCount ?? (item.qualifiedAssetId !== null ? 1 : 0);
+
+  const getRemainingCount = (item: ReceivedItem) =>
+    item.remainingAssetQuantity ??
+    Math.max(0, item.quantity - getRegisteredCount(item));
+
+  const buildSuggestedTag = (item: ReceivedItem, nextUnitNumber: number) => {
+    const year = new Date().getFullYear();
+    return item.quantity > 1
+      ? `IT-${item.id}-${String(nextUnitNumber).padStart(3, "0")}-${year}`
+      : `IT-${item.id}-${year}`;
+  };
+
   const eligibleForRegistration = (
     qualifiedFixedQuery.data?.content ?? []
-  ).filter((item) => item.qualifiedAssetId === null);
+  ).filter((item) => getRemainingCount(item) > 0);
 
   const activeCategories = (categoriesQuery.data?.content ?? []).filter(
     (cat) => cat.active && cat.categoryType !== "SOFTWARE",
@@ -170,10 +221,12 @@ export function RegistrationWorkspace() {
   };
 
   const prefillRegistrationForm = (item: ReceivedItem) => {
+    const registered = getRegisteredCount(item);
     setSelectedItem(item);
     setAssetName(item.itemName);
     setDescription(item.description ?? "");
-    setSerialNumber(item.serialNumber ?? "");
+    // Only prefill the line-level serial number for the first unit so subsequent units get unique serials
+    setSerialNumber(registered === 0 ? item.serialNumber ?? "" : "");
     setModel(item.model ?? "");
     setManufacturer(item.manufacturer ?? "");
     if (item.itemCondition) {
@@ -183,7 +236,10 @@ export function RegistrationWorkspace() {
     setAcquisitionCost(
       item.unitCost !== null ? String(item.unitCost) : "",
     );
-    setAssetTag(`IT-${item.id}-${new Date().getFullYear()}`);
+    setAssetTag(buildSuggestedTag(item, registered + 1));
+    setHostname("");
+    setIpAddress("");
+    setMacAddress("");
     if (!categoryId && activeCategories.length > 0) {
       setCategoryId(String(activeCategories[0].id));
     }
@@ -221,6 +277,8 @@ export function RegistrationWorkspace() {
         currencyCode: currencyCode.trim().toUpperCase() || undefined,
         initialCondition,
         location: location.trim() || undefined,
+        hardwareModelId: hardwareModelId ? Number(hardwareModelId) : undefined,
+        locationId: locationId ? Number(locationId) : undefined,
         notes: notes.trim() || undefined,
         warrantyExpiryDate: warrantyExpiryDate || undefined,
         processor: processor.trim() || undefined,
@@ -231,29 +289,52 @@ export function RegistrationWorkspace() {
         ipAddress: ipAddress.trim() || undefined,
         macAddress: macAddress.trim() || undefined,
       });
+      const prevRegistered = getRegisteredCount(selectedItem);
+      const nextRegistered = prevRegistered + 1;
+      const remainingAfter = Math.max(0, selectedItem.quantity - nextRegistered);
+
       setCreatedAsset(res.data);
-      setSelectedItem(null);
-      setAssetTag("");
-      setAssetName("");
       setSerialNumber("");
-      setModel("");
-      setManufacturer("");
-      setDescription("");
-      setNotes("");
-      setLocation("");
-      setWarrantyExpiryDate("");
-      setProcessor("");
-      setRamSpec("");
-      setStorageSpec("");
-      setOperatingSystem("");
       setHostname("");
       setIpAddress("");
       setMacAddress("");
-      notify({
-        tone: "success",
-        title: "Fixed asset registered",
-        description: `Asset ${res.data.assetTag} (${res.data.name}) saved with status ${res.data.status}.`,
-      });
+
+      if (remainingAfter > 0) {
+        const updatedItem: ReceivedItem = {
+          ...selectedItem,
+          qualifiedAssetId: selectedItem.qualifiedAssetId ?? res.data.id,
+          registeredAssetCount: nextRegistered,
+          remainingAssetQuantity: remainingAfter,
+        };
+        setSelectedItem(updatedItem);
+        setAssetTag(buildSuggestedTag(updatedItem, nextRegistered + 1));
+        notify({
+          tone: "success",
+          title: `Asset ${res.data.assetTag} registered (${nextRegistered}/${selectedItem.quantity})`,
+          description: `${remainingAfter} unit(s) remaining on "${selectedItem.itemName}". Form is ready for the next physical unit.`,
+        });
+      } else {
+        setSelectedItem(null);
+        setAssetTag("");
+        setAssetName("");
+        setModel("");
+        setManufacturer("");
+        setDescription("");
+        setNotes("");
+        setLocation("");
+        setHardwareModelId("");
+        setLocationId("");
+        setWarrantyExpiryDate("");
+        setProcessor("");
+        setRamSpec("");
+        setStorageSpec("");
+        setOperatingSystem("");
+        notify({
+          tone: "success",
+          title: "All verified units registered",
+          description: `Asset ${res.data.assetTag} saved (${nextRegistered}/${selectedItem.quantity}). All units from "${selectedItem.itemName}" are now in the Asset Register.`,
+        });
+      }
       await queryClient.invalidateQueries({
         queryKey: ["dashboard", "received-items"],
       });
@@ -400,6 +481,22 @@ export function RegistrationWorkspace() {
       ),
     },
     {
+      key: "progress",
+      header: "Registered / Total",
+      cell: (row) => {
+        const registered = getRegisteredCount(row);
+        const remaining = getRemainingCount(row);
+        return (
+          <div className="space-y-0.5 text-xs">
+            <p className="font-mono font-semibold text-[#252B35]">
+              {registered} / {row.quantity} registered
+            </p>
+            <p className="text-[#0756A5]">{remaining} remaining</p>
+          </div>
+        );
+      },
+    },
+    {
       key: "status",
       header: "Status",
       cell: (row) => <WorkflowStatusBadge status={row.qualificationStatus} />,
@@ -407,8 +504,14 @@ export function RegistrationWorkspace() {
     {
       key: "action",
       header: "Register",
-      cell: (row) =>
-        canRegister ? (
+      cell: (row) => {
+        if (!canRegister) {
+          return (
+            <span className="text-xs text-muted-foreground">ASSET_OFFICER only</span>
+          );
+        }
+        const remaining = getRemainingCount(row);
+        return (
           <Button
             type="button"
             size="xs"
@@ -416,11 +519,14 @@ export function RegistrationWorkspace() {
             onClick={() => prefillRegistrationForm(row)}
           >
             <PlusCircle className="size-3.5" aria-hidden="true" />
-            <span>Prepare Registration</span>
+            <span>
+              {getRegisteredCount(row) > 0
+                ? `Register Next (${remaining} left)`
+                : "Prepare Registration"}
+            </span>
           </Button>
-        ) : (
-          <span className="text-xs text-muted-foreground">ASSET_OFFICER only</span>
-        ),
+        );
+      },
     },
   ];
 
@@ -504,7 +610,7 @@ export function RegistrationWorkspace() {
             Step 2 · Eligible Items Ready for Fixed Asset Registration
           </CardTitle>
           <CardDescription>
-            Items qualified as `FIXED_ASSET` without a linked asset ID yet.
+            Items qualified as `FIXED_ASSET` with remaining unregistered units. Each physical device receives its own unique asset tag and serial number.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -547,10 +653,11 @@ export function RegistrationWorkspace() {
           <Card className="border-primary/40">
           <CardHeader>
             <CardTitle className="text-base">
-              Register Fixed Asset from Item #{selectedItem.id} ({selectedItem.itemName})
+              Register Fixed Asset from Item #{selectedItem.id} ({selectedItem.itemName}) — Unit{" "}
+              {getRegisteredCount(selectedItem) + 1} of {selectedItem.quantity}
             </CardTitle>
             <CardDescription>
-              `POST /api/v1/assets` — creates registered asset and initial condition history (`RECEIVING`).
+              `POST /api/v1/assets` — {getRemainingCount(selectedItem)} unit(s) remaining to register from this verified batch line. Enter a unique asset tag and serial number for each physical device.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -588,6 +695,50 @@ export function RegistrationWorkspace() {
                     </SelectContent>
                   </Select>
                 </FormField>
+                {(hardwareModelsQuery.data?.content?.length ?? 0) > 0 ? (
+                  <FormField htmlFor="reg-hw-model" label="Hardware Model Template">
+                    <Select
+                      value={hardwareModelId || "__CUSTOM__"}
+                      onValueChange={(v) => {
+                        const nextId = !v || v === "__CUSTOM__" ? "" : v;
+                        setHardwareModelId(nextId);
+                        const chosen = (hardwareModelsQuery.data?.content ?? []).find(
+                          (m) => String(m.id) === nextId,
+                        );
+                        if (chosen) {
+                          setModel(chosen.modelName);
+                          setManufacturer(chosen.manufacturer);
+                          if (chosen.defaultProcessor && !processor) {
+                            setProcessor(chosen.defaultProcessor);
+                          }
+                          if (chosen.defaultRamSpec && !ramSpec) {
+                            setRamSpec(chosen.defaultRamSpec);
+                          }
+                          if (chosen.defaultStorageSpec && !storageSpec) {
+                            setStorageSpec(chosen.defaultStorageSpec);
+                          }
+                          if (chosen.defaultOperatingSystem && !operatingSystem) {
+                            setOperatingSystem(chosen.defaultOperatingSystem);
+                          }
+                        }
+                      }}
+                    >
+                      <SelectTrigger id="reg-hw-model">
+                        <SelectValue placeholder="Optional model template" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="__CUSTOM__">
+                          Manual / Custom Model
+                        </SelectItem>
+                        {(hardwareModelsQuery.data?.content ?? []).map((m) => (
+                          <SelectItem key={m.id} value={String(m.id)}>
+                            {m.modelCode} — {m.modelName}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </FormField>
+                ) : null}
                 <FormField htmlFor="reg-serial" label="Serial Number">
                   <Input
                     id="reg-serial"
@@ -657,13 +808,41 @@ export function RegistrationWorkspace() {
                   </Select>
                 </FormField>
                 <FormField htmlFor="reg-location" label="Initial Location">
-                  <Input
-                    id="reg-location"
-                    value={location}
-                    onChange={(e) => setLocation(e.target.value)}
-                    maxLength={180}
-                    placeholder="HQ Vault / IT Stockroom"
-                  />
+                  {(locationsQuery.data?.content?.length ?? 0) > 0 ? (
+                    <Select
+                      value={locationId || "__TEXT__"}
+                      onValueChange={(v) => {
+                        const nextId = !v || v === "__TEXT__" ? "" : v;
+                        setLocationId(nextId);
+                        const chosen = (locationsQuery.data?.content ?? []).find(
+                          (l) => String(l.id) === nextId,
+                        );
+                        if (chosen) {
+                          setLocation(chosen.name);
+                        }
+                      }}
+                    >
+                      <SelectTrigger id="reg-location">
+                        <SelectValue placeholder="Select structured location" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="__TEXT__">Custom / Text Location</SelectItem>
+                        {(locationsQuery.data?.content ?? []).map((l) => (
+                          <SelectItem key={l.id} value={String(l.id)}>
+                            {l.code} — {l.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  ) : (
+                    <Input
+                      id="reg-location"
+                      value={location}
+                      onChange={(e) => setLocation(e.target.value)}
+                      maxLength={180}
+                      placeholder="HQ Vault / IT Stockroom"
+                    />
+                  )}
                 </FormField>
                 <FormField htmlFor="reg-warranty" label="Warranty Expiry Date">
                   <Input
