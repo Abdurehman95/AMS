@@ -2,6 +2,8 @@ package com.asseterp.asset.asset.persistence;
 
 import com.asseterp.asset.asset.domain.Asset;
 import jakarta.persistence.LockModeType;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -18,8 +20,19 @@ public interface AssetRepository extends JpaRepository<Asset, Long>, JpaSpecific
 
     boolean existsBySerialNumberIgnoreCaseAndIdNot(String serialNumber, Long id);
 
-    @EntityGraph(attributePaths = {"category", "receivedItem"})
+    long countByReceivedItemId(Long receivedItemId);
+
+    @Query("SELECT a.receivedItem.id, COUNT(a) FROM Asset a WHERE a.receivedItem.id IN :ids GROUP BY a.receivedItem.id")
+    List<Object[]> countGroupedByReceivedItemIds(@Param("ids") Collection<Long> ids);
+
+    @EntityGraph(attributePaths = {"category", "receivedItem", "hardwareModel", "locationEntity"})
     Optional<Asset> findWithDetailsById(Long id);
+
+    long countByHardwareModelId(Long hardwareModelId);
+
+    long countByLocationEntityId(Long locationId);
+
+    java.util.List<Asset> findByHardwareModelIdAndStatus(Long hardwareModelId, com.asseterp.asset.asset.domain.AssetStatus status);
 
     Optional<Asset> findByAssetTagIgnoreCase(String assetTag);
 

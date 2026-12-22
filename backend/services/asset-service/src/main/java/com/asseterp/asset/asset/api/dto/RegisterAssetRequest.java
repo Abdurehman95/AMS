@@ -31,7 +31,9 @@ public record RegisterAssetRequest(
         @Size(max = 120) String operatingSystem,
         @Size(max = 60) String ipAddress,
         @Size(max = 60) String macAddress,
-        @Size(max = 120) String hostname
+        @Size(max = 120) String hostname,
+        Long hardwareModelId,
+        Long locationId
 ) {
     public RegisterAssetRequest(
             Long receivedItemId,
@@ -50,6 +52,35 @@ public record RegisterAssetRequest(
             String notes) {
         this(receivedItemId, assetTag, name, description, categoryId, serialNumber, model, manufacturer,
                 acquisitionDate, acquisitionCost, currencyCode, initialCondition, location, notes,
-                null, null, null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null, null, null);
+    }
+
+    public RegisterAssetRequest(
+            Long receivedItemId,
+            String assetTag,
+            String name,
+            String description,
+            Long categoryId,
+            String serialNumber,
+            String model,
+            String manufacturer,
+            LocalDate acquisitionDate,
+            BigDecimal acquisitionCost,
+            String currencyCode,
+            AssetCondition initialCondition,
+            String location,
+            String notes,
+            LocalDate warrantyExpiryDate,
+            String processor,
+            String ramSpec,
+            String storageSpec,
+            String operatingSystem,
+            String ipAddress,
+            String macAddress,
+            String hostname) {
+        this(receivedItemId, assetTag, name, description, categoryId, serialNumber, model, manufacturer,
+                acquisitionDate, acquisitionCost, currencyCode, initialCondition, location, notes,
+                warrantyExpiryDate, processor, ramSpec, storageSpec, operatingSystem, ipAddress, macAddress, hostname,
+                null, null);
     }
 }

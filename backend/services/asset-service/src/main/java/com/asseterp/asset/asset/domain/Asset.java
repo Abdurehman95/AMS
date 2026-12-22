@@ -1,6 +1,8 @@
 package com.asseterp.asset.asset.domain;
 
 import com.asseterp.asset.category.domain.AssetCategory;
+import com.asseterp.asset.location.domain.Location;
+import com.asseterp.asset.model.domain.HardwareModel;
 import com.asseterp.asset.receiving.domain.ReceivedItem;
 import com.asseterp.common.persistence.AuditableEntity;
 import jakarta.persistence.Column;
@@ -42,7 +44,7 @@ public class Asset extends AuditableEntity {
     private AssetCategory category;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "received_item_id", unique = true)
+    @JoinColumn(name = "received_item_id")
     private ReceivedItem receivedItem;
 
     @Column(name = "serial_number", length = 120)
@@ -100,6 +102,14 @@ public class Asset extends AuditableEntity {
 
     @Column(name = "hostname", length = 120)
     private String hostname;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "hardware_model_id")
+    private HardwareModel hardwareModel;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "location_id")
+    private Location locationEntity;
 
     @Version
     @Column(name = "version", nullable = false)
@@ -362,6 +372,25 @@ public class Asset extends AuditableEntity {
 
     public String getHostname() {
         return hostname;
+    }
+
+    public HardwareModel getHardwareModel() {
+        return hardwareModel;
+    }
+
+    public Location getLocationEntity() {
+        return locationEntity;
+    }
+
+    public void setHardwareModel(HardwareModel hardwareModel) {
+        this.hardwareModel = hardwareModel;
+    }
+
+    public void applyStructuredLocation(Location location) {
+        this.locationEntity = location;
+        if (location != null) {
+            this.location = location.getName();
+        }
     }
 
     public long getVersion() {

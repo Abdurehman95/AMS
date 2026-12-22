@@ -18,9 +18,20 @@ public record UpdateAssetMetadataRequest(
         @Size(max = 120) String operatingSystem,
         @Size(max = 60) String ipAddress,
         @Size(max = 60) String macAddress,
-        @Size(max = 120) String hostname
+        @Size(max = 120) String hostname,
+        Long hardwareModelId,
+        Long locationId
 ) {
     public UpdateAssetMetadataRequest(String name, String description, String location, String notes) {
-        this(name, description, location, notes, null, null, null, null, null, null, null, null, null, null, null);
+        this(name, description, location, notes, null, null, null, null, null, null, null, null, null, null, null, null, null);
+    }
+
+    public UpdateAssetMetadataRequest(
+            String name, String description, String location, String notes,
+            String serialNumber, String model, String manufacturer, LocalDate warrantyExpiryDate,
+            String processor, String ramSpec, String storageSpec, String operatingSystem,
+            String ipAddress, String macAddress, String hostname) {
+        this(name, description, location, notes, serialNumber, model, manufacturer, warrantyExpiryDate,
+                processor, ramSpec, storageSpec, operatingSystem, ipAddress, macAddress, hostname, null, null);
     }
 }

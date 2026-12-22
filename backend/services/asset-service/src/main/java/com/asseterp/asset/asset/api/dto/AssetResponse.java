@@ -40,6 +40,11 @@ public record AssetResponse(
         Long currentDepartmentId,
         String currentDepartmentCode,
         String currentCustodianSubjectId,
+        Long hardwareModelId,
+        String hardwareModelCode,
+        String hardwareModelName,
+        Long locationId,
+        String locationName,
         long version,
         Instant createdAt,
         Instant updatedAt
@@ -76,6 +81,11 @@ public record AssetResponse(
                 activeAssignment != null ? activeAssignment.getDepartment().getId() : null,
                 activeAssignment != null ? activeAssignment.getDepartment().getCode() : null,
                 activeAssignment != null ? activeAssignment.getCustodianSubjectId() : null,
+                asset.getHardwareModel() != null ? asset.getHardwareModel().getId() : null,
+                asset.getHardwareModel() != null ? asset.getHardwareModel().getModelCode() : null,
+                asset.getHardwareModel() != null ? asset.getHardwareModel().getModelName() : null,
+                asset.getLocationEntity() != null ? asset.getLocationEntity().getId() : null,
+                asset.getLocationEntity() != null ? asset.getLocationEntity().getName() : asset.getLocation(),
                 asset.getVersion(),
                 asset.getCreatedAt(),
                 asset.getUpdatedAt());
