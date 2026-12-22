@@ -432,7 +432,14 @@ export function ReceivingWorkspace() {
                 <FormField htmlFor="rec-type" label="Intake Type" required>
                   <Select
                     value={receivingType}
-                    onValueChange={(v) => setReceivingType(v as ReceivingType)}
+                    onValueChange={(v) => {
+                      const next = v as ReceivingType;
+                      if (next !== receivingType) {
+                        setReceivingType(next);
+                        setSourceName("");
+                        setSourceReference("");
+                      }
+                    }}
                   >
                     <SelectTrigger id="rec-type">
                       <SelectValue />
@@ -452,21 +459,37 @@ export function ReceivingWorkspace() {
                     required
                   />
                 </FormField>
-                <FormField htmlFor="rec-source-name" label="Vendor / Donor Name">
+                <FormField
+                  htmlFor="rec-source-name"
+                  label={receivingType === "PURCHASE" ? "Vendor Name" : "Donor Name"}
+                >
                   <Input
                     id="rec-source-name"
                     value={sourceName}
                     onChange={(e) => setSourceName(e.target.value)}
-                    placeholder="Supplier or donor organization"
+                    placeholder={
+                      receivingType === "PURCHASE"
+                        ? "Supplier or vendor organization"
+                        : "Donor organization or individual"
+                    }
                     maxLength={180}
                   />
                 </FormField>
-                <FormField htmlFor="rec-source-ref" label="PO / Donation Ref">
+                <FormField
+                  htmlFor="rec-source-ref"
+                  label={
+                    receivingType === "PURCHASE"
+                      ? "PO Reference"
+                      : "Donation Reference"
+                  }
+                >
                   <Input
                     id="rec-source-ref"
                     value={sourceReference}
                     onChange={(e) => setSourceReference(e.target.value)}
-                    placeholder="PO-8841"
+                    placeholder={
+                      receivingType === "PURCHASE" ? "PO-8841" : "DON-2026-001"
+                    }
                     maxLength={100}
                   />
                 </FormField>
