@@ -43,8 +43,8 @@ describe("ITAM Root Page (/) & Public Landing Experience", () => {
     ).toBeInTheDocument();
 
     expect(
-      screen.getByText("Illustrative dashboard preview"),
-    ).toBeInTheDocument();
+      screen.queryByText("Illustrative dashboard preview"),
+    ).not.toBeInTheDocument();
     expect(
       screen.getByRole("heading", {
         name: "Everything You Need to Manage Your IT Assets",

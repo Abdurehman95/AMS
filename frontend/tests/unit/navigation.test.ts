@@ -47,6 +47,8 @@ describe("workspace navigation configuration", () => {
       "/custodian/receipts",
       "/custodian/requests",
       "/custodian/software",
+      "/custodian/summary",
+      "/custodian/activity",
       "/workspaces",
     ]);
     expect(hrefs).not.toContain("/assets");
@@ -62,6 +64,7 @@ describe("workspace navigation configuration", () => {
       "/auditor/histories",
       "/auditor/reports",
       "/auditor/software",
+      "/auditor/operations",
       "/workspaces",
     ]);
   });
@@ -136,7 +139,11 @@ describe("workspace navigation configuration", () => {
       "/admin/roles",
       "/admin/role-assignments",
       "/admin/classifications",
+      "/admin/hardware-models",
+      "/admin/locations",
+      "/admin/inventory",
       "/admin/master-data",
+      "/admin/activity",
       "/admin/audit",
       "/admin/system-info",
       "/workspaces",
