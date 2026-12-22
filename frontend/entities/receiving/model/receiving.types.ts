@@ -44,6 +44,8 @@ export interface ReceivedItem {
   qualifiedBy: string | null;
   qualifiedAt: string | null;
   qualifiedAssetId: number | null;
+  registeredAssetCount?: number;
+  remainingAssetQuantity?: number;
   createdAt: string;
 }
 

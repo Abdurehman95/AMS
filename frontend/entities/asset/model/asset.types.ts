@@ -42,6 +42,11 @@ export interface Asset {
   currentDepartmentId: number | null;
   currentDepartmentCode: string | null;
   currentCustodianSubjectId: string | null;
+  hardwareModelId?: number | null;
+  hardwareModelCode?: string | null;
+  hardwareModelName?: string | null;
+  locationId?: number | null;
+  locationName?: string | null;
   version: number;
   createdAt: string;
   updatedAt: string;
@@ -120,6 +125,8 @@ export interface RegisterAssetPayload {
   ipAddress?: string;
   macAddress?: string;
   hostname?: string;
+  hardwareModelId?: number;
+  locationId?: number;
 }
 
 export interface UpdateAssetMetadataPayload {
@@ -138,6 +145,8 @@ export interface UpdateAssetMetadataPayload {
   ipAddress?: string;
   macAddress?: string;
   hostname?: string;
+  hardwareModelId?: number;
+  locationId?: number;
 }
 
 export interface ChangeConditionPayload {
