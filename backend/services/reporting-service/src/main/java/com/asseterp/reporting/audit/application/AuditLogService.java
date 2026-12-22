@@ -28,7 +28,9 @@ public class AuditLogService {
     private static final Set<String> ALLOWED_SORT_FIELDS = Set.of("id", "eventTimestamp", "serviceName", "action");
     private static final Sort DEFAULT_SORT = Sort.by(Sort.Direction.DESC, "eventTimestamp").and(Sort.by(Sort.Direction.DESC, "id"));
     private static final Set<String> SENSITIVE_KEYS = Set.of(
-            "password", "passwd", "secret", "token", "access_token", "refresh_token", "authorization", "credential");
+            "password", "passwd", "secret", "token", "access_token", "refresh_token",
+            "authorization", "credential", "licensekey", "license_key", "licensekeysecret",
+            "productkey", "product_key");
 
     private final AuditLogRepository auditLogRepository;
 
