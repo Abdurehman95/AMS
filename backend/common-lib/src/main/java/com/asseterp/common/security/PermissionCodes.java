@@ -63,6 +63,23 @@ public final class PermissionCodes {
     public static final String SOFTWARE_RENEWAL_MANAGE = "SOFTWARE_RENEWAL_MANAGE";
     public static final String SOFTWARE_RENEWAL_APPROVE = "SOFTWARE_RENEWAL_APPROVE";
 
+    public static final String HARDWARE_MODEL_READ = "HARDWARE_MODEL_READ";
+    public static final String HARDWARE_MODEL_MANAGE = "HARDWARE_MODEL_MANAGE";
+    public static final String LOCATION_READ = "LOCATION_READ";
+    public static final String LOCATION_MANAGE = "LOCATION_MANAGE";
+    public static final String LOCATION_MOVE = "LOCATION_MOVE";
+    public static final String INVENTORY_READ = "INVENTORY_READ";
+    public static final String INVENTORY_MANAGE = "INVENTORY_MANAGE";
+    public static final String INVENTORY_THRESHOLD_MANAGE = "INVENTORY_THRESHOLD_MANAGE";
+    public static final String INVENTORY_ALERT_READ = "INVENTORY_ALERT_READ";
+    public static final String KIT_READ = "KIT_READ";
+    public static final String KIT_MANAGE = "KIT_MANAGE";
+    public static final String KIT_ISSUE = "KIT_ISSUE";
+    public static final String OFFBOARDING_READ = "OFFBOARDING_READ";
+    public static final String OFFBOARDING_MANAGE = "OFFBOARDING_MANAGE";
+    public static final String OFFBOARDING_EXCEPTION_APPROVE = "OFFBOARDING_EXCEPTION_APPROVE";
+    public static final String ACTIVITY_READ = "ACTIVITY_READ";
+
     private PermissionCodes() {
     }
 }
