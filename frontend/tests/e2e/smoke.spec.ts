@@ -419,7 +419,7 @@ test.describe("P3 landing, 7 role dashboards, navigation & responsive E2E", () =
     ).toBeVisible();
     await expect(
       page.getByText("Illustrative dashboard preview"),
-    ).toBeVisible();
+    ).toHaveCount(0);
 
     // Interactive lifecycle toggle works cleanly
     const swTab = page.getByRole("tab", {
@@ -456,6 +456,7 @@ test.describe("P3 landing, 7 role dashboards, navigation & responsive E2E", () =
     // Clicking each of the 4 navbar links navigates to its distinct page
     const desktopNav = page.getByRole("navigation", {
       name: "Landing navigation",
+      exact: true,
     });
     await desktopNav.getByRole("link", { name: "Features" }).click();
     await expect(page).toHaveURL(/\/features$/);
