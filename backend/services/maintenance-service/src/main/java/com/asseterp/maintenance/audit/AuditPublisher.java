@@ -2,11 +2,13 @@ package com.asseterp.maintenance.audit;
 
 import com.asseterp.common.logging.CorrelationIdHolder;
 import com.asseterp.common.security.SecuritySubjectUtils;
+import com.asseterp.maintenance.activity.application.MaintenanceActivityService;
 import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -22,6 +24,12 @@ public class AuditPublisher {
 
     private final RestClient restClient;
     private final String reportingServiceUrl;
+    private MaintenanceActivityService activityService;
+
+    @Autowired(required = false)
+    public void setActivityService(MaintenanceActivityService activityService) {
+        this.activityService = activityService;
+    }
 
     public AuditPublisher(
             RestClient.Builder restClientBuilder,
@@ -49,6 +57,18 @@ public class AuditPublisher {
                 correlationId,
                 "SUCCESS",
                 details != null ? details : Map.of());
+
+        if (activityService != null) {
+            Long assetId = details != null && details.get("assetId") instanceof Number n ? n.longValue() : null;
+            String reqRef = details != null && details.get("requestReference") != null
+                    ? String.valueOf(details.get("requestReference")) : null;
+            String tech = details != null && details.get("technicianSubjectId") != null
+                    ? String.valueOf(details.get("technicianSubjectId")) : null;
+            String summary = action.replace('_', ' ') + " (" + entityType
+                    + (payload.entityId() != null ? " #" + payload.entityId() : "") + ")";
+            activityService.record(payload.eventId(), action, actor, entityType,
+                    payload.entityId(), reqRef, assetId, tech, actor, summary);
+        }
 
         if (token == null || token.isBlank()) {
             log.info("AUDIT_LOCAL eventId={} entityType={} entityId={} action={} actor={} correlationId={}",
