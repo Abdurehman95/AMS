@@ -2,6 +2,7 @@
 
 import { useState, type KeyboardEvent } from "react";
 import { AppWindow, Monitor } from "lucide-react";
+import { ScrollReveal, useScrollReveal } from "@/components/landing/scroll-reveal";
 import { cn } from "@/lib/utils";
 
 type LifecycleTrack = "hardware" | "software";
@@ -119,6 +120,8 @@ const SOFTWARE_STAGES: readonly LifecycleStage[] = [
 export function LandingLifecycle() {
   const [track, setTrack] = useState<LifecycleTrack>("hardware");
   const [selectedStep, setSelectedStep] = useState<number>(1);
+  const { ref: timelineRef, isVisible: timelineVisible } =
+    useScrollReveal<HTMLDivElement>({ threshold: 0.15 });
 
   const stages = track === "hardware" ? HARDWARE_STAGES : SOFTWARE_STAGES;
   const activeStage =
@@ -137,10 +140,10 @@ export function LandingLifecycle() {
   };
 
   return (
-    <section id="lifecycle" className="bg-[#F3F5F8] py-14 sm:py-20 lg:py-24">
+    <section id="lifecycle" className="overflow-x-clip bg-[#F3F5F8] py-14 sm:py-20 lg:py-24">
       <div className="mx-auto max-w-[1280px] px-4 sm:px-8 lg:px-12">
         <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
-          <div className="max-w-2xl space-y-3">
+          <ScrollReveal variant="up" className="max-w-2xl space-y-3">
             <p className="inline-flex items-center gap-2 text-xs font-semibold tracking-wider text-[#0756A5] uppercase">
               <span aria-hidden="true" className="size-1.5 rounded-full bg-[#F58220]" />
               <span>End-to-End Governance</span>
@@ -152,53 +155,56 @@ export function LandingLifecycle() {
               Select a lifecycle track and click any stage to review how
               accountable records progress across roles.
             </p>
-          </div>
+          </ScrollReveal>
 
-          <div
-            role="tablist"
-            aria-label="IT Asset Lifecycle type selector"
-            className="inline-flex w-full rounded-[10px] border border-[#DCE2EA] bg-white p-1 sm:w-auto"
-          >
-            <button
-              type="button"
-              role="tab"
-              id="tab-hardware-lifecycle"
-              aria-selected={track === "hardware"}
-              aria-controls="panel-lifecycle-detail"
-              onClick={() => handleTrackChange("hardware")}
-              onKeyDown={handleTabKeyDown}
-              className={cn(
-                "flex flex-1 items-center justify-center gap-2 rounded-[8px] px-4 py-2 text-sm font-semibold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0756A5] motion-reduce:transition-none sm:flex-initial",
-                track === "hardware"
-                  ? "bg-[#0756A5] text-white shadow-2xs"
-                  : "text-[#252B35] hover:bg-[#F3F5F8]",
-              )}
+          <ScrollReveal variant="up" delayMs={120}>
+            <div
+              role="tablist"
+              aria-label="IT Asset Lifecycle type selector"
+              className="inline-flex w-full rounded-[10px] border border-[#DCE2EA] bg-white p-1 sm:w-auto"
             >
-              <Monitor className="size-4" aria-hidden="true" />
-              <span>Hardware Asset Lifecycle</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              id="tab-software-lifecycle"
-              aria-selected={track === "software"}
-              aria-controls="panel-lifecycle-detail"
-              onClick={() => handleTrackChange("software")}
-              onKeyDown={handleTabKeyDown}
-              className={cn(
-                "flex flex-1 items-center justify-center gap-2 rounded-[8px] px-4 py-2 text-sm font-semibold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0756A5] motion-reduce:transition-none sm:flex-initial",
-                track === "software"
-                  ? "bg-[#0756A5] text-white shadow-2xs"
-                  : "text-[#252B35] hover:bg-[#F3F5F8]",
-              )}
-            >
-              <AppWindow className="size-4" aria-hidden="true" />
-              <span>Software License Lifecycle</span>
-            </button>
-          </div>
+              <button
+                type="button"
+                role="tab"
+                id="tab-hardware-lifecycle"
+                aria-selected={track === "hardware"}
+                aria-controls="panel-lifecycle-detail"
+                onClick={() => handleTrackChange("hardware")}
+                onKeyDown={handleTabKeyDown}
+                className={cn(
+                  "flex flex-1 items-center justify-center gap-2 rounded-[8px] px-4 py-2 text-sm font-semibold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0756A5] motion-reduce:transition-none sm:flex-initial",
+                  track === "hardware"
+                    ? "bg-[#0756A5] text-white shadow-2xs"
+                    : "text-[#252B35] hover:bg-[#F3F5F8]",
+                )}
+              >
+                <Monitor className="size-4" aria-hidden="true" />
+                <span>Hardware Asset Lifecycle</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                id="tab-software-lifecycle"
+                aria-selected={track === "software"}
+                aria-controls="panel-lifecycle-detail"
+                onClick={() => handleTrackChange("software")}
+                onKeyDown={handleTabKeyDown}
+                className={cn(
+                  "flex flex-1 items-center justify-center gap-2 rounded-[8px] px-4 py-2 text-sm font-semibold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0756A5] motion-reduce:transition-none sm:flex-initial",
+                  track === "software"
+                    ? "bg-[#0756A5] text-white shadow-2xs"
+                    : "text-[#252B35] hover:bg-[#F3F5F8]",
+                )}
+              >
+                <AppWindow className="size-4" aria-hidden="true" />
+                <span>Software License Lifecycle</span>
+              </button>
+            </div>
+          </ScrollReveal>
         </div>
 
         <div
+          ref={timelineRef}
           id="panel-lifecycle-detail"
           role="tabpanel"
           aria-labelledby={
@@ -206,16 +212,25 @@ export function LandingLifecycle() {
               ? "tab-hardware-lifecycle"
               : "tab-software-lifecycle"
           }
-          className="mt-10 rounded-[16px] border border-[#DCE2EA] bg-white p-5 shadow-xs sm:p-8"
+          className={cn(
+            "mt-10 rounded-[16px] border border-[#DCE2EA] bg-white p-5 shadow-xs transition-all duration-700 ease-out motion-reduce:translate-y-0 motion-reduce:opacity-100 motion-reduce:transition-none sm:p-8",
+            timelineVisible
+              ? "translate-y-0 opacity-100"
+              : "translate-y-7 opacity-0",
+          )}
         >
           {/* Desktop horizontal connected timeline */}
           <div className="relative hidden lg:block">
             <div
               aria-hidden="true"
-              className="absolute top-5 right-10 left-10 h-0.5 bg-[#0756A5]/20"
+              className="absolute top-5 right-10 left-10 h-0.5 origin-left bg-[#0756A5]/20 transition-transform duration-1000 ease-out motion-reduce:scale-x-100 motion-reduce:transition-none"
+              style={{
+                transform: timelineVisible ? "scaleX(1)" : "scaleX(0)",
+                transitionDelay: "180ms",
+              }}
             />
             <div className="relative grid grid-cols-6 gap-4">
-              {stages.map((stage) => {
+              {stages.map((stage, idx) => {
                 const isSelected = stage.step === activeStage.step;
                 return (
                   <button
@@ -223,14 +238,24 @@ export function LandingLifecycle() {
                     type="button"
                     aria-pressed={isSelected}
                     onClick={() => setSelectedStep(stage.step)}
-                    className="group flex flex-col items-center text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0756A5] rounded-xl p-1"
+                    style={{
+                      transitionDelay: timelineVisible
+                        ? `${120 + idx * 85}ms`
+                        : "0ms",
+                    }}
+                    className={cn(
+                      "group flex flex-col items-center rounded-xl p-1 text-center transition-all duration-500 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0756A5] motion-reduce:translate-y-0 motion-reduce:opacity-100 motion-reduce:transition-none",
+                      timelineVisible
+                        ? "translate-y-0 opacity-100"
+                        : "translate-y-4 opacity-0",
+                    )}
                   >
                     <span
                       className={cn(
                         "relative flex size-10 items-center justify-center rounded-full border-2 text-sm font-bold transition-all duration-200 motion-reduce:transition-none",
                         isSelected
-                          ? "border-[#0756A5] bg-[#0756A5] text-white shadow-sm"
-                          : "border-[#0756A5]/35 bg-white text-[#0756A5] group-hover:border-[#0756A5]",
+                          ? "scale-105 border-[#0756A5] bg-[#0756A5] text-white shadow-sm"
+                          : "border-[#0756A5]/35 bg-white text-[#0756A5] group-hover:scale-105 group-hover:border-[#0756A5]",
                       )}
                     >
                       {stage.step}
@@ -262,9 +287,13 @@ export function LandingLifecycle() {
           <div className="relative space-y-3 pl-6 lg:hidden">
             <div
               aria-hidden="true"
-              className="absolute top-4 bottom-4 left-3 w-0.5 bg-[#0756A5]/25"
+              className="absolute top-4 bottom-4 left-3 w-0.5 origin-top bg-[#0756A5]/25 transition-transform duration-1000 ease-out motion-reduce:scale-y-100 motion-reduce:transition-none"
+              style={{
+                transform: timelineVisible ? "scaleY(1)" : "scaleY(0)",
+                transitionDelay: "150ms",
+              }}
             />
-            {stages.map((stage) => {
+            {stages.map((stage, idx) => {
               const isSelected = stage.step === activeStage.step;
               return (
                 <button
@@ -272,8 +301,16 @@ export function LandingLifecycle() {
                   type="button"
                   aria-pressed={isSelected}
                   onClick={() => setSelectedStep(stage.step)}
+                  style={{
+                    transitionDelay: timelineVisible
+                      ? `${100 + idx * 75}ms`
+                      : "0ms",
+                  }}
                   className={cn(
-                    "relative flex w-full items-start gap-3 rounded-xl border p-3 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0756A5]",
+                    "relative flex w-full items-start gap-3 rounded-xl border p-3 text-left transition-all duration-500 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0756A5] motion-reduce:translate-x-0 motion-reduce:opacity-100 motion-reduce:transition-none",
+                    timelineVisible
+                      ? "translate-x-0 opacity-100"
+                      : "-translate-x-3 opacity-0",
                     isSelected
                       ? "border-[#0756A5] bg-[#F3F5F8]"
                       : "border-[#DCE2EA] bg-white",
@@ -301,7 +338,10 @@ export function LandingLifecycle() {
           </div>
 
           {/* Active Stage Contextual Detail Panel */}
-          <div className="mt-6 rounded-xl border border-[#DCE2EA] bg-[#F3F5F8]/70 p-5 sm:mt-8 sm:p-6">
+          <div
+            key={`${track}-${activeStage.step}`}
+            className="animate-stage-fade-in mt-6 rounded-xl border border-[#DCE2EA] bg-[#F3F5F8]/70 p-5 sm:mt-8 sm:p-6"
+          >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2.5">
                 <span className="inline-flex items-center rounded-md bg-[#0756A5] px-2.5 py-0.5 text-xs font-semibold text-white">

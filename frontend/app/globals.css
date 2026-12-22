@@ -199,3 +199,45 @@
     }
   }
 }
+
+@keyframes stageFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-stage-fade-in {
+  animation: stageFadeIn 320ms ease-out both;
+}
+
+@keyframes featuresMarquee {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.animate-features-marquee {
+  animation: featuresMarquee 32s linear infinite;
+}
+
+.features-marquee-viewport:hover .animate-features-marquee,
+.features-marquee-viewport:focus-within .animate-features-marquee {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-stage-fade-in {
+    animation: none;
+  }
+  .animate-features-marquee {
+    animation: none;
+  }
+}
