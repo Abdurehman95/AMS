@@ -1,6 +1,15 @@
 package com.asseterp.asset.asset.application;
 
+import com.asseterp.asset.activity.application.OperationalActivityService;
+import com.asseterp.asset.activity.domain.ActivityScope;
 import com.asseterp.asset.asset.api.dto.AssetResponse;
+import com.asseterp.asset.location.domain.AssetLocationHistory;
+import com.asseterp.asset.location.domain.Location;
+import com.asseterp.asset.location.persistence.AssetLocationHistoryRepository;
+import com.asseterp.asset.location.persistence.LocationRepository;
+import com.asseterp.asset.model.domain.HardwareModel;
+import com.asseterp.asset.model.persistence.HardwareModelRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import com.asseterp.asset.asset.api.dto.RegisterAssetRequest;
 import com.asseterp.asset.asset.api.dto.UpdateAssetMetadataRequest;
 import com.asseterp.asset.asset.domain.Asset;
@@ -60,6 +69,22 @@ public class AssetService {
     private final AssetAssignmentRepository assignmentRepository;
     private final AssetConditionHistoryRepository conditionHistoryRepository;
     private final AuditPublisher auditPublisher;
+    private HardwareModelRepository hardwareModelRepository;
+    private LocationRepository locationRepository;
+    private AssetLocationHistoryRepository locationHistoryRepository;
+    private OperationalActivityService activityService;
+
+    @Autowired(required = false)
+    public void setP8Collaborators(
+            HardwareModelRepository hardwareModelRepository,
+            LocationRepository locationRepository,
+            AssetLocationHistoryRepository locationHistoryRepository,
+            OperationalActivityService activityService) {
+        this.hardwareModelRepository = hardwareModelRepository;
+        this.locationRepository = locationRepository;
+        this.locationHistoryRepository = locationHistoryRepository;
+        this.activityService = activityService;
+    }
 
     public AssetService(
             AssetRepository assetRepository,
@@ -80,16 +105,19 @@ public class AssetService {
 
     @Transactional
     public AssetResponse register(RegisterAssetRequest request, String actorSubjectId) {
-        ReceivedItem receivedItem = receivingService.requireReceivedItem(request.receivedItemId());
+        ReceivedItem receivedItem = receivedItemRepository.findByIdForUpdate(request.receivedItemId())
+                .orElseGet(() -> receivingService.requireReceivedItem(request.receivedItemId()));
         if (receivedItem.getQualificationStatus() != QualificationStatus.FIXED_ASSET) {
             throw new ResourceConflictException(
                     "ITEM_NOT_QUALIFIED",
                     "Only items qualified as FIXED_ASSET can be registered.");
         }
-        if (receivedItem.getQualifiedAssetId() != null) {
+        long registeredCount = assetRepository.countByReceivedItemId(receivedItem.getId());
+        int verifiedQuantity = receivedItem.getQuantity() != null ? receivedItem.getQuantity() : 1;
+        if (registeredCount >= verifiedQuantity) {
             throw new ResourceConflictException(
                     "ITEM_ALREADY_REGISTERED",
-                    "Received item has already been registered as an asset.");
+                    "All " + verifiedQuantity + " verified unit(s) of this received item have already been registered as assets.");
         }
 
         AssetCategory category = categoryService.requireCategory(request.categoryId());
@@ -115,22 +143,58 @@ public class AssetService {
 
         String resolvedSerial = request.serialNumber() != null && !request.serialNumber().isBlank()
                 ? request.serialNumber().trim()
-                : receivedItem.getSerialNumber();
+                : (registeredCount == 0 ? receivedItem.getSerialNumber() : null);
         if (resolvedSerial != null && !resolvedSerial.isBlank()
                 && assetRepository.existsBySerialNumberIgnoreCase(resolvedSerial.trim())) {
             throw new ResourceConflictException(
                     "SERIAL_NUMBER_EXISTS",
                     "Hardware asset with serial number '" + resolvedSerial.trim() + "' is already registered.");
         }
+        HardwareModel linkedModel = null;
+        if (request.hardwareModelId() != null && hardwareModelRepository != null) {
+            linkedModel = hardwareModelRepository.findWithCategoryById(request.hardwareModelId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Hardware model not found: " + request.hardwareModelId()));
+            if (!linkedModel.isActive()) {
+                throw new BusinessRuleException("HARDWARE_MODEL_INACTIVE", HttpStatus.CONFLICT,
+                        "Cannot register new assets against an inactive hardware model.");
+            }
+        }
+        Location linkedLocation = null;
+        if (request.locationId() != null && locationRepository != null) {
+            linkedLocation = locationRepository.findWithParentById(request.locationId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Location not found: " + request.locationId()));
+            if (!linkedLocation.isActive()) {
+                throw new BusinessRuleException("LOCATION_INACTIVE", HttpStatus.CONFLICT,
+                        "Cannot register new assets at an inactive location.");
+            }
+        }
+
         String resolvedModel = request.model() != null && !request.model().isBlank()
                 ? request.model().trim()
-                : receivedItem.getModel();
+                : (linkedModel != null ? linkedModel.getModelName() : receivedItem.getModel());
         String resolvedManufacturer = request.manufacturer() != null && !request.manufacturer().isBlank()
                 ? request.manufacturer().trim()
-                : receivedItem.getManufacturer();
+                : (linkedModel != null ? linkedModel.getManufacturer() : receivedItem.getManufacturer());
         AssetCondition resolvedCondition = request.initialCondition() != null
                 ? request.initialCondition()
                 : receivedItem.getItemCondition();
+        String resolvedProcessor = request.processor() != null && !request.processor().isBlank()
+                ? request.processor()
+                : (linkedModel != null ? linkedModel.getDefaultProcessor() : null);
+        String resolvedRam = request.ramSpec() != null && !request.ramSpec().isBlank()
+                ? request.ramSpec()
+                : (linkedModel != null ? linkedModel.getDefaultRamSpec() : null);
+        String resolvedStorage = request.storageSpec() != null && !request.storageSpec().isBlank()
+                ? request.storageSpec()
+                : (linkedModel != null ? linkedModel.getDefaultStorageSpec() : null);
+        String resolvedOs = request.operatingSystem() != null && !request.operatingSystem().isBlank()
+                ? request.operatingSystem()
+                : (linkedModel != null ? linkedModel.getDefaultOperatingSystem() : null);
+        LocalDate resolvedWarranty = request.warrantyExpiryDate() != null
+                ? request.warrantyExpiryDate()
+                : (linkedModel != null && linkedModel.getDefaultWarrantyMonths() != null && request.acquisitionDate() != null
+                        ? request.acquisitionDate().plusMonths(linkedModel.getDefaultWarrantyMonths())
+                        : null);
 
         try {
             Asset asset = Asset.register(
@@ -146,20 +210,40 @@ public class AssetService {
                     request.acquisitionCost(),
                     request.currencyCode(),
                     resolvedCondition,
-                    request.location(),
+                    linkedLocation != null ? linkedLocation.getName() : request.location(),
                     request.notes(),
-                    request.warrantyExpiryDate(),
-                    request.processor(),
-                    request.ramSpec(),
-                    request.storageSpec(),
-                    request.operatingSystem(),
+                    resolvedWarranty,
+                    resolvedProcessor,
+                    resolvedRam,
+                    resolvedStorage,
+                    resolvedOs,
                     request.ipAddress(),
                     request.macAddress(),
                     request.hostname());
+            if (linkedModel != null) {
+                asset.setHardwareModel(linkedModel);
+            }
+            if (linkedLocation != null) {
+                asset.applyStructuredLocation(linkedLocation);
+            }
             Asset saved = assetRepository.saveAndFlush(asset);
 
-            receivedItem.linkQualifiedAsset(saved.getId());
-            receivedItemRepository.saveAndFlush(receivedItem);
+            if (linkedLocation != null && locationHistoryRepository != null) {
+                locationHistoryRepository.save(AssetLocationHistory.create(
+                        saved, null, null, linkedLocation, linkedLocation.getName(),
+                        "Initial location assigned on registration", actorSubjectId, null));
+            }
+            if (activityService != null) {
+                activityService.record("REGISTER_ASSET", ActivityScope.ASSET, "ASSET",
+                        saved.getId(), saved.getAssetTag(), null,
+                        "Registered hardware asset " + saved.getAssetTag() + " (" + saved.getName() + ")"
+                                + " [" + (registeredCount + 1) + "/" + verifiedQuantity + "]");
+            }
+
+            if (receivedItem.getQualifiedAssetId() == null) {
+                receivedItem.linkQualifiedAsset(saved.getId());
+                receivedItemRepository.saveAndFlush(receivedItem);
+            }
 
             conditionHistoryRepository.saveAndFlush(AssetConditionHistory.record(
                     saved,
@@ -261,6 +345,27 @@ public class AssetService {
                 request.ipAddress(),
                 request.macAddress(),
                 request.hostname());
+        if (request.hardwareModelId() != null && hardwareModelRepository != null) {
+            HardwareModel linked = hardwareModelRepository.findWithCategoryById(request.hardwareModelId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Hardware model not found: " + request.hardwareModelId()));
+            asset.setHardwareModel(linked);
+        }
+        if (request.locationId() != null && locationRepository != null) {
+            Location nextLoc = locationRepository.findWithParentById(request.locationId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Location not found: " + request.locationId()));
+            if (!nextLoc.isActive()) {
+                throw new BusinessRuleException("LOCATION_INACTIVE", HttpStatus.CONFLICT,
+                        "Assets cannot be assigned to an inactive location.");
+            }
+            Location prevLoc = asset.getLocationEntity();
+            String prevName = prevLoc != null ? prevLoc.getName() : asset.getLocation();
+            asset.applyStructuredLocation(nextLoc);
+            if (locationHistoryRepository != null) {
+                locationHistoryRepository.save(AssetLocationHistory.create(
+                        asset, prevLoc, prevName, nextLoc, nextLoc.getName(),
+                        "Updated via asset metadata", "system", null));
+            }
+        }
         Asset saved = assetRepository.saveAndFlush(asset);
         AssetAssignment current = assignmentRepository
                 .findFirstByAssetIdAndStatusIn(saved.getId(), CURRENT_ASSIGNMENT_STATUSES)
