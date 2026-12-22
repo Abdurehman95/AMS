@@ -101,5 +101,25 @@ class AssetServiceTest {
         assertThatThrownBy(() -> assetService.register(request, "officer-1"))
                 .isInstanceOf(ResourceConflictException.class);
     }
+
+    @Test
+    void rejectsRegistrationWhenAllVerifiedUnitsAreAlreadyRegistered() {
+        ReceivingRecord rr = ReceivingRecord.create(
+                "REC-1", ReceivingType.PURCHASE, null, LocalDate.now(), null, null, "store-1");
+        ReceivedItem item = ReceivedItem.create(rr, "Dell Laptop", null, 3, null);
+        item.verify(VerificationStatus.VERIFIED, "ok", "store-1");
+        item.qualify(QualificationStatus.FIXED_ASSET, "ok", "officer-1");
+        when(receivedItemRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(item));
+        when(receivingService.requireReceivedItem(1L)).thenReturn(item);
+        when(assetRepository.countByReceivedItemId(item.getId())).thenReturn(3L);
+
+        var request = new RegisterAssetRequest(
+                1L, "IT-004", "Dell Laptop", null, 2L, "SN004", "Latitude 5440", "Dell",
+                LocalDate.now(), null, "USD", AssetCondition.NEW, null, null);
+
+        assertThatThrownBy(() -> assetService.register(request, "officer-1"))
+                .isInstanceOf(ResourceConflictException.class)
+                .hasMessageContaining("All 3 verified unit(s)");
+    }
 }
 

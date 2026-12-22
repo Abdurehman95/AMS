@@ -313,5 +313,154 @@ class CoreAssetWorkflowIntegrationTest {
         List<?> events = JsonPath.read(timeline.getResponse().getContentAsString(), "$.data");
         assertThat(events.size()).isGreaterThanOrEqualTo(5);
     }
+
+    @Test
+    void registersMultipleIndividualAssetsUpToVerifiedBatchQuantity() throws Exception {
+        // Create hardware category
+        MvcResult catRes = mockMvc.perform(post("/api/v1/asset-categories")
+                        .with(jwtFor("officer-1", "ASSET_OFFICER"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"code":"LAPTOP-BATCH","name":"Laptops Batch Test","description":"Batch test"}
+                                """))
+                .andExpect(status().isCreated())
+                .andReturn();
+        Number categoryId = JsonPath.read(catRes.getResponse().getContentAsString(), "$.data.id");
+
+        // Store receives 3 Dell Latitude 5440 laptops on a single line item
+        MvcResult recRes = mockMvc.perform(post("/api/v1/receiving-records")
+                        .with(jwtFor("store-1", "STORE_OFFICER"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "receivingReference":"REC-BATCH-2026-01",
+                                  "receivingType":"PURCHASE",
+                                  "sourceReference":"PO-BATCH-01",
+                                  "receivedDate":"2026-12-22",
+                                  "sourceName":"Dell Direct",
+                                  "items":[{
+                                    "itemName":"Dell Latitude 5440",
+                                    "quantity":3,
+                                    "unitCost":1200.00,
+                                    "manufacturer":"Dell",
+                                    "model":"Latitude 5440"
+                                  }]
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.items[0].registeredAssetCount").value(0))
+                .andExpect(jsonPath("$.data.items[0].remainingAssetQuantity").value(3))
+                .andReturn();
+        Number receivedItemId = JsonPath.read(recRes.getResponse().getContentAsString(), "$.data.items[0].id");
+
+        // Store verifies the line item
+        mockMvc.perform(post("/api/v1/received-items/" + receivedItemId + "/verification")
+                        .with(jwtFor("store-1", "STORE_OFFICER"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"outcome":"VERIFIED","notes":"All 3 boxes verified"}
+                                """))
+                .andExpect(status().isOk());
+
+        // Asset Officer qualifies as FIXED_ASSET
+        mockMvc.perform(post("/api/v1/received-items/" + receivedItemId + "/qualification")
+                        .with(jwtFor("officer-1", "ASSET_OFFICER"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"outcome":"FIXED_ASSET","notes":"Track individually"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.registeredAssetCount").value(0))
+                .andExpect(jsonPath("$.data.remainingAssetQuantity").value(3));
+
+        // Register unit 1 of 3
+        mockMvc.perform(post("/api/v1/assets")
+                        .with(jwtFor("officer-1", "ASSET_OFFICER"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "receivedItemId":%d,
+                                  "assetTag":"IT-BATCH-001",
+                                  "name":"Dell Latitude 5440",
+                                  "categoryId":%d,
+                                  "serialNumber":"SN-BATCH-001"
+                                }
+                                """.formatted(receivedItemId.longValue(), categoryId.longValue())))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.assetTag").value("IT-BATCH-001"));
+
+        mockMvc.perform(get("/api/v1/received-items/" + receivedItemId)
+                        .with(jwtFor("officer-1", "ASSET_OFFICER")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.registeredAssetCount").value(1))
+                .andExpect(jsonPath("$.data.remainingAssetQuantity").value(2));
+
+        // Register unit 2 of 3
+        mockMvc.perform(post("/api/v1/assets")
+                        .with(jwtFor("officer-1", "ASSET_OFFICER"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "receivedItemId":%d,
+                                  "assetTag":"IT-BATCH-002",
+                                  "name":"Dell Latitude 5440",
+                                  "categoryId":%d,
+                                  "serialNumber":"SN-BATCH-002"
+                                }
+                                """.formatted(receivedItemId.longValue(), categoryId.longValue())))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.assetTag").value("IT-BATCH-002"));
+
+        // Duplicate serial number across batch must be rejected
+        mockMvc.perform(post("/api/v1/assets")
+                        .with(jwtFor("officer-1", "ASSET_OFFICER"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "receivedItemId":%d,
+                                  "assetTag":"IT-BATCH-DUP",
+                                  "name":"Dell Latitude 5440",
+                                  "categoryId":%d,
+                                  "serialNumber":"SN-BATCH-002"
+                                }
+                                """.formatted(receivedItemId.longValue(), categoryId.longValue())))
+                .andExpect(status().isConflict());
+
+        // Register unit 3 of 3
+        mockMvc.perform(post("/api/v1/assets")
+                        .with(jwtFor("officer-1", "ASSET_OFFICER"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "receivedItemId":%d,
+                                  "assetTag":"IT-BATCH-003",
+                                  "name":"Dell Latitude 5440",
+                                  "categoryId":%d,
+                                  "serialNumber":"SN-BATCH-003"
+                                }
+                                """.formatted(receivedItemId.longValue(), categoryId.longValue())))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(get("/api/v1/received-items/" + receivedItemId)
+                        .with(jwtFor("officer-1", "ASSET_OFFICER")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.registeredAssetCount").value(3))
+                .andExpect(jsonPath("$.data.remainingAssetQuantity").value(0));
+
+        // 4th unit beyond verified quantity must be rejected with 409 Conflict
+        mockMvc.perform(post("/api/v1/assets")
+                        .with(jwtFor("officer-1", "ASSET_OFFICER"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "receivedItemId":%d,
+                                  "assetTag":"IT-BATCH-004",
+                                  "name":"Dell Latitude 5440",
+                                  "categoryId":%d,
+                                  "serialNumber":"SN-BATCH-004"
+                                }
+                                """.formatted(receivedItemId.longValue(), categoryId.longValue())))
+                .andExpect(status().isConflict());
+    }
 }
 
