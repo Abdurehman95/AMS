@@ -4,7 +4,12 @@ import com.asseterp.common.api.ApiResponse;
 import com.asseterp.common.logging.CorrelationIdHolder;
 import com.asseterp.common.pagination.PageResponse;
 import com.asseterp.common.security.SecuritySubjectUtils;
+import com.asseterp.maintenance.activity.application.MaintenanceActivityService;
+import com.asseterp.maintenance.activity.application.MaintenanceActivityService.MaintenanceActivityResponse;
 import com.asseterp.maintenance.request.api.dto.CreateMaintenanceRequestDto;
+import com.asseterp.maintenance.request.api.dto.MaintenanceWorkflowDtos.RestockSparePartDto;
+import com.asseterp.maintenance.request.api.dto.MaintenanceWorkflowDtos.UpdateSparePartThresholdDto;
+import org.springframework.beans.factory.annotation.Autowired;
 import com.asseterp.maintenance.request.api.dto.MaintenanceRequestResponse;
 import com.asseterp.maintenance.request.api.dto.MaintenanceWorkflowDtos.ApprovalDecisionDto;
 import com.asseterp.maintenance.request.api.dto.MaintenanceWorkflowDtos.AssignTechnicianDto;
@@ -49,12 +54,18 @@ public class MaintenanceController {
 
     private final MaintenanceWorkflowService workflowService;
     private final SparePartService sparePartService;
+    private MaintenanceActivityService activityService;
 
     public MaintenanceController(
             MaintenanceWorkflowService workflowService,
             SparePartService sparePartService) {
         this.workflowService = workflowService;
         this.sparePartService = sparePartService;
+    }
+
+    @Autowired(required = false)
+    public void setActivityService(MaintenanceActivityService activityService) {
+        this.activityService = activityService;
     }
 
     @PostMapping("/requests")
@@ -281,10 +292,46 @@ public class MaintenanceController {
     public ApiResponse<PageResponse<SparePartResponse>> searchSpareParts(
             @RequestParam(required = false) SparePartStatus status,
             @RequestParam(required = false) String query,
+            @RequestParam(required = false) Boolean lowStockOnly,
             Pageable pageable) {
         return ApiResponse.ok(
                 "Spare parts retrieved",
-                sparePartService.searchSpareParts(status, query, pageable),
+                sparePartService.searchSpareParts(status, query, lowStockOnly, pageable),
+                CorrelationIdHolder.getCurrentCorrelationId());
+    }
+
+    @PatchMapping("/spare-parts/{partId}/threshold")
+    @PreAuthorize("@authz.hasAnyPermission(authentication, 'SPARE_PARTS_CREATE','INVENTORY_THRESHOLD_MANAGE')")
+    public ApiResponse<SparePartResponse> updateSparePartThreshold(
+            @PathVariable Long partId,
+            @Valid @RequestBody UpdateSparePartThresholdDto dto) {
+        return ApiResponse.ok(
+                "Spare part minimum threshold updated",
+                sparePartService.updateThreshold(partId, dto.minimumQuantity()),
+                CorrelationIdHolder.getCurrentCorrelationId());
+    }
+
+    @PostMapping("/spare-parts/{partId}/restock")
+    @PreAuthorize("@authz.hasAnyPermission(authentication, 'SPARE_PARTS_CREATE','INVENTORY_MANAGE')")
+    public ApiResponse<SparePartResponse> restockSparePart(
+            @PathVariable Long partId,
+            @Valid @RequestBody RestockSparePartDto dto) {
+        return ApiResponse.ok(
+                "Spare part stock replenished",
+                sparePartService.restock(partId, dto.quantity()),
+                CorrelationIdHolder.getCurrentCorrelationId());
+    }
+
+    @GetMapping("/activity")
+    @PreAuthorize("@authz.hasPermission(authentication, 'ACTIVITY_READ')")
+    public ApiResponse<PageResponse<MaintenanceActivityResponse>> listActivity(
+            Authentication authentication,
+            @RequestParam(required = false) String eventType,
+            @RequestParam(required = false) Long assetId,
+            Pageable pageable) {
+        return ApiResponse.ok(
+                "Maintenance activity retrieved",
+                activityService.search(authentication, eventType, assetId, pageable),
                 CorrelationIdHolder.getCurrentCorrelationId());
     }
 

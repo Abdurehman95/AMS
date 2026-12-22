@@ -154,5 +154,11 @@ public final class MaintenanceWorkflowDtos {
             Instant usedAt
     ) {
     }
+
+    public record UpdateSparePartThresholdDto(BigDecimal minimumQuantity) {
+    }
+
+    public record RestockSparePartDto(@NotNull BigDecimal quantity) {
+    }
 }
 

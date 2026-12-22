@@ -86,7 +86,8 @@ public class SparePartService {
     }
 
     @Transactional(readOnly = true)
-    public PageResponse<SparePartResponse> searchSpareParts(SparePartStatus status, String query, Pageable pageable) {
+    public PageResponse<SparePartResponse> searchSpareParts(
+            SparePartStatus status, String query, Boolean lowStockOnly, Pageable pageable) {
         Pageable validated = PageableValidator.validate(pageable, ALLOWED_SORT_FIELDS, DEFAULT_SORT);
         String cleanQuery = query != null && !query.isBlank() ? query.trim().toLowerCase(Locale.ROOT) : null;
         Specification<SparePart> spec = (root, cq, cb) -> {
@@ -100,10 +101,45 @@ public class SparePartService {
                         cb.like(cb.lower(root.get("partName")), pattern),
                         cb.like(cb.lower(root.get("partCode")), pattern)));
             }
+            if (Boolean.TRUE.equals(lowStockOnly)) {
+                predicates.add(cb.isNotNull(root.get("minimumQuantity")));
+                predicates.add(cb.lessThanOrEqualTo(root.get("availableQuantity"), root.get("minimumQuantity")));
+            }
             return cb.and(predicates.toArray(Predicate[]::new));
         };
         return PageResponse.from(sparePartRepository.findAll(spec, validated)
                 .map(this::toSparePartResponse));
+    }
+
+    @Transactional
+    public SparePartResponse updateThreshold(Long partId, BigDecimal minimumQuantity) {
+        if (minimumQuantity != null && minimumQuantity.compareTo(BigDecimal.ZERO) < 0) {
+            throw new BusinessRuleException("INVALID_MINIMUM_QUANTITY", HttpStatus.BAD_REQUEST,
+                    "Minimum quantity cannot be negative.");
+        }
+        SparePart part = sparePartRepository.findByIdForUpdate(partId)
+                .orElseThrow(() -> new ResourceNotFoundException("Spare part not found: " + partId));
+        part.updateMinimumQuantity(minimumQuantity);
+        sparePartRepository.saveAndFlush(part);
+        auditPublisher.publish("SPARE_PART", part.getId(), "UPDATE_SPARE_PART_THRESHOLD",
+                Map.of("partCode", part.getPartCode(),
+                        "minimumQuantity", minimumQuantity != null ? minimumQuantity : "NONE"));
+        return toSparePartResponse(part);
+    }
+
+    @Transactional
+    public SparePartResponse restock(Long partId, BigDecimal quantity) {
+        if (quantity == null || quantity.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new BusinessRuleException("INVALID_RESTOCK_QUANTITY", HttpStatus.BAD_REQUEST,
+                    "Restock quantity must be greater than zero.");
+        }
+        SparePart part = sparePartRepository.findByIdForUpdate(partId)
+                .orElseThrow(() -> new ResourceNotFoundException("Spare part not found: " + partId));
+        part.restock(quantity);
+        sparePartRepository.saveAndFlush(part);
+        auditPublisher.publish("SPARE_PART", part.getId(), "RESTOCK_SPARE_PART",
+                Map.of("partCode", part.getPartCode(), "addedQuantity", quantity, "availableQuantity", part.getAvailableQuantity()));
+        return toSparePartResponse(part);
     }
 
     @Transactional(readOnly = true)

@@ -82,6 +82,21 @@ public class SparePart extends AuditableEntity {
         this.availableQuantity = this.availableQuantity.subtract(quantity);
     }
 
+    public void restock(BigDecimal quantity) {
+        Objects.requireNonNull(quantity, "quantity");
+        if (quantity.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new IllegalArgumentException("Restock quantity must be positive.");
+        }
+        this.availableQuantity = this.availableQuantity.add(quantity);
+    }
+
+    public void updateMinimumQuantity(BigDecimal minimumQuantity) {
+        if (minimumQuantity != null && minimumQuantity.compareTo(BigDecimal.ZERO) < 0) {
+            throw new IllegalArgumentException("Minimum quantity cannot be negative.");
+        }
+        this.minimumQuantity = minimumQuantity;
+    }
+
     public Long getId() {
         return id;
     }
