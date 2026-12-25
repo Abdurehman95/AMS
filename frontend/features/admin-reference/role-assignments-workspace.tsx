@@ -417,7 +417,7 @@ export function RoleAssignmentsWorkspace({
               <span>Assign Roles Across the Seven Actors (`asset-erp`)</span>
             </CardTitle>
             <CardDescription>
-              Filter by actor category, choose a user, inspect permission grants, and save authoritative role mappings without granting permissions outside the selected role.
+              Assign roles to user accounts.
             </CardDescription>
           </div>
           <Button
@@ -738,7 +738,7 @@ export function RoleAssignmentsWorkspace({
             Inspect User Observed Activity
           </CardTitle>
           <CardDescription>
-            View backend audit actions performed by the selected actor account (`GET /api/v1/audit/users/&#123;userId&#125;`).
+            View backend audit actions performed by the selected actor account.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">

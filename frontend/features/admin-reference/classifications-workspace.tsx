@@ -202,7 +202,7 @@ export function ClassificationsWorkspace() {
           {canDeactivate && row.active ? (
             <ConfirmationDialog
               title={`Deactivate classification ${row.code}?`}
-              description="Inactive classifications cannot be selected when registering new fixed assets. Backend does not expose reactivation."
+              description="Inactive classifications cannot be selected for new assets."
               confirmLabel="Deactivate"
               destructive
               onConfirm={() => void handleDeactivate(row)}
@@ -321,7 +321,7 @@ export function ClassificationsWorkspace() {
               Asset Classifications ({categoriesQuery.data?.totalElements ?? 0})
             </CardTitle>
             <CardDescription>
-              Used by Asset Officers during fixed asset registration (`POST /api/v1/assets`).
+              Used by Asset Officers during fixed asset registration.
             </CardDescription>
           </div>
           <div className="flex flex-wrap gap-2">

@@ -305,8 +305,8 @@ export function DepartmentsWorkspace() {
             </CardTitle>
             <CardDescription>
               {editingDept
-                ? `PATCH /api/v1/departments/${editingDept.id}`
-                : "POST /api/v1/departments — duplicate codes are rejected by asset-service."}
+                ? `Update details for department ${editingDept.code}.`
+                : "Register a new organizational department. Duplicate codes are rejected."}
             </CardDescription>
           </CardHeader>
           <CardContent>

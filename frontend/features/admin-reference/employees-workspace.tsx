@@ -435,8 +435,8 @@ export function EmployeesWorkspace() {
               </CardTitle>
               <CardDescription>
                 {editingEmployee
-                  ? `PATCH /api/v1/employees/${editingEmployee.id}`
-                  : "POST /api/v1/employees — register staff members, link departments, and optionally attach Keycloak subject IDs."}
+                  ? `Update employee details for ${editingEmployee.employeeCode}.`
+                  : "Register staff members, link departments, and optionally attach Keycloak subject IDs."}
               </CardDescription>
             </div>
             {!editingEmployee && user ? (
@@ -580,7 +580,7 @@ export function EmployeesWorkspace() {
               </span>
             </CardTitle>
             <CardDescription>
-              Registered employee records, department associations, and Keycloak account links (`/api/v1/employees`).
+              Registered employee records, department associations, and Keycloak account links.
             </CardDescription>
           </div>
 
@@ -671,7 +671,7 @@ export function EmployeesWorkspace() {
               Employee Details (#{selectedEmployeeId})
             </CardTitle>
             <CardDescription>
-              Authoritative staff profile retrieved from `GET /api/v1/employees/{selectedEmployeeId}`.
+              Authoritative staff profile for employee #{selectedEmployeeId}.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -743,7 +743,7 @@ export function EmployeesWorkspace() {
               Observed Custody Subjects ({observedCustodians.length})
             </CardTitle>
             <CardDescription>
-              Keycloak subjects currently holding department asset assignments in `/api/v1/assignments`.
+              Keycloak subjects currently holding department asset assignments.
             </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-2 sm:grid-cols-2">

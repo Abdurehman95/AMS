@@ -96,7 +96,7 @@ export function MasterDataWorkspace() {
       <FeedbackBanner
         tone="info"
         title="Backend Master Data Scope"
-        description="Asset-ERP persists three configurable master-data catalogs: Departments (/api/v1/departments), Asset Classifications (/api/v1/asset-categories), and Workshop Spare Parts (/api/v1/maintenance/spare-parts). System statuses and workflow enums below are fixed backend contracts."
+        description="Asset-ERP persists three configurable master-data catalogs: Departments, Asset Classifications, and Workshop Spare Parts. System statuses and workflow enums below are fixed backend contracts."
       />
 
       <Tabs defaultValue="spare-parts" className="space-y-4">

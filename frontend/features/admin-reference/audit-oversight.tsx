@@ -156,7 +156,7 @@ export function AuditOversightExplorer() {
             <span>Immutable Cross-Service Audit Logs (Read-Only)</span>
           </CardTitle>
           <CardDescription>
-            Filter immutable audit events from reporting-service (`GET /api/v1/audit/logs`). Audit logs cannot be modified or deleted.
+            Immutable audit events.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -331,7 +331,7 @@ export function AuditOversightExplorer() {
               <span>User Activity Investigation</span>
             </CardTitle>
             <CardDescription>
-              Inspect actions executed by a specific Keycloak subject ID (`GET /api/v1/audit/users/&#123;userId&#125;`).
+              Inspect actions executed by a specific user account ID.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">

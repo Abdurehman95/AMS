@@ -59,7 +59,7 @@ export function SystemInfoWorkspace() {
       <FeedbackBanner
         tone="info"
         title="Authorized Health Telemetry Only"
-        description="Health status is queried server-side via /api/admin/system-info against permitted /actuator/health and OIDC discovery endpoints without exposing internal credentials or secrets."
+        description="Health status is queried securely server-side against permitted service health and OIDC discovery endpoints without exposing internal credentials or secrets."
       />
 
       <Card>
