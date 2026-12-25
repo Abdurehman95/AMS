@@ -33,9 +33,11 @@ import type {
   AssetDocument,
 } from "@/entities/asset/model/asset.types";
 import { useAuth } from "@/features/authentication/hooks/use-auth";
-import { hasRole } from "@/features/authentication/utils/roles";
+import { hasRole, hasUserPermission } from "@/features/authentication/utils/roles";
 import { formatQueryError, resolveErrorMessage } from "@/features/dashboards/shared/format-error";
+import { HardwareModelPicker } from "@/features/itam-ops/hardware-model-picker";
 import { assetServiceClient } from "@/services/asset-service";
+import { itamOpsServiceClient } from "@/services/itam-ops-service";
 import { maintenanceServiceClient } from "@/services/maintenance-service";
 import {
   DataTable,
@@ -88,6 +90,8 @@ export function AssetDetailView({
   const roles = user?.roles ?? [];
 
   const canEditAsset = mode === "officer" && hasRole(roles, "ASSET_OFFICER");
+  const canReadModels =
+    canEditAsset && hasUserPermission(user, "HARDWARE_MODEL_READ");
   const canChangeCondition =
     mode === "officer" &&
     (hasRole(roles, "ASSET_OFFICER") || hasRole(roles, "WORKSHOP_TECHNICIAN"));
@@ -174,10 +178,25 @@ export function AssetDetailView({
   const [metaLocation, setMetaLocation] = useState("");
   const [metaDescription, setMetaDescription] = useState("");
   const [metaNotes, setMetaNotes] = useState("");
+  const [selectedModelId, setSelectedModelId] = useState("");
+  const [savingModelLink, setSavingModelLink] = useState(false);
   const [metaInitializedFor, setMetaInitializedFor] = useState<number | null>(
     null,
   );
   const [savingMeta, setSavingMeta] = useState(false);
+
+  const hardwareModelsQuery = useQuery({
+    queryKey: ["itam-ops", "hardware-models", "asset-link-picker"],
+    enabled: canReadModels,
+    queryFn: async () => {
+      const res = await itamOpsServiceClient.listHardwareModels({
+        active: true,
+        page: 0,
+        size: 100,
+      });
+      return res.data;
+    },
+  });
 
   // Condition change state
   const [newCondition, setNewCondition] = useState<AssetCondition>("GOOD");
@@ -222,8 +241,53 @@ export function AssetDetailView({
     setMetaLocation(asset.location ?? "");
     setMetaDescription(asset.description ?? "");
     setMetaNotes(asset.notes ?? "");
+    setSelectedModelId(asset.hardwareModelId ? String(asset.hardwareModelId) : "");
     setNewCondition(asset.currentCondition);
   }
+
+  const handleLinkHardwareModel = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!selectedModelId) {
+      setActionError("Select an active compatible hardware model to link.");
+      return;
+    }
+    setActionError(null);
+    setSavingModelLink(true);
+    try {
+      await assetServiceClient.updateAssetMetadata(asset.id, {
+        hardwareModelId: Number(selectedModelId),
+      });
+      notify({
+        tone: "success",
+        title: "Hardware model linked",
+        description: `${asset.assetTag} is now linked without changing its status, history, location, or custody.`,
+      });
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: dashboardQueryKeys.asset(asset.id),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: ["dashboard", "assets"],
+        }),
+        queryClient.invalidateQueries({
+          queryKey: ["itam-ops", "hardware-models"],
+        }),
+        queryClient.invalidateQueries({
+          queryKey: ["itam-ops", "onboarding-kits"],
+        }),
+      ]);
+    } catch (err) {
+      const msg = resolveErrorMessage(err);
+      setActionError(msg);
+      notify({
+        tone: "destructive",
+        title: "Model linking failed",
+        description: msg,
+      });
+    } finally {
+      setSavingModelLink(false);
+    }
+  };
 
   const handleSaveMetadata = async (event: FormEvent) => {
     event.preventDefault();
@@ -478,15 +542,44 @@ export function AssetDetailView({
                 : ""}
             </p>
           </div>
-          <div className="rounded-lg border p-3 text-xs sm:col-span-2">
-            <p className="text-muted-foreground">Serial / Model / Manufacturer</p>
-            <p className="mt-1 font-medium">
-              {[asset.serialNumber, asset.model, asset.manufacturer]
-                .filter(Boolean)
-                .join(" · ") || "Not specified"}
+          <div className="rounded-lg border border-[#0756A5]/20 bg-[#0756A5]/5 p-3 text-xs sm:col-span-2">
+            <p className="font-semibold text-[#0756A5]">
+              Hardware Model (Reusable Specification)
             </p>
+            {asset.hardwareModelId ? (
+              <div className="mt-1 space-y-0.5">
+                <p className="font-semibold text-foreground">
+                  {asset.manufacturer ? `${asset.manufacturer} ` : ""}
+                  {asset.hardwareModelName} ({asset.hardwareModelCode})
+                </p>
+                <p className="text-muted-foreground">
+                  Linked catalog template #{asset.hardwareModelId} ·{" "}
+                  {asset.categoryName}
+                </p>
+              </div>
+            ) : (
+              <p className="mt-1 font-medium text-[#9A4802]">
+                Not linked to a hardware model yet. Link an active model below so
+                Onboarding Kits can count this device.
+              </p>
+            )}
           </div>
           <div className="rounded-lg border p-3 text-xs sm:col-span-2">
+            <p className="font-semibold text-foreground">
+              Physical Asset (Individual Device)
+            </p>
+            <p className="mt-1 font-medium">
+              {[
+                `Tag ${asset.assetTag}`,
+                asset.serialNumber ? `S/N ${asset.serialNumber}` : "No serial",
+                asset.model,
+                asset.manufacturer,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
+          </div>
+          <div className="rounded-lg border p-3 text-xs sm:col-span-2 lg:col-span-4">
             <p className="text-muted-foreground">Description & Notes</p>
             <p className="mt-1 text-foreground">
               {asset.description || asset.notes || "No description recorded."}
@@ -542,6 +635,60 @@ export function AssetDetailView({
           ) : null}
         </CardContent>
       </Card>
+
+      {/* Existing Asset Hardware Model Linking */}
+      {canEditAsset && asset.status !== "DISPOSED" ? (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">
+              Link Existing Asset to Hardware Model
+            </CardTitle>
+            <CardDescription>
+              Associate this physical asset with an active {asset.categoryName}{" "}
+              hardware model template (`PATCH /api/v1/assets/{asset.id}`). Asset
+              tag, serial number, location, acquisition info, assignment history,
+              and availability status remain unchanged.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form
+              onSubmit={handleLinkHardwareModel}
+              className="flex flex-col gap-3 sm:flex-row sm:items-end"
+            >
+              <div className="flex-1">
+                <FormField
+                  htmlFor="link-hw-model"
+                  label={`Active ${asset.categoryName} Hardware Model`}
+                  required
+                >
+                  <HardwareModelPicker
+                    id="link-hw-model"
+                    ariaLabel="Link Hardware Model"
+                    models={hardwareModelsQuery.data?.content ?? []}
+                    categoryFilterId={asset.categoryId}
+                    value={selectedModelId}
+                    isLoading={hardwareModelsQuery.isLoading}
+                    isError={hardwareModelsQuery.isError}
+                    error={hardwareModelsQuery.error}
+                    permissionMissing={!canReadModels}
+                    onRetry={() => void hardwareModelsQuery.refetch()}
+                    placeholder="Select compatible active hardware model..."
+                    onSelect={(chosen) =>
+                      setSelectedModelId(chosen ? String(chosen.id) : "")
+                    }
+                  />
+                </FormField>
+              </div>
+              <Button
+                type="submit"
+                disabled={savingModelLink || !selectedModelId}
+              >
+                {savingModelLink ? "Linking..." : "Save Model Link"}
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+      ) : null}
 
       {/* Officer Edit & Condition Controls */}
       {(canEditAsset || canChangeCondition) && asset.status !== "DISPOSED" ? (
