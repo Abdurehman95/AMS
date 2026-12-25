@@ -230,6 +230,10 @@ public class OnboardingKitService {
                         throw new BusinessRuleException("ASSET_MODEL_MISMATCH", HttpStatus.BAD_REQUEST,
                                 "Selected asset " + asset.getAssetTag() + " does not belong to model " + model.getModelName());
                     }
+                    if (asset.getStatus() != AssetStatus.AVAILABLE) {
+                        throw new ResourceConflictException("ASSET_NOT_AVAILABLE",
+                                "Selected asset " + asset.getAssetTag() + " is not AVAILABLE (current status: " + asset.getStatus() + ").");
+                    }
                     AssetAssignmentResponse assignment = assignmentService.create(
                             new CreateAssignmentRequest(asset.getId(), department.getId(), request.employeeSubjectId()),
                             actor);
