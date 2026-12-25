@@ -1,6 +1,7 @@
 package com.asseterp.asset.software.api;
 
 import com.asseterp.asset.software.api.dto.CreateSoftwareInstallationRequest;
+import com.asseterp.asset.software.api.dto.ReconcileSoftwareInstallationRequest;
 import com.asseterp.asset.software.api.dto.RemoveSoftwareInstallationRequest;
 import com.asseterp.asset.software.api.dto.SoftwareInstallationResponse;
 import com.asseterp.asset.software.application.SoftwareInstallationService;
@@ -73,6 +74,19 @@ public class SoftwareInstallationController {
         return ApiResponse.ok(
                 "Software installation removed",
                 installationService.removeInstallation(id, request, actor),
+                CorrelationIdHolder.getCurrentCorrelationId());
+    }
+
+    @PostMapping("/{id}/reconcile")
+    @PreAuthorize("@authz.hasPermission(authentication, 'SOFTWARE_LICENSE_MANAGE')")
+    public ApiResponse<SoftwareInstallationResponse> reconcile(
+            @PathVariable Long id,
+            @Valid @RequestBody(required = false) ReconcileSoftwareInstallationRequest request,
+            Authentication authentication) {
+        String actor = SecuritySubjectUtils.requireSubject(authentication);
+        return ApiResponse.ok(
+                "Software installation compliance reconciled",
+                installationService.reconcileInstallation(id, request, actor),
                 CorrelationIdHolder.getCurrentCorrelationId());
     }
 }
