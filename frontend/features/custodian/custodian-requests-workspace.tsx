@@ -725,7 +725,7 @@ export function CustodianRequestsWorkspace({
                 Report Asset Issue to Internal Workshop
               </CardTitle>
               <CardDescription>
-                `POST /api/v1/maintenance/requests` — submit defects on your assigned assets (`REGISTERED`, `AVAILABLE`, or `ASSIGNED`).
+                Submit defect reports on your assigned assets (`REGISTERED`, `AVAILABLE`, or `ASSIGNED`).
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -808,7 +808,7 @@ export function CustodianRequestsWorkspace({
                       !issueAssetId
                     }
                   >
-                    {creatingIssue ? "Submitting..." : "Submit Maintenance Request"}
+                    {creatingIssue ? "Submitting..." : "Submit Request"}
                   </Button>
                 </div>
               </form>
@@ -911,7 +911,7 @@ export function CustodianRequestsWorkspace({
                 Submit Department Transfer Request
               </CardTitle>
               <CardDescription>
-                `POST /api/v1/transfers` — asset must have an ACTIVE confirmed assignment and move to another active department.
+                Asset must have an ACTIVE confirmed assignment and move to another active department.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">

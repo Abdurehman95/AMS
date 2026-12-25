@@ -304,7 +304,7 @@ export function MaintenanceDraftPanel({
           </Button>
           {!createdRequest ? (
             <Button type="submit" size="sm" disabled={!canSubmit}>
-              {submitting ? "Submitting..." : "Submit Maintenance Request"}
+              {submitting ? "Submitting..." : "Submit Request"}
             </Button>
           ) : null}
         </div>
