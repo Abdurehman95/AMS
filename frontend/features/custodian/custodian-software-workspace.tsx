@@ -207,7 +207,9 @@ export function CustodianSoftwareWorkspace() {
               ? "success"
               : r.complianceStatus === "REVIEW_REQUIRED"
                 ? "warning"
-                : "neutral"
+                : r.complianceStatus === "NON_COMPLIANT"
+                  ? "danger"
+                  : "neutral"
           }
         />
       ),
