@@ -42,7 +42,6 @@ import { RecentAssetsTableWidget } from "@/widgets/asset-summary";
 import { DistributionChartWidget } from "@/widgets/charts";
 import {
   DashboardSectionHeading,
-  QuickActionsPanel,
   StatsOverviewGrid,
   type DashboardStatItem,
 } from "@/widgets/dashboard-stats";
@@ -297,42 +296,6 @@ export function CustodianDashboard({
           description={actionError}
         />
       ) : null}
-
-      <QuickActionsPanel
-        actions={[
-          {
-            id: "qa-cust-assets",
-            label: "My Assigned Assets",
-            description: "Inspect assets under your custody and download documents",
-            href: "/custodian/assets",
-          },
-          {
-            id: "qa-cust-receipts",
-            label: "Confirm Receipts",
-            description: "Confirm pending assignments and incoming processed transfers",
-            href: "/custodian/receipts",
-          },
-          {
-            id: "qa-cust-issue",
-            label: "Report Maintenance Issue",
-            description: "Submit asset defect reports to the internal workshop",
-            href: "/custodian/requests?tab=issue",
-          },
-          {
-            id: "qa-cust-transfer",
-            label: "Submit Transfer Request",
-            description: "Request departmental handover of your assigned asset",
-            href: "/custodian/requests?tab=transfer",
-          },
-        ]}
-        unavailableActions={[
-          {
-            id: "ua-cust-return",
-            label: "Direct Return to Unassigned Pool",
-            note: "Backend restricts ending assignments (POST /assignments/{id}/end) to ASSET_OFFICER",
-          },
-        ]}
-      />
 
       <div id="pending-confirmations" className="scroll-mt-20">
         <Card>
