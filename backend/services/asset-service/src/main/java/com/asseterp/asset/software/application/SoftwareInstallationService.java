@@ -8,6 +8,7 @@ import com.asseterp.asset.assignment.domain.AssetAssignment;
 import com.asseterp.asset.assignment.domain.AssignmentStatus;
 import com.asseterp.asset.audit.AuditPublisher;
 import com.asseterp.asset.software.api.dto.CreateSoftwareInstallationRequest;
+import com.asseterp.asset.software.api.dto.ReconcileSoftwareInstallationRequest;
 import com.asseterp.asset.software.api.dto.RemoveSoftwareInstallationRequest;
 import com.asseterp.asset.software.api.dto.SoftwareInstallationResponse;
 import com.asseterp.asset.software.domain.InstallationComplianceStatus;
@@ -47,6 +48,7 @@ public class SoftwareInstallationService {
     private final AssetRepository assetRepository;
     private final SoftwareProductService productService;
     private final LicenseAllocationRepository allocationRepository;
+    private final SoftwareComplianceService complianceService;
     private final AuditPublisher auditPublisher;
 
     public SoftwareInstallationService(
@@ -54,11 +56,13 @@ public class SoftwareInstallationService {
             AssetRepository assetRepository,
             SoftwareProductService productService,
             LicenseAllocationRepository allocationRepository,
+            SoftwareComplianceService complianceService,
             AuditPublisher auditPublisher) {
         this.installationRepository = installationRepository;
         this.assetRepository = assetRepository;
         this.productService = productService;
         this.allocationRepository = allocationRepository;
+        this.complianceService = complianceService;
         this.auditPublisher = auditPublisher;
     }
 
@@ -106,19 +110,63 @@ public class SoftwareInstallationService {
             }
         }
 
-        SoftwareInstallation saved = installationRepository.saveAndFlush(SoftwareInstallation.install(
+        SoftwareComplianceService.EvaluationResult eval =
+                complianceService.evaluate(asset, product, allocation);
+
+        SoftwareInstallation installation = SoftwareInstallation.install(
                 asset,
                 product,
-                allocation,
+                eval.matchedAllocation(),
                 request.installedVersion(),
                 request.installationDate(),
                 request.installedBy() != null && !request.installedBy().isBlank() ? request.installedBy() : actorSubjectId,
-                request.notes()));
+                request.notes());
+        installation.applyComplianceEvaluation(eval.matchedAllocation(), eval.status(), eval.reason());
+        SoftwareInstallation saved = installationRepository.saveAndFlush(installation);
 
         auditPublisher.publish("SOFTWARE_INSTALLATION", saved.getId(), "RECORD_SOFTWARE_INSTALLATION",
                 Map.of("assetTag", asset.getAssetTag(),
                         "productCode", product.getProductCode(),
                         "complianceStatus", saved.getComplianceStatus().name()));
+
+        return SoftwareInstallationResponse.from(saved);
+    }
+
+    @Transactional
+    public SoftwareInstallationResponse reconcileInstallation(
+            Long installationId,
+            ReconcileSoftwareInstallationRequest request,
+            String actorSubjectId) {
+        SoftwareInstallation installation = installationRepository.findWithDetailsById(installationId)
+                .orElseThrow(() -> new ResourceNotFoundException("Software installation not found: " + installationId));
+        if (installation.getStatus() != InstallationStatus.INSTALLED) {
+            throw new ResourceConflictException(
+                    "INSTALLATION_NOT_ACTIVE",
+                    "Only INSTALLED software records can be reconciled.");
+        }
+
+        LicenseAllocation preferred = installation.getLicenseAllocation();
+        if (request != null && request.licenseAllocationId() != null) {
+            preferred = allocationRepository.findWithDetailsById(request.licenseAllocationId())
+                    .orElseThrow(() -> new ResourceNotFoundException(
+                            "License allocation not found: " + request.licenseAllocationId()));
+        }
+
+        SoftwareComplianceService.EvaluationResult eval = complianceService.evaluate(
+                installation.getAsset(), installation.getSoftwareProduct(), preferred);
+        String note = eval.reason() != null
+                ? eval.reason()
+                : (request != null && request.notes() != null && !request.notes().isBlank()
+                        ? request.notes().trim()
+                        : null);
+        installation.applyComplianceEvaluation(eval.matchedAllocation(), eval.status(), note);
+        SoftwareInstallation saved = installationRepository.saveAndFlush(installation);
+
+        auditPublisher.publish("SOFTWARE_INSTALLATION", saved.getId(), "RECONCILE_SOFTWARE_INSTALLATION",
+                Map.of("assetTag", saved.getAsset().getAssetTag(),
+                        "productCode", saved.getSoftwareProduct().getProductCode(),
+                        "complianceStatus", saved.getComplianceStatus().name(),
+                        "reconciledBy", actorSubjectId));
 
         return SoftwareInstallationResponse.from(saved);
     }
