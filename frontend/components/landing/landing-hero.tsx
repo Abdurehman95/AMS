@@ -62,7 +62,7 @@ export function LandingHero() {
             />
             <Link
               href="/features"
-              className="inline-flex items-center justify-center gap-2 rounded-[9px] border border-white/35 bg-white/12 px-5 py-3 text-[15px] font-semibold text-white backdrop-blur-sm transition-colors duration-200 hover:bg-white/22 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white motion-reduce:transition-none"
+              className="inline-flex items-center justify-center gap-2 rounded-[20px] border border-white/35 bg-white/12 px-5 py-3 text-[15px] font-semibold text-white backdrop-blur-sm transition-colors duration-200 hover:bg-white/22 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white motion-reduce:transition-none"
             >
               <span>Explore Features</span>
               <ArrowRight className="size-4 text-[#85C1FF]" aria-hidden="true" />
