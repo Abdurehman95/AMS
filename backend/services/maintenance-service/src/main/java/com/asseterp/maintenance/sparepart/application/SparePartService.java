@@ -5,6 +5,7 @@ import com.asseterp.common.error.ResourceConflictException;
 import com.asseterp.common.error.ResourceNotFoundException;
 import com.asseterp.common.pagination.PageResponse;
 import com.asseterp.common.pagination.PageableValidator;
+import com.asseterp.maintenance.activity.application.MaintenanceActivityService;
 import com.asseterp.maintenance.audit.AuditPublisher;
 import com.asseterp.maintenance.material.domain.MaintenanceMaterialUsage;
 import com.asseterp.maintenance.material.persistence.MaintenanceMaterialUsageRepository;
@@ -24,7 +25,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import jakarta.persistence.criteria.Predicate;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -44,6 +47,12 @@ public class SparePartService {
     private final MaintenanceRequestRepository requestRepository;
     private final MaintenanceWorkflowService workflowService;
     private final AuditPublisher auditPublisher;
+    private MaintenanceActivityService activityService;
+
+    @Autowired(required = false)
+    public void setActivityService(MaintenanceActivityService activityService) {
+        this.activityService = activityService;
+    }
 
     public SparePartService(
             SparePartRepository sparePartRepository,
@@ -191,6 +200,36 @@ public class SparePartService {
                 Map.of("maintenanceRequestId", requestId,
                         "partCode", part.getPartCode(),
                         "quantityUsed", dto.quantityUsed().toPlainString()));
+
+        if (activityService != null) {
+            activityService.record(
+                    UUID.randomUUID().toString(),
+                    "RECORD_MATERIAL_USAGE",
+                    actorSubjectId,
+                    "MAINTENANCE_REQUEST",
+                    String.valueOf(requestId),
+                    request.getRequestReference(),
+                    request.getAssetId(),
+                    request.getAssignedTechnicianSubjectId(),
+                    request.getRequestedBySubjectId(),
+                    "Consumed " + dto.quantityUsed().stripTrailingZeros().toPlainString()
+                            + " " + part.getUnitOfMeasure() + " of " + part.getPartCode());
+            if (part.getMinimumQuantity() != null
+                    && part.getAvailableQuantity().compareTo(part.getMinimumQuantity()) <= 0) {
+                activityService.record(
+                        UUID.randomUUID().toString(),
+                        "SPARE_PART_LOW_STOCK",
+                        actorSubjectId,
+                        "SPARE_PART",
+                        String.valueOf(part.getId()),
+                        part.getPartCode(),
+                        request.getAssetId(),
+                        request.getAssignedTechnicianSubjectId(),
+                        request.getRequestedBySubjectId(),
+                        "Low stock alert: " + part.getPartName() + " (" + part.getPartCode()
+                                + ") remaining " + part.getAvailableQuantity().stripTrailingZeros().toPlainString());
+            }
+        }
 
         return toMaterialUsageResponse(saved);
     }
