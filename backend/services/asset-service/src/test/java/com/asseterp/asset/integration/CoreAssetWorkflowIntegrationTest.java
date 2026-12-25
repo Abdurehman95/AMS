@@ -5,6 +5,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -121,7 +122,7 @@ class CoreAssetWorkflowIntegrationTest {
                 .andExpect(status().isOk());
 
         MvcResult catRes = mockMvc.perform(post("/api/v1/asset-categories")
-                        .with(jwtFor("officer-1", "ASSET_OFFICER"))
+                        .with(jwtFor("admin-1", "SYSTEM_ADMIN"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"code":"IT-LAPTOP","name":"Laptops","description":"Portable computers"}
@@ -316,15 +317,60 @@ class CoreAssetWorkflowIntegrationTest {
 
     @Test
     void registersMultipleIndividualAssetsUpToVerifiedBatchQuantity() throws Exception {
-        // Create hardware category
-        MvcResult catRes = mockMvc.perform(post("/api/v1/asset-categories")
+        // Create hardware category (SYSTEM_ADMIN only)
+        mockMvc.perform(post("/api/v1/asset-categories")
                         .with(jwtFor("officer-1", "ASSET_OFFICER"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"code":"FORBIDDEN-CAT","name":"Forbidden Category"}
+                                """))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(post("/api/v1/departments")
+                        .with(jwtFor("officer-1", "ASSET_OFFICER"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"code":"FORBIDDEN-DEPT","name":"Forbidden Department"}
+                                """))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(post("/api/v1/employees")
+                        .with(jwtFor("officer-1", "ASSET_OFFICER"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"employeeCode":"EMP-FORB","fullName":"Forbidden Employee"}
+                                """))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/api/v1/departments")
+                        .with(jwtFor("officer-1", "ASSET_OFFICER")))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/v1/asset-categories")
+                        .with(jwtFor("officer-1", "ASSET_OFFICER")))
+                .andExpect(status().isOk());
+
+        MvcResult catRes = mockMvc.perform(post("/api/v1/asset-categories")
+                        .with(jwtFor("admin-1", "SYSTEM_ADMIN"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"code":"LAPTOP-BATCH","name":"Laptops Batch Test","description":"Batch test"}
                                 """))
                 .andExpect(status().isCreated())
                 .andReturn();
+
+        Number batchCatId = JsonPath.read(catRes.getResponse().getContentAsString(), "$.data.id");
+        mockMvc.perform(patch("/api/v1/asset-categories/" + batchCatId)
+                        .with(jwtFor("officer-1", "ASSET_OFFICER"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"Attempted Override"}
+                                """))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(patch("/api/v1/asset-categories/" + batchCatId + "/deactivation")
+                        .with(jwtFor("officer-1", "ASSET_OFFICER")))
+                .andExpect(status().isForbidden());
         Number categoryId = JsonPath.read(catRes.getResponse().getContentAsString(), "$.data.id");
 
         // Store receives 3 Dell Latitude 5440 laptops on a single line item
