@@ -57,5 +57,26 @@ public final class InternalAssetDtos {
             Instant changedAt
     ) {
     }
+
+    public record TechnicianAccountResponse(
+            String keycloakUserId,
+            String username,
+            String fullName,
+            String email,
+            String status,
+            Long departmentId,
+            String departmentCode,
+            String departmentName
+    ) {
+    }
+
+    public record LocationSummaryResponse(
+            Long id,
+            String code,
+            String name,
+            String address,
+            boolean active
+    ) {
+    }
 }
 
