@@ -331,4 +331,270 @@ describe("P8 ITAM Snipe-IT-inspired Capabilities UI", () => {
       await screen.findByText("Maintenance requested for ITAM-001"),
     ).toBeInTheDocument();
   });
+
+  it("populates searchable active hardware models in Onboarding Kits, excludes inactive ones, switches to inventory, and saves hardwareModelId", async () => {
+    vi.spyOn(authHook, "useAuth").mockReturnValue({
+      user: {
+        id: "officer-1",
+        name: "Asset Officer",
+        username: "officer",
+        email: null,
+        roles: ["ASSET_OFFICER"],
+      },
+      roles: ["ASSET_OFFICER"],
+      status: "authenticated",
+      isLoading: false,
+      isAuthenticated: true,
+      isSessionExpired: false,
+      refreshSession: vi.fn(),
+      defaultDashboardRoute: "/assets",
+    });
+
+    const listModelsSpy = vi
+      .spyOn(itamOpsServiceClient, "listHardwareModels")
+      .mockResolvedValue(
+        okPage([
+          {
+            id: 11,
+            modelCode: "MOD-LAT5440",
+            modelName: "Latitude 5440",
+            manufacturer: "Dell",
+            categoryId: 1,
+            categoryCode: "LAPTOP",
+            categoryName: "Laptop",
+            productNumber: null,
+            defaultProcessor: "Intel Core i7",
+            defaultRamSpec: "16GB",
+            defaultStorageSpec: "512GB NVMe",
+            defaultOperatingSystem: "Windows 11 Pro",
+            defaultWarrantyMonths: 36,
+            description: null,
+            active: true,
+            linkedAssetCount: 2,
+            createdAt: "2026-12-01T00:00:00Z",
+            updatedAt: null,
+          },
+          {
+            id: 12,
+            modelCode: "MOD-OPT7010",
+            modelName: "OptiPlex 7010",
+            manufacturer: "Dell",
+            categoryId: 2,
+            categoryCode: "DESKTOP",
+            categoryName: "Desktop",
+            productNumber: null,
+            defaultProcessor: null,
+            defaultRamSpec: null,
+            defaultStorageSpec: null,
+            defaultOperatingSystem: null,
+            defaultWarrantyMonths: 36,
+            description: null,
+            active: true,
+            linkedAssetCount: 0,
+            createdAt: "2026-12-01T00:00:00Z",
+            updatedAt: null,
+          },
+          {
+            id: 13,
+            modelCode: "MOD-OLD",
+            modelName: "Old Retired Laptop",
+            manufacturer: "Legacy",
+            categoryId: 1,
+            categoryCode: "LAPTOP",
+            categoryName: "Laptop",
+            productNumber: null,
+            defaultProcessor: null,
+            defaultRamSpec: null,
+            defaultStorageSpec: null,
+            defaultOperatingSystem: null,
+            defaultWarrantyMonths: null,
+            description: null,
+            active: false,
+            linkedAssetCount: 0,
+            createdAt: "2026-12-01T00:00:00Z",
+            updatedAt: null,
+          },
+        ]),
+      );
+
+    vi.spyOn(itamOpsServiceClient, "listInventoryItems").mockResolvedValue(
+      okPage([
+        {
+          id: 99,
+          sku: "ACC-MOUSE-01",
+          name: "Wireless Mouse",
+          itemType: "ACCESSORY",
+          categoryId: null,
+          categoryName: null,
+          locationId: null,
+          locationName: null,
+          description: null,
+          unitOfMeasure: "UNIT",
+          availableQuantity: 5,
+          reservedQuantity: 0,
+          damagedQuantity: 0,
+          minimumQuantity: 2,
+          lowStock: false,
+          active: true,
+          createdAt: "2026-12-01T00:00:00Z",
+          updatedAt: null,
+        },
+      ]),
+    );
+    vi.spyOn(itamOpsServiceClient, "listOnboardingKits").mockResolvedValue(
+      okPage([]),
+    );
+    vi.spyOn(itamOpsServiceClient, "listOnboardingKitIssues").mockResolvedValue(
+      okPage([]),
+    );
+    const createKitSpy = vi
+      .spyOn(itamOpsServiceClient, "createOnboardingKit")
+      .mockResolvedValue(
+        okSingle({
+          id: 50,
+          code: "KIT-STD-01",
+          name: "Standard Kit",
+          description: null,
+          active: true,
+          items: [],
+          createdAt: "2026-12-01T00:00:00Z",
+          updatedAt: null,
+        }),
+      );
+
+    render(
+      <AppProviders>
+        <OnboardingKitsWorkspace />
+      </AppProviders>,
+    );
+
+    await waitFor(() => {
+      expect(listModelsSpy).toHaveBeenCalledWith({
+        page: 0,
+        size: 100,
+        active: true,
+      });
+    });
+
+    const hwTrigger = await screen.findByRole("combobox", {
+      name: "Hardware Model",
+    });
+    await waitFor(() => expect(hwTrigger).not.toBeDisabled());
+    fireEvent.click(hwTrigger);
+
+    expect(
+      await screen.findByRole("option", {
+        name: /Dell Latitude 5440 \(MOD-LAT5440\)/,
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("option", {
+        name: /Dell OptiPlex 7010 \(MOD-OPT7010\)/,
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("option", { name: /Old Retired Laptop/i }),
+    ).not.toBeInTheDocument();
+
+    // Filter via search box
+    fireEvent.change(
+      screen.getByRole("textbox", { name: "Search hardware models" }),
+      { target: { value: "5440" } },
+    );
+    expect(
+      screen.queryByRole("option", { name: /OptiPlex 7010/i }),
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole("option", {
+        name: /Dell Latitude 5440 \(MOD-LAT5440\)/,
+      }),
+    );
+    expect(hwTrigger).toHaveTextContent("Dell Latitude 5440 (MOD-LAT5440)");
+
+    // Add second row (inventory item) and save
+    fireEvent.click(screen.getByRole("button", { name: /Add Item Row/i }));
+    const invTrigger = await screen.findByRole("combobox", {
+      name: "Inventory Item",
+    });
+    await waitFor(() => expect(invTrigger).not.toBeDisabled());
+    fireEvent.click(invTrigger);
+    fireEvent.click(
+      await screen.findByRole("option", { name: "Wireless Mouse (5 avail)" }),
+    );
+
+    fireEvent.change(screen.getByPlaceholderText("e.g. KIT-DEV-01"), {
+      target: { value: "kit-std-01" },
+    });
+    fireEvent.change(screen.getByPlaceholderText("e.g. Developer Kit"), {
+      target: { value: "Standard Kit" },
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Create Kit Template" }),
+    );
+
+    await waitFor(() => {
+      expect(createKitSpy).toHaveBeenCalledWith({
+        code: "KIT-STD-01",
+        name: "Standard Kit",
+        description: undefined,
+        items: [
+          { itemType: "HARDWARE_MODEL", hardwareModelId: 11, quantity: 1 },
+          { itemType: "INVENTORY_ITEM", inventoryItemId: 99, quantity: 1 },
+        ],
+      });
+    });
+  });
+
+  it("shows empty state and error retry recovery for HardwareModelPicker", async () => {
+    vi.spyOn(authHook, "useAuth").mockReturnValue({
+      user: {
+        id: "officer-1",
+        name: "Asset Officer",
+        username: "officer",
+        email: null,
+        roles: ["ASSET_OFFICER"],
+      },
+      roles: ["ASSET_OFFICER"],
+      status: "authenticated",
+      isLoading: false,
+      isAuthenticated: true,
+      isSessionExpired: false,
+      refreshSession: vi.fn(),
+      defaultDashboardRoute: "/assets",
+    });
+    vi.spyOn(itamOpsServiceClient, "listInventoryItems").mockResolvedValue(
+      okPage([]),
+    );
+    vi.spyOn(itamOpsServiceClient, "listOnboardingKits").mockResolvedValue(
+      okPage([]),
+    );
+    vi.spyOn(itamOpsServiceClient, "listOnboardingKitIssues").mockResolvedValue(
+      okPage([]),
+    );
+    const listModelsSpy = vi
+      .spyOn(itamOpsServiceClient, "listHardwareModels")
+      .mockRejectedValue(new Error("Network down"));
+
+    render(
+      <AppProviders>
+        <OnboardingKitsWorkspace />
+      </AppProviders>,
+    );
+
+    const retryBtn = await screen.findByRole(
+      "button",
+      { name: /Retry/i },
+      { timeout: 5000 },
+    );
+    const callsBefore = listModelsSpy.mock.calls.length;
+    listModelsSpy.mockResolvedValue(okPage([]));
+    fireEvent.click(retryBtn);
+    await waitFor(() =>
+      expect(listModelsSpy.mock.calls.length).toBeGreaterThan(callsBefore),
+    );
+    expect(
+      await screen.findByText(/No active hardware models found/i),
+    ).toBeInTheDocument();
+  });
 });
