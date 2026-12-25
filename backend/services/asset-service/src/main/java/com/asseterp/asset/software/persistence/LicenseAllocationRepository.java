@@ -33,5 +33,9 @@ public interface LicenseAllocationRepository
 
     @EntityGraph(attributePaths = {"softwareLicense", "softwareLicense.softwareProduct", "employee", "asset", "department"})
     List<LicenseAllocation> findByStatus(LicenseAllocationStatus status);
+
+    @EntityGraph(attributePaths = {"softwareLicense", "softwareLicense.softwareProduct", "employee", "asset", "department"})
+    List<LicenseAllocation> findBySoftwareLicenseSoftwareProductIdAndStatus(
+            Long softwareProductId, LicenseAllocationStatus status);
 }
 
