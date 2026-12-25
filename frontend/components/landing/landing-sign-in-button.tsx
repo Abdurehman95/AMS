@@ -54,7 +54,7 @@ export function LandingSignInButton({
       type="button"
       onClick={handleSignIn}
       className={cn(
-        "inline-flex items-center justify-center gap-2 rounded-[9px] px-5 py-2.5 text-sm font-semibold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0756A5] focus-visible:ring-offset-2 motion-reduce:transition-none",
+        "inline-flex items-center justify-center gap-2 rounded-[20px] px-5 py-2.5 text-sm font-semibold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0756A5] focus-visible:ring-offset-2 motion-reduce:transition-none",
         variant === "primary"
           ? "bg-[#0756A5] text-white shadow-xs hover:bg-[#06488B] active:bg-[#053D77]"
           : "bg-white text-[#0756A5] shadow-xs hover:bg-[#F3F5F8] active:bg-[#E6EBF1] focus-visible:ring-white focus-visible:ring-offset-[#0756A5]",
