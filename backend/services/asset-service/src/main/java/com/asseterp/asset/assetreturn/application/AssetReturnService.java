@@ -18,6 +18,7 @@ import com.asseterp.asset.audit.AuditPublisher;
 import com.asseterp.asset.condition.domain.AssetConditionHistory;
 import com.asseterp.asset.condition.domain.ConditionChangeSource;
 import com.asseterp.asset.condition.persistence.AssetConditionHistoryRepository;
+import com.asseterp.asset.software.application.SoftwareComplianceService;
 import com.asseterp.common.error.ForbiddenOperationException;
 import com.asseterp.common.error.ResourceConflictException;
 import com.asseterp.common.error.ResourceNotFoundException;
@@ -26,6 +27,7 @@ import com.asseterp.common.pagination.PageableValidator;
 import com.asseterp.common.security.SecuritySubjectUtils;
 import java.util.Map;
 import java.util.Set;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -44,6 +46,12 @@ public class AssetReturnService {
     private final AssetRepository assetRepository;
     private final AssetConditionHistoryRepository conditionHistoryRepository;
     private final AuditPublisher auditPublisher;
+    private SoftwareComplianceService complianceService;
+
+    @Autowired(required = false)
+    public void setComplianceService(SoftwareComplianceService complianceService) {
+        this.complianceService = complianceService;
+    }
 
     public AssetReturnService(
             AssetReturnRepository assetReturnRepository,
@@ -155,6 +163,12 @@ public class AssetReturnService {
                     ConditionChangeSource.MANUAL));
         }
         assetRepository.saveAndFlush(asset);
+
+        if (complianceService != null) {
+            complianceService.recalculateForAsset(
+                    asset.getId(),
+                    "Asset returned by custodian " + assignment.getCustodianSubjectId());
+        }
 
         returnRequest.confirm(
                 actorSubject,
