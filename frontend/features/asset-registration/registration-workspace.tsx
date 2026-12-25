@@ -32,6 +32,7 @@ import type {
 import { useAuth } from "@/features/authentication/hooks/use-auth";
 import { hasUserPermission } from "@/features/authentication/utils/roles";
 import { formatQueryError, resolveErrorMessage } from "@/features/dashboards/shared/format-error";
+import { HardwareModelPicker } from "@/features/itam-ops/hardware-model-picker";
 import { assetServiceClient } from "@/services/asset-service";
 import { itamOpsServiceClient } from "@/services/itam-ops-service";
 import {
@@ -66,6 +67,10 @@ export function RegistrationWorkspace() {
   const { notify } = useToast();
   const canQualify = hasUserPermission(user, "ITEM_QUALIFY");
   const canRegister = hasUserPermission(user, "ASSET_REGISTER_UPDATE");
+  const canReadModels =
+    canRegister && hasUserPermission(user, "HARDWARE_MODEL_READ");
+  const canReadLocations =
+    canRegister && hasUserPermission(user, "LOCATION_READ");
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [notesByItem, setNotesByItem] = useState<Record<number, string>>({});
@@ -121,37 +126,36 @@ export function RegistrationWorkspace() {
 
   const hardwareModelsQuery = useQuery({
     queryKey: ["itam-ops", "hardware-models", "reg-picker"],
-    enabled: canRegister,
+    enabled: canReadModels,
     queryFn: async () => {
-      try {
-        const res = await itamOpsServiceClient.listHardwareModels({
-          active: true,
-          page: 0,
-          size: 100,
-        });
-        return res.data;
-      } catch {
-        return null;
-      }
+      const res = await itamOpsServiceClient.listHardwareModels({
+        active: true,
+        page: 0,
+        size: 100,
+      });
+      return res.data;
     },
   });
 
   const locationsQuery = useQuery({
     queryKey: ["itam-ops", "locations", "reg-picker"],
-    enabled: canRegister,
+    enabled: canReadLocations,
     queryFn: async () => {
-      try {
-        const res = await itamOpsServiceClient.listLocations({
-          active: true,
-          page: 0,
-          size: 100,
-        });
-        return res.data;
-      } catch {
-        return null;
-      }
+      const res = await itamOpsServiceClient.listLocations({
+        active: true,
+        page: 0,
+        size: 100,
+      });
+      return res.data;
     },
   });
+
+  const activeHardwareModels = (hardwareModelsQuery.data?.content ?? []).filter(
+    (m) => m.active,
+  );
+  const activeLocations = (locationsQuery.data?.content ?? []).filter(
+    (l) => l.active,
+  );
 
   const getRegisteredCount = (item: ReceivedItem) =>
     item.registeredAssetCount ?? (item.qualifiedAssetId !== null ? 1 : 0);
@@ -240,11 +244,18 @@ export function RegistrationWorkspace() {
     setHostname("");
     setIpAddress("");
     setMacAddress("");
+    if (selectedItem?.id !== item.id) {
+      setHardwareModelId("");
+      setProcessor("");
+      setRamSpec("");
+      setStorageSpec("");
+      setOperatingSystem("");
+    }
     if (!categoryId && activeCategories.length > 0) {
       setCategoryId(String(activeCategories[0].id));
     }
     requestAnimationFrame(() => {
-      registrationFormRef.current?.scrollIntoView({
+      registrationFormRef.current?.scrollIntoView?.({
         behavior: "smooth",
         block: "nearest",
       });
@@ -255,6 +266,12 @@ export function RegistrationWorkspace() {
     event.preventDefault();
     if (!selectedItem || !effectiveCategoryId) {
       setErrorMsg("Select an eligible received item and an active category.");
+      return;
+    }
+    if (!hardwareModelId) {
+      setErrorMsg(
+        "Select an active Hardware Model template before registering. Create reusable laptop/desktop models in Models & Locations if none exist.",
+      );
       return;
     }
     setErrorMsg(null);
@@ -277,7 +294,7 @@ export function RegistrationWorkspace() {
         currencyCode: currencyCode.trim().toUpperCase() || undefined,
         initialCondition,
         location: location.trim() || undefined,
-        hardwareModelId: hardwareModelId ? Number(hardwareModelId) : undefined,
+        hardwareModelId: Number(hardwareModelId),
         locationId: locationId ? Number(locationId) : undefined,
         notes: notes.trim() || undefined,
         warrantyExpiryDate: warrantyExpiryDate || undefined,
@@ -684,7 +701,16 @@ export function RegistrationWorkspace() {
                 <FormField htmlFor="reg-category" label="Asset Category" required>
                   <Select value={effectiveCategoryId} onValueChange={(v) => v && setCategoryId(v)}>
                     <SelectTrigger id="reg-category">
-                      <SelectValue placeholder="Select active category" />
+                      <SelectValue placeholder="Select active category">
+                        {(val: string | null) => {
+                          const cat = activeCategories.find(
+                            (c) => String(c.id) === String(val),
+                          );
+                          return cat
+                            ? `${cat.code} — ${cat.name}`
+                            : "Select active category";
+                        }}
+                      </SelectValue>
                     </SelectTrigger>
                     <SelectContent>
                       {activeCategories.map((cat) => (
@@ -695,50 +721,34 @@ export function RegistrationWorkspace() {
                     </SelectContent>
                   </Select>
                 </FormField>
-                {(hardwareModelsQuery.data?.content?.length ?? 0) > 0 ? (
-                  <FormField htmlFor="reg-hw-model" label="Hardware Model Template">
-                    <Select
-                      value={hardwareModelId || "__CUSTOM__"}
-                      onValueChange={(v) => {
-                        const nextId = !v || v === "__CUSTOM__" ? "" : v;
-                        setHardwareModelId(nextId);
-                        const chosen = (hardwareModelsQuery.data?.content ?? []).find(
-                          (m) => String(m.id) === nextId,
-                        );
-                        if (chosen) {
-                          setModel(chosen.modelName);
-                          setManufacturer(chosen.manufacturer);
-                          if (chosen.defaultProcessor && !processor) {
-                            setProcessor(chosen.defaultProcessor);
-                          }
-                          if (chosen.defaultRamSpec && !ramSpec) {
-                            setRamSpec(chosen.defaultRamSpec);
-                          }
-                          if (chosen.defaultStorageSpec && !storageSpec) {
-                            setStorageSpec(chosen.defaultStorageSpec);
-                          }
-                          if (chosen.defaultOperatingSystem && !operatingSystem) {
-                            setOperatingSystem(chosen.defaultOperatingSystem);
-                          }
-                        }
-                      }}
-                    >
-                      <SelectTrigger id="reg-hw-model">
-                        <SelectValue placeholder="Optional model template" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="__CUSTOM__">
-                          Manual / Custom Model
-                        </SelectItem>
-                        {(hardwareModelsQuery.data?.content ?? []).map((m) => (
-                          <SelectItem key={m.id} value={String(m.id)}>
-                            {m.modelCode} — {m.modelName}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </FormField>
-                ) : null}
+                <FormField htmlFor="reg-hw-model" label="Hardware Model" required>
+                  <HardwareModelPicker
+                    id="reg-hw-model"
+                    ariaLabel="Hardware Model"
+                    models={activeHardwareModels}
+                    value={hardwareModelId}
+                    isLoading={hardwareModelsQuery.isLoading}
+                    isError={hardwareModelsQuery.isError}
+                    error={hardwareModelsQuery.error}
+                    permissionMissing={!canReadModels}
+                    onRetry={() => void hardwareModelsQuery.refetch()}
+                    placeholder="Select active hardware model"
+                    onSelect={(chosen) => {
+                      if (!chosen) {
+                        setHardwareModelId("");
+                        return;
+                      }
+                      setHardwareModelId(String(chosen.id));
+                      setCategoryId(String(chosen.categoryId));
+                      setModel(chosen.modelName);
+                      setManufacturer(chosen.manufacturer);
+                      setProcessor(chosen.defaultProcessor ?? "");
+                      setRamSpec(chosen.defaultRamSpec ?? "");
+                      setStorageSpec(chosen.defaultStorageSpec ?? "");
+                      setOperatingSystem(chosen.defaultOperatingSystem ?? "");
+                    }}
+                  />
+                </FormField>
                 <FormField htmlFor="reg-serial" label="Serial Number">
                   <Input
                     id="reg-serial"
@@ -808,13 +818,13 @@ export function RegistrationWorkspace() {
                   </Select>
                 </FormField>
                 <FormField htmlFor="reg-location" label="Initial Location">
-                  {(locationsQuery.data?.content?.length ?? 0) > 0 ? (
+                  {activeLocations.length > 0 ? (
                     <Select
                       value={locationId || "__TEXT__"}
                       onValueChange={(v) => {
                         const nextId = !v || v === "__TEXT__" ? "" : v;
                         setLocationId(nextId);
-                        const chosen = (locationsQuery.data?.content ?? []).find(
+                        const chosen = activeLocations.find(
                           (l) => String(l.id) === nextId,
                         );
                         if (chosen) {
@@ -823,11 +833,23 @@ export function RegistrationWorkspace() {
                       }}
                     >
                       <SelectTrigger id="reg-location">
-                        <SelectValue placeholder="Select structured location" />
+                        <SelectValue placeholder="Select structured location">
+                          {(val: string | null) => {
+                            if (!val || val === "__TEXT__") {
+                              return "Custom / Text Location";
+                            }
+                            const chosen = activeLocations.find(
+                              (l) => String(l.id) === String(val),
+                            );
+                            return chosen
+                              ? `${chosen.code} — ${chosen.name}`
+                              : "Select structured location";
+                          }}
+                        </SelectValue>
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="__TEXT__">Custom / Text Location</SelectItem>
-                        {(locationsQuery.data?.content ?? []).map((l) => (
+                        {activeLocations.map((l) => (
                           <SelectItem key={l.id} value={String(l.id)}>
                             {l.code} — {l.name}
                           </SelectItem>
