@@ -49,7 +49,6 @@ import { RecentAssetsTableWidget } from "@/widgets/asset-summary";
 import { DistributionChartWidget } from "@/widgets/charts";
 import {
   DashboardSectionHeading,
-  QuickActionsPanel,
 } from "@/widgets/dashboard-stats";
 
 type ChartFilter =
@@ -688,47 +687,6 @@ export function AdminDashboard({ currentDateLabel }: AdminDashboardProps) {
           onMarkAllRead={handleMarkAllRead}
         />
       </section>
-
-      <QuickActionsPanel
-        actions={[
-          {
-            id: "qa-admin-depts",
-            label: "Departments",
-            description: "Register, edit, view details, and deactivate departments",
-            href: "/admin/departments",
-          },
-          {
-            id: "qa-admin-employees",
-            label: "Employees",
-            description: "Manage organizational staff directory & Keycloak links",
-            href: "/admin/employees",
-          },
-          {
-            id: "qa-admin-users",
-            label: "User Accounts",
-            description: "Create, enable, disable, and inspect Keycloak users",
-            href: "/admin/users",
-          },
-          {
-            id: "qa-admin-roles",
-            label: "Roles & Permissions",
-            description: "Configure custom roles, permission grants & assignments",
-            href: "/admin/roles",
-          },
-          {
-            id: "qa-admin-audit",
-            label: "Audit Logs",
-            description: "Filter immutable events and user activity trails",
-            href: "/admin/audit",
-          },
-          {
-            id: "qa-admin-sysinfo",
-            label: "System Information",
-            description: "Check live gateway, Eureka, services, and Keycloak health",
-            href: "/admin/system-info",
-          },
-        ]}
-      />
     </div>
   );
 }
