@@ -251,7 +251,7 @@ export function TransferApprovalsWorkspace() {
             Pending Transfer Approvals ({pendingQuery.data?.totalElements ?? 0})
           </CardTitle>
           <CardDescription>
-            `POST /api/v1/transfers/&#123;id&#125;/approval` — approved transfers hand off to Asset Officer for processing.
+            Approved transfers hand off to the Asset Officer for processing.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">

@@ -368,7 +368,7 @@ export function AssignmentsWorkspace() {
           currentStatusLabel={latestAssignment.status}
           nextStepSummary={
             latestAssignment.status === "PENDING_CONFIRMATION"
-              ? "Department Custodian must sign in and confirm receipt via POST /api/v1/assignments/{id}/confirmation."
+              ? "Department Custodian must sign in and confirm physical receipt."
               : latestAssignment.status === "ACTIVE"
                 ? "Custody is active. Asset Officer may end assignment or custodian/officer may submit a transfer."
                 : "Assignment closed; asset returned to AVAILABLE pool."

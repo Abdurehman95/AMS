@@ -513,7 +513,7 @@ export function DisposalsWorkspace() {
               Complete Approved Disposal #{completingRequest.id} ({completingRequest.assetTag})
             </CardTitle>
             <CardDescription>
-              `POST /api/v1/disposals/requests/{completingRequest.id}/complete` — ends open custody assignment and marks asset `DISPOSED`.
+              Ends open custody assignment and marks asset `DISPOSED`.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">

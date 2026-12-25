@@ -247,7 +247,7 @@ export function DisposalApprovalsWorkspace() {
             Pending Disposal Approvals ({pendingQuery.data?.totalElements ?? 0})
           </CardTitle>
           <CardDescription>
-            `PATCH /api/v1/disposals/approvals/&#123;id&#125;/approve|reject`.
+            Inspect disposal details and reason before approving or rejecting.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">

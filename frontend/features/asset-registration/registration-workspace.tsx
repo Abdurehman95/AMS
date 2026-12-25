@@ -674,7 +674,7 @@ export function RegistrationWorkspace() {
               {getRegisteredCount(selectedItem) + 1} of {selectedItem.quantity}
             </CardTitle>
             <CardDescription>
-              `POST /api/v1/assets` — {getRemainingCount(selectedItem)} unit(s) remaining to register from this verified batch line. Enter a unique asset tag and serial number for each physical device.
+              {getRemainingCount(selectedItem)} unit(s) remaining to register from this verified batch line. Enter a unique asset tag and serial number for each physical device.
             </CardDescription>
           </CardHeader>
           <CardContent>

@@ -645,7 +645,7 @@ export function AssetDetailView({
             </CardTitle>
             <CardDescription>
               Associate this physical asset with an active {asset.categoryName}{" "}
-              hardware model template (`PATCH /api/v1/assets/{asset.id}`). Asset
+              hardware model template. Asset
               tag, serial number, location, acquisition info, assignment history,
               and availability status remain unchanged.
             </CardDescription>
@@ -698,7 +698,7 @@ export function AssetDetailView({
               <CardHeader>
                 <CardTitle className="text-base">Update Asset Metadata</CardTitle>
                 <CardDescription>
-                  PATCH `/api/v1/assets/{asset.id}` (ASSET_OFFICER only)
+                  Authorized Asset Officer update
                 </CardDescription>
               </CardHeader>
               <CardContent>
@@ -747,7 +747,7 @@ export function AssetDetailView({
               <CardHeader>
                 <CardTitle className="text-base">Record Condition Change</CardTitle>
                 <CardDescription>
-                  POST `/api/v1/assets/{asset.id}/condition-history`
+                  Record a physical condition change and remarks.
                 </CardDescription>
               </CardHeader>
               <CardContent>
