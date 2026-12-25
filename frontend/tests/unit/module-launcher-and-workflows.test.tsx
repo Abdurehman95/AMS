@@ -452,7 +452,7 @@ describe("Module Launcher & Role Workspaces", () => {
       await screen.findByText(/Internal Work Order · MNT-TEST01/),
     ).toBeInTheDocument();
     const completeBtn = await screen.findByRole("button", {
-      name: "Complete & Return Asset to AVAILABLE",
+      name: "Complete Repair & Mark Ready for Collection",
     });
     expect(completeBtn).toBeDisabled();
   });
