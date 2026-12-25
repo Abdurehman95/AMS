@@ -28,6 +28,7 @@ export type InstallationStatus = "INSTALLED" | "REMOVED";
 export type InstallationComplianceStatus =
   | "COMPLIANT"
   | "REVIEW_REQUIRED"
+  | "NON_COMPLIANT"
   | "REMOVED";
 
 export type RenewalRequestStatus =
@@ -257,6 +258,7 @@ export interface SoftwareSummary {
   activeAllocations: number;
   activeInstallations: number;
   reviewRequiredInstallations: number;
+  nonCompliantInstallations?: number;
   pendingRenewals: number;
   approvedRenewalsWaitingCompletion: number;
   pendingAssetReturns: number;
