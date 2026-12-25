@@ -8,7 +8,6 @@ import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -353,9 +352,6 @@ export function AdminMaintenanceWorkspace() {
             <Users className="size-4 text-[#0756A5]" aria-hidden="true" />
             <span>Workshop Technician Availability &amp; Workload</span>
           </CardTitle>
-          <CardDescription>
-            Active accounts holding the WORKSHOP_TECHNICIAN role and their current open work orders.
-          </CardDescription>
         </CardHeader>
         <CardContent>
           <DataTable
@@ -381,9 +377,6 @@ export function AdminMaintenanceWorkspace() {
             <CardTitle className="text-base">
               Submitted Maintenance Requests ({requestsQuery.data?.totalElements ?? 0})
             </CardTitle>
-            <CardDescription>
-              Review incoming faults, filter by status/priority/department/date, and assign or reassign available technicians. Technical repairs and major approvals remain restricted to their respective roles.
-            </CardDescription>
           </div>
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
             <Select

@@ -10,7 +10,6 @@ export default async function AdminMaintenancePage() {
       <PageHeader
         title="Maintenance Requests & Technician Assignment"
         badge="SYSTEM_ADMIN"
-        description="Review submitted maintenance requests, inspect WORKSHOP_TECHNICIAN availability and workload, and assign or reassign repair orders."
       />
       <AdminMaintenanceWorkspace />
     </PageContainer>
