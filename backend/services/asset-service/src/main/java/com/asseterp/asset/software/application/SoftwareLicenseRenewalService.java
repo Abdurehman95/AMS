@@ -41,14 +41,17 @@ public class SoftwareLicenseRenewalService {
 
     private final SoftwareLicenseRenewalRepository renewalRepository;
     private final SoftwareLicenseRepository licenseRepository;
+    private final SoftwareComplianceService complianceService;
     private final AuditPublisher auditPublisher;
 
     public SoftwareLicenseRenewalService(
             SoftwareLicenseRenewalRepository renewalRepository,
             SoftwareLicenseRepository licenseRepository,
+            SoftwareComplianceService complianceService,
             AuditPublisher auditPublisher) {
         this.renewalRepository = renewalRepository;
         this.licenseRepository = licenseRepository;
+        this.complianceService = complianceService;
         this.auditPublisher = auditPublisher;
     }
 
@@ -189,6 +192,11 @@ public class SoftwareLicenseRenewalService {
 
         renewal.markCompleted(actorSubjectId, contractRef);
         SoftwareLicenseRenewal saved = renewalRepository.saveAndFlush(renewal);
+
+        complianceService.recalculateForLicense(
+                license.getId(),
+                license.getSoftwareProduct() != null ? license.getSoftwareProduct().getId() : null,
+                "License " + license.getLicenseCode() + " renewed via " + saved.getRenewalCode());
 
         auditPublisher.publish("SOFTWARE_LICENSE_RENEWAL", saved.getId(), "COMPLETE_LICENSE_RENEWAL",
                 Map.of("renewalCode", saved.getRenewalCode(),
