@@ -241,9 +241,9 @@ class DepartmentCustodianManagementIntegrationTest {
                 .andExpect(jsonPath("$.data.activeCustodianCount").value(3))
                 .andExpect(jsonPath("$.data.custodians.length()").value(3));
 
-        // 4. Register category + 3 CS assets
+        // 4. Register category (SYSTEM_ADMIN only) + 3 CS assets
         MvcResult catRes = mockMvc.perform(post("/api/v1/asset-categories")
-                        .with(jwtFor("officer-1", "ASSET_OFFICER"))
+                        .with(jwtFor("admin-1", "SYSTEM_ADMIN"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"code":"IT-COMP","name":"Computing Equipment"}
@@ -478,9 +478,9 @@ class DepartmentCustodianManagementIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[?(@.keycloakUserId=='ua-cust-1')].departmentCode").value("UA-CS"));
 
-        // 5. Assign asset to Selam in UA-CS & confirm receipt
+        // 5. Assign asset to Selam in UA-CS & confirm receipt (category created by SYSTEM_ADMIN)
         MvcResult catRes = mockMvc.perform(post("/api/v1/asset-categories")
-                        .with(jwtFor("officer-1", "ASSET_OFFICER"))
+                        .with(jwtFor("admin-1", "SYSTEM_ADMIN"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"code":"UA-LAB","name":"Lab Gear"}
