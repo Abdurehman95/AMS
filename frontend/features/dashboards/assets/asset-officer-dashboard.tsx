@@ -54,7 +54,6 @@ import {
 import { DistributionChartWidget } from "@/widgets/charts";
 import {
   DashboardSectionHeading,
-  QuickActionsPanel,
   StatsOverviewGrid,
   type DashboardStatItem,
 } from "@/widgets/dashboard-stats";
@@ -406,47 +405,6 @@ export function AssetOfficerDashboard() {
           </CardContent>
         </Card>
       ) : null}
-
-      <QuickActionsPanel
-        actions={[
-          {
-            id: "qa-ao-register",
-            label: "Qualify & Register Assets",
-            description: "Qualify verified store items and create fixed asset records",
-            href: "/assets/registration",
-          },
-          {
-            id: "qa-ao-catalog",
-            label: "Full Asset Register",
-            description: "Filter register, edit metadata, update condition, upload docs",
-            href: "/assets/register",
-          },
-          {
-            id: "qa-ao-assign",
-            label: "Assignments",
-            description: "Assign assets to department custodians or end custody",
-            href: "/assets/assignments",
-          },
-          {
-            id: "qa-ao-transfer",
-            label: "Transfers",
-            description: "Submit transfer requests and process approved moves",
-            href: "/assets/transfers",
-          },
-          {
-            id: "qa-ao-disposal",
-            label: "Disposals",
-            description: "Initiate disposal requests and finalize approved retirements",
-            href: "/assets/disposals",
-          },
-          {
-            id: "qa-ao-workshop",
-            label: "Internal Workshop Orders",
-            description: "Assign internal workshop technicians to maintenance requests",
-            href: "/maintenance/orders",
-          },
-        ]}
-      />
     </div>
   );
 }
