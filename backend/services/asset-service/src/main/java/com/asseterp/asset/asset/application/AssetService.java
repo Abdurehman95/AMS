@@ -158,6 +158,11 @@ public class AssetService {
                 throw new BusinessRuleException("HARDWARE_MODEL_INACTIVE", HttpStatus.CONFLICT,
                         "Cannot register new assets against an inactive hardware model.");
             }
+            if (!linkedModel.getCategory().getId().equals(category.getId())) {
+                throw new BusinessRuleException("HARDWARE_MODEL_CATEGORY_MISMATCH", HttpStatus.UNPROCESSABLE_ENTITY,
+                        "Selected hardware model '" + linkedModel.getModelCode() + "' belongs to category '"
+                                + linkedModel.getCategory().getCode() + "', not '" + category.getCode() + "'.");
+            }
         }
         Location linkedLocation = null;
         if (request.locationId() != null && locationRepository != null) {
@@ -281,6 +286,26 @@ public class AssetService {
             LocalDate acquiredTo,
             Pageable pageable,
             Authentication authentication) {
+        return search(assetTag, name, categoryId, null, status, condition,
+                departmentId, custodianSubjectId, location, acquiredFrom, acquiredTo,
+                pageable, authentication);
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<AssetResponse> search(
+            String assetTag,
+            String name,
+            Long categoryId,
+            Long hardwareModelId,
+            AssetStatus status,
+            AssetCondition condition,
+            Long departmentId,
+            String custodianSubjectId,
+            String location,
+            LocalDate acquiredFrom,
+            LocalDate acquiredTo,
+            Pageable pageable,
+            Authentication authentication) {
         Pageable validated = PageableValidator.validate(pageable, ALLOWED_SORT_FIELDS, DEFAULT_SORT);
         String effectiveCustodian = custodianSubjectId;
         if (isCustodianOnly(authentication)) {
@@ -288,7 +313,7 @@ public class AssetService {
         }
 
         Specification<Asset> spec = AssetSpecifications.withFilters(
-                assetTag, name, categoryId, status, condition,
+                assetTag, name, categoryId, hardwareModelId, status, condition,
                 departmentId, effectiveCustodian, location, acquiredFrom, acquiredTo);
 
         Page<Asset> page = assetRepository.findAll(spec, validated);
@@ -318,12 +343,18 @@ public class AssetService {
 
     @Transactional
     public AssetResponse updateMetadata(Long id, UpdateAssetMetadataRequest request) {
+        return updateMetadata(id, request, "system");
+    }
+
+    @Transactional
+    public AssetResponse updateMetadata(Long id, UpdateAssetMetadataRequest request, String actorSubjectId) {
         Asset asset = requireAssetWithDetails(id);
         if (asset.getStatus() == AssetStatus.DISPOSED) {
             throw new ResourceConflictException(
                     "ASSET_DISPOSED",
                     "Disposed assets cannot be modified.");
         }
+        String actor = actorSubjectId != null && !actorSubjectId.isBlank() ? actorSubjectId : "system";
         if (request.serialNumber() != null && !request.serialNumber().isBlank()) {
             String trimmedSerial = request.serialNumber().trim();
             if (assetRepository.existsBySerialNumberIgnoreCaseAndIdNot(trimmedSerial, id)) {
@@ -348,7 +379,25 @@ public class AssetService {
         if (request.hardwareModelId() != null && hardwareModelRepository != null) {
             HardwareModel linked = hardwareModelRepository.findWithCategoryById(request.hardwareModelId())
                     .orElseThrow(() -> new ResourceNotFoundException("Hardware model not found: " + request.hardwareModelId()));
+            if (!linked.isActive()) {
+                throw new BusinessRuleException("HARDWARE_MODEL_INACTIVE", HttpStatus.CONFLICT,
+                        "Cannot link an asset to an inactive hardware model.");
+            }
+            if (!linked.getCategory().getId().equals(asset.getCategory().getId())) {
+                throw new BusinessRuleException("HARDWARE_MODEL_CATEGORY_MISMATCH", HttpStatus.UNPROCESSABLE_ENTITY,
+                        "Hardware model '" + linked.getModelCode() + "' belongs to category '"
+                                + linked.getCategory().getCode() + "', which does not match asset category '"
+                                + asset.getCategory().getCode() + "'.");
+            }
+            Long previousModelId = asset.getHardwareModel() != null ? asset.getHardwareModel().getId() : null;
             asset.setHardwareModel(linked);
+            if (activityService != null && !linked.getId().equals(previousModelId)) {
+                activityService.record("LINK_HARDWARE_MODEL", ActivityScope.ASSET, "ASSET",
+                        asset.getId(), asset.getAssetTag(), null,
+                        "Linked asset " + asset.getAssetTag() + " to hardware model "
+                                + linked.getManufacturer() + " " + linked.getModelName()
+                                + " (" + linked.getModelCode() + ")");
+            }
         }
         if (request.locationId() != null && locationRepository != null) {
             Location nextLoc = locationRepository.findWithParentById(request.locationId())
@@ -363,7 +412,7 @@ public class AssetService {
             if (locationHistoryRepository != null) {
                 locationHistoryRepository.save(AssetLocationHistory.create(
                         asset, prevLoc, prevName, nextLoc, nextLoc.getName(),
-                        "Updated via asset metadata", "system", null));
+                        "Updated via asset metadata", actor, null));
             }
         }
         Asset saved = assetRepository.saveAndFlush(asset);
