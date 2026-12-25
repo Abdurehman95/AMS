@@ -347,7 +347,7 @@ export function LoginCard({
                 <button
                   type="submit"
                   disabled={isPending}
-                  className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#0A4AD8] px-6 text-xs font-semibold text-white shadow-[0_6px_18px_rgba(10,74,216,0.3)] transition-colors hover:bg-[#083BB0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-75"
+                  className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-[20px] bg-[#0A4AD8] px-6 text-xs font-semibold text-white shadow-[0_6px_18px_rgba(10,74,216,0.3)] transition-colors hover:bg-[#083BB0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-75"
                 >
                   {pendingMode === "credentials" ? (
                     <>
@@ -366,7 +366,7 @@ export function LoginCard({
                   type="button"
                   disabled={isPending}
                   onClick={handleKeycloakLogin}
-                  className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full border border-slate-200 bg-white px-6 text-xs font-semibold text-slate-800 shadow-2xs transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-75 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:hover:bg-slate-800"
+                  className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-[20px] border border-slate-200 bg-white px-6 text-xs font-semibold text-slate-800 shadow-2xs transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-75 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:hover:bg-slate-800"
                 >
                   {pendingMode === "keycloak" ? (
                     <>
