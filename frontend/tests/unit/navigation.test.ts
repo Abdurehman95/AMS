@@ -133,6 +133,7 @@ describe("workspace navigation configuration", () => {
     const adminHrefs = hrefsOf(adminGroups);
     expect(adminHrefs).toEqual([
       "/admin",
+      "/admin/maintenance",
       "/admin/departments",
       "/admin/employees",
       "/admin/users",
