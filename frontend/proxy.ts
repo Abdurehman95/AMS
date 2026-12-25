@@ -37,7 +37,34 @@ export async function proxy(request: NextRequest) {
     if (!isAuthenticated) {
       const response = NextResponse.next();
       response.headers.set("x-asseterp-route", pathname);
+      if (token?.error === "RefreshAccessTokenError") {
+        response.cookies.set(cookieCfg.sessionTokenName, "", {
+          httpOnly: true,
+          sameSite: "lax",
+          path: "/",
+          secure: cookieCfg.useSecureCookies,
+          maxAge: 0,
+        });
+      }
       return response;
+    }
+
+    if (isAccessTokenExpiringSoon(token?.expiresAt)) {
+      const refreshed = token?.refreshToken
+        ? await refreshKeycloakAccessToken(token)
+        : null;
+      if (!refreshed || refreshed.error === "RefreshAccessTokenError") {
+        const response = NextResponse.next();
+        response.headers.set("x-asseterp-route", pathname);
+        response.cookies.set(cookieCfg.sessionTokenName, "", {
+          httpOnly: true,
+          sameSite: "lax",
+          path: "/",
+          secure: cookieCfg.useSecureCookies,
+          maxAge: 0,
+        });
+        return response;
+      }
     }
 
     const target =
@@ -67,12 +94,58 @@ export async function proxy(request: NextRequest) {
   if (pathname === "/login") {
     const hasAuthError = request.nextUrl.searchParams.has("error");
     if (isAuthenticated && !hasAuthError) {
+      if (isAccessTokenExpiringSoon(token?.expiresAt)) {
+        const refreshed = token?.refreshToken
+          ? await refreshKeycloakAccessToken(token)
+          : null;
+        if (!refreshed || refreshed.error === "RefreshAccessTokenError") {
+          const response = NextResponse.next();
+          response.headers.set("x-asseterp-route", pathname);
+          response.cookies.set(cookieCfg.sessionTokenName, "", {
+            httpOnly: true,
+            sameSite: "lax",
+            path: "/",
+            secure: cookieCfg.useSecureCookies,
+            maxAge: 0,
+          });
+          return response;
+        }
+        const refreshedRoles = (
+          Array.isArray(refreshed.roles) ? refreshed.roles : []
+        ) as ApplicationRole[];
+        const target =
+          getDefaultDashboardRoute(refreshedRoles) ?? "/unauthorized?reason=no_role";
+        const redirectRes = NextResponse.redirect(new URL(target, request.url));
+        const encoded = await encode({
+          token: refreshed,
+          secret: env.authSecret,
+          salt: cookieCfg.sessionTokenName,
+        });
+        redirectRes.cookies.set(cookieCfg.sessionTokenName, encoded, {
+          httpOnly: true,
+          sameSite: "lax",
+          path: "/",
+          secure: cookieCfg.useSecureCookies,
+          maxAge: 8 * 60 * 60,
+        });
+        return redirectRes;
+      }
+
       const target = getDefaultDashboardRoute(roles) ?? "/unauthorized?reason=no_role";
       return NextResponse.redirect(new URL(target, request.url));
     }
 
     const response = NextResponse.next();
     response.headers.set("x-asseterp-route", pathname);
+    if (token?.error === "RefreshAccessTokenError") {
+      response.cookies.set(cookieCfg.sessionTokenName, "", {
+        httpOnly: true,
+        sameSite: "lax",
+        path: "/",
+        secure: cookieCfg.useSecureCookies,
+        maxAge: 0,
+      });
+    }
     return response;
   }
 
