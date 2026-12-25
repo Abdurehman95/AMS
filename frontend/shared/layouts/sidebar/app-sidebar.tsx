@@ -19,16 +19,10 @@ interface AppSidebarProps {
   workspaceDescription?: string;
 }
 
-function SidebarBrand({
-  collapsed,
-  workspaceTitle,
-}: {
-  collapsed: boolean;
-  workspaceTitle?: string;
-}) {
+function SidebarBrand({ collapsed }: { collapsed: boolean }) {
   return (
     <Link
-      href={workspaceTitle ? "/workspaces" : "/"}
+      href="/"
       className={cn(
         "flex h-15 items-center gap-2.5 px-3 font-semibold tracking-tight text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         collapsed && "justify-center px-2",
@@ -38,54 +32,9 @@ function SidebarBrand({
         <Building2 className="size-4" aria-hidden="true" />
       </span>
       {!collapsed ? (
-        <div className="flex min-w-0 flex-col leading-tight">
-          <span className="truncate text-sm font-semibold">ITAM System</span>
-          <span className="truncate text-[11px] font-normal text-muted-foreground">
-            {workspaceTitle ?? "Enterprise Platform"}
-          </span>
-        </div>
+        <span className="truncate text-sm font-semibold">ITAM System</span>
       ) : null}
     </Link>
-  );
-}
-
-function SidebarWorkspaceHeader({
-  title,
-  description,
-  collapsed,
-}: {
-  title: string;
-  description?: string;
-  collapsed: boolean;
-}) {
-  if (collapsed) {
-    return (
-      <div className="px-2 py-2 text-center">
-        <span className="mx-auto block h-px w-6 bg-sidebar-border" aria-hidden="true" />
-        <span className="sr-only">{title}</span>
-      </div>
-    );
-  }
-  return (
-    <div className="border-b border-sidebar-border bg-muted/60 px-4 py-3">
-      <div className="flex items-center gap-1.5">
-        <span
-          className="size-2 shrink-0 rounded-full bg-brand-orange"
-          aria-hidden="true"
-        />
-        <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-          Current Workspace
-        </p>
-      </div>
-      <p className="mt-0.5 truncate text-sm font-semibold text-sidebar-foreground">
-        {title}
-      </p>
-      {description ? (
-        <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-muted-foreground">
-          {description}
-        </p>
-      ) : null}
-    </div>
   );
 }
 
@@ -95,8 +44,6 @@ export function AppSidebar({
   collapsed,
   mobileOpen,
   onMobileOpenChange,
-  workspaceTitle,
-  workspaceDescription,
 }: AppSidebarProps) {
   return (
     <>
@@ -110,16 +57,8 @@ export function AppSidebar({
             : "w-60 lg:w-(--sidebar-width)",
         )}
       >
-        <SidebarBrand collapsed={collapsed} workspaceTitle={workspaceTitle} />
-        {workspaceTitle ? (
-          <SidebarWorkspaceHeader
-            title={workspaceTitle}
-            description={workspaceDescription}
-            collapsed={collapsed}
-          />
-        ) : (
-          <Separator />
-        )}
+        <SidebarBrand collapsed={collapsed} />
+        <Separator />
         <ScrollArea className="min-h-0 flex-1">
           <SidebarNavigation
             groups={groups}
@@ -140,13 +79,6 @@ export function AppSidebar({
               <span>ITAM System</span>
             </SheetTitle>
           </SheetHeader>
-          {workspaceTitle ? (
-            <SidebarWorkspaceHeader
-              title={workspaceTitle}
-              description={workspaceDescription}
-              collapsed={false}
-            />
-          ) : null}
           <ScrollArea className="min-h-0 flex-1">
             <SidebarNavigation
               groups={groups}
