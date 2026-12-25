@@ -14,7 +14,6 @@ import {
   History,
   KeyRound,
   LayoutDashboard,
-  LayoutGrid,
   MapPin,
   Package,
   PackageCheck,
@@ -84,23 +83,6 @@ export interface WorkspaceNavigation {
   groups: readonly NavGroupConfig[];
 }
 
-const ALL_WORKSPACES_ITEM: NavItemConfig = {
-  id: "all-workspaces",
-  label: "All Workspaces",
-  href: "/workspaces",
-  icon: LayoutGrid,
-  allowedRoles: [
-    "SYSTEM_ADMIN",
-    "STORE_OFFICER",
-    "ASSET_OFFICER",
-    "DEPARTMENT_CUSTODIAN",
-    "WORKSHOP_TECHNICIAN",
-    "AUTHORIZED_MANAGER",
-    "AUDITOR",
-  ],
-  description: "Back to the ITAM module launcher",
-};
-
 function workspaceGroup(
   id: WorkspaceNavigationId,
   items: readonly NavItemConfig[],
@@ -109,7 +91,7 @@ function workspaceGroup(
     id: `${id}-navigation`,
     label: "Navigation",
     defaultOpen: true,
-    items: [...items, ALL_WORKSPACES_ITEM],
+    items,
   };
 }
 
@@ -267,14 +249,6 @@ export const WORKSPACE_NAVIGATIONS: readonly WorkspaceNavigation[] = [
         defaultOpen: true,
         items: [
           {
-            id: "admin-activity",
-            label: "Recent Activity",
-            href: "/admin/activity",
-            icon: Activity,
-            allowedRoles: ADMIN_ROLES,
-            requiredPermission: "ACTIVITY_READ",
-          },
-          {
             id: "admin-audit",
             label: "Audit Logs",
             href: "/admin/audit",
@@ -288,7 +262,6 @@ export const WORKSPACE_NAVIGATIONS: readonly WorkspaceNavigation[] = [
             icon: Activity,
             allowedRoles: ADMIN_ROLES,
           },
-          ALL_WORKSPACES_ITEM,
         ],
       },
     ],
@@ -338,14 +311,6 @@ export const WORKSPACE_NAVIGATIONS: readonly WorkspaceNavigation[] = [
           icon: AlertTriangle,
           allowedRoles: STORE_ROLES,
           requiredPermission: "INVENTORY_READ",
-        },
-        {
-          id: "store-activity",
-          label: "Recent Activity",
-          href: "/store/activity",
-          icon: Activity,
-          allowedRoles: STORE_ROLES,
-          requiredPermission: "ACTIVITY_READ",
         },
       ]),
     ],
@@ -499,14 +464,6 @@ export const WORKSPACE_NAVIGATIONS: readonly WorkspaceNavigation[] = [
           allowedRoles: CUSTODIAN_ROLES,
           requiredPermission: "OFFBOARDING_READ",
         },
-        {
-          id: "custodian-activity",
-          label: "Recent Activity",
-          href: "/custodian/activity",
-          icon: Activity,
-          allowedRoles: CUSTODIAN_ROLES,
-          requiredPermission: "ACTIVITY_READ",
-        },
       ]),
     ],
   },
@@ -548,14 +505,6 @@ export const WORKSPACE_NAVIGATIONS: readonly WorkspaceNavigation[] = [
           icon: KeyRound,
           allowedRoles: MAINTENANCE_ROLES,
           requiredPermission: "SOFTWARE_READ",
-        },
-        {
-          id: "maintenance-activity",
-          label: "Recent Activity",
-          href: "/maintenance/activity",
-          icon: Activity,
-          allowedRoles: MAINTENANCE_ROLES,
-          requiredPermission: "ACTIVITY_READ",
         },
       ]),
     ],
@@ -613,14 +562,6 @@ export const WORKSPACE_NAVIGATIONS: readonly WorkspaceNavigation[] = [
           icon: ClipboardCheck,
           allowedRoles: MANAGER_ROLES,
           requiredPermission: "OFFBOARDING_EXCEPTION_APPROVE",
-        },
-        {
-          id: "manager-activity",
-          label: "Recent Activity",
-          href: "/manager/activity",
-          icon: Activity,
-          allowedRoles: MANAGER_ROLES,
-          requiredPermission: "ACTIVITY_READ",
         },
       ]),
     ],
