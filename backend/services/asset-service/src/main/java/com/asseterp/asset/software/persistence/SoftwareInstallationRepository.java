@@ -29,7 +29,16 @@ public interface SoftwareInstallationRepository
     @EntityGraph(attributePaths = {"asset", "softwareProduct", "licenseAllocation", "licenseAllocation.softwareLicense"})
     Page<SoftwareInstallation> findAll(Specification<SoftwareInstallation> spec, Pageable pageable);
 
-    @EntityGraph(attributePaths = {"asset", "softwareProduct", "licenseAllocation"})
+    @EntityGraph(attributePaths = {"asset", "softwareProduct", "licenseAllocation", "licenseAllocation.softwareLicense"})
     List<SoftwareInstallation> findByLicenseAllocationIdAndStatus(Long licenseAllocationId, InstallationStatus status);
+
+    @EntityGraph(attributePaths = {"asset", "softwareProduct", "licenseAllocation", "licenseAllocation.softwareLicense"})
+    List<SoftwareInstallation> findBySoftwareProductIdAndStatus(Long softwareProductId, InstallationStatus status);
+
+    @EntityGraph(attributePaths = {"asset", "softwareProduct", "licenseAllocation", "licenseAllocation.softwareLicense"})
+    List<SoftwareInstallation> findByLicenseAllocationSoftwareLicenseIdAndStatus(Long softwareLicenseId, InstallationStatus status);
+
+    @EntityGraph(attributePaths = {"asset", "softwareProduct", "licenseAllocation", "licenseAllocation.softwareLicense"})
+    List<SoftwareInstallation> findByAssetIdAndStatus(Long assetId, InstallationStatus status);
 }
 
