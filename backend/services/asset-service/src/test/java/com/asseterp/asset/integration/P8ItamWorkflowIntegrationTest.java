@@ -452,4 +452,153 @@ class P8ItamWorkflowIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.totalElements", greaterThanOrEqualTo(5)));
     }
+
+    @Test
+    void validatesAndLinksExistingUnlinkedAssetToActiveCompatibleHardwareModel() throws Exception {
+        MvcResult catLapRes = mockMvc.perform(post("/api/v1/asset-categories")
+                        .with(jwtFor("admin-ml", "SYSTEM_ADMIN"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"code":"ML-LAP","name":"ML Laptops","categoryType":"HARDWARE"}
+                                """))
+                .andExpect(status().isCreated())
+                .andReturn();
+        Number lapCatId = JsonPath.read(catLapRes.getResponse().getContentAsString(), "$.data.id");
+
+        MvcResult catDeskRes = mockMvc.perform(post("/api/v1/asset-categories")
+                        .with(jwtFor("admin-ml", "SYSTEM_ADMIN"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"code":"ML-DESK","name":"ML Desktops","categoryType":"HARDWARE"}
+                                """))
+                .andExpect(status().isCreated())
+                .andReturn();
+        Number deskCatId = JsonPath.read(catDeskRes.getResponse().getContentAsString(), "$.data.id");
+
+        MvcResult lapModelRes = mockMvc.perform(post("/api/v1/hardware-models")
+                        .with(jwtFor("officer-ml", "ASSET_OFFICER"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"modelCode":"ML-LAT5440","modelName":"Latitude 5440","manufacturer":"Dell","categoryId":%d,"defaultProcessor":"i7","defaultRamSpec":"16GB"}
+                                """.formatted(lapCatId.longValue())))
+                .andExpect(status().isCreated())
+                .andReturn();
+        Number lapModelId = JsonPath.read(lapModelRes.getResponse().getContentAsString(), "$.data.id");
+
+        MvcResult deskModelRes = mockMvc.perform(post("/api/v1/hardware-models")
+                        .with(jwtFor("officer-ml", "ASSET_OFFICER"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"modelCode":"ML-OPT7010","modelName":"OptiPlex 7010","manufacturer":"Dell","categoryId":%d}
+                                """.formatted(deskCatId.longValue())))
+                .andExpect(status().isCreated())
+                .andReturn();
+        Number deskModelId = JsonPath.read(deskModelRes.getResponse().getContentAsString(), "$.data.id");
+
+        MvcResult inactiveModelRes = mockMvc.perform(post("/api/v1/hardware-models")
+                        .with(jwtFor("officer-ml", "ASSET_OFFICER"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"modelCode":"ML-OLD","modelName":"Old Latitude","manufacturer":"Dell","categoryId":%d}
+                                """.formatted(lapCatId.longValue())))
+                .andExpect(status().isCreated())
+                .andReturn();
+        Number inactiveModelId = JsonPath.read(inactiveModelRes.getResponse().getContentAsString(), "$.data.id");
+        mockMvc.perform(patch("/api/v1/hardware-models/{id}/deactivation", inactiveModelId.longValue())
+                        .with(jwtFor("officer-ml", "ASSET_OFFICER")))
+                .andExpect(status().isOk());
+
+        // Create legacy unlinked laptop asset
+        MvcResult recRes = mockMvc.perform(post("/api/v1/receiving-records")
+                        .with(jwtFor("store-ml", "STORE_OFFICER"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "receivingReference":"RCV-ML-01",
+                                  "receivingType":"PURCHASE",
+                                  "receivedDate":"2026-12-01",
+                                  "items":[{"itemName":"Legacy Laptop","quantity":1,"unitCost":900.00,"itemType":"HARDWARE","serialNumber":"SN-ML-LEGACY-1","itemCondition":"GOOD"}]
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andReturn();
+        Number riId = JsonPath.read(recRes.getResponse().getContentAsString(), "$.data.items[0].id");
+        mockMvc.perform(post("/api/v1/received-items/{id}/verification", riId.longValue())
+                        .with(jwtFor("store-ml", "STORE_OFFICER"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"outcome":"VERIFIED","notes":"OK"}
+                                """))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/api/v1/received-items/{id}/qualification", riId.longValue())
+                        .with(jwtFor("officer-ml", "ASSET_OFFICER"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"outcome":"FIXED_ASSET","notes":"Legacy import"}
+                                """))
+                .andExpect(status().isOk());
+
+        MvcResult assetRes = mockMvc.perform(post("/api/v1/assets")
+                        .with(jwtFor("officer-ml", "ASSET_OFFICER"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"receivedItemId":%d,"assetTag":"ML-AST-01","name":"Legacy Laptop","categoryId":%d,"location":"HQ"}
+                                """.formatted(riId.longValue(), lapCatId.longValue())))
+                .andExpect(status().isCreated())
+                .andReturn();
+        Long assetId = ((Number) JsonPath.read(assetRes.getResponse().getContentAsString(), "$.data.id")).longValue();
+
+        // Reject inactive model (409) and category mismatch (422)
+        mockMvc.perform(patch("/api/v1/assets/{id}", assetId)
+                        .with(jwtFor("officer-ml", "ASSET_OFFICER"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"hardwareModelId":%d}
+                                """.formatted(inactiveModelId.longValue())))
+                .andExpect(status().isConflict());
+        mockMvc.perform(patch("/api/v1/assets/{id}", assetId)
+                        .with(jwtFor("officer-ml", "ASSET_OFFICER"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"hardwareModelId":%d}
+                                """.formatted(deskModelId.longValue())))
+                .andExpect(status().isUnprocessableEntity());
+
+        // Link to compatible active model without mutating tag/serial/location/status
+        mockMvc.perform(patch("/api/v1/assets/{id}", assetId)
+                        .with(jwtFor("officer-ml", "ASSET_OFFICER"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"hardwareModelId":%d}
+                                """.formatted(lapModelId.longValue())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.hardwareModelId").value(lapModelId.longValue()))
+                .andExpect(jsonPath("$.data.assetTag").value("ML-AST-01"))
+                .andExpect(jsonPath("$.data.serialNumber").value("SN-ML-LEGACY-1"))
+                .andExpect(jsonPath("$.data.location").value("HQ"))
+                .andExpect(jsonPath("$.data.status").value("AVAILABLE"));
+
+        // Asset Register filter by hardwareModelId returns it
+        mockMvc.perform(get("/api/v1/assets?hardwareModelId={modelId}", lapModelId.longValue())
+                        .with(jwtFor("officer-ml", "ASSET_OFFICER")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements").value(1))
+                .andExpect(jsonPath("$.data.content[0].assetTag").value("ML-AST-01"));
+
+        // Onboarding Kit referencing that model sees 1 AVAILABLE device & cannot be deleted
+        MvcResult kitRes = mockMvc.perform(post("/api/v1/onboarding-kits")
+                        .with(jwtFor("officer-ml", "ASSET_OFFICER"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"code":"ML-KIT-1","name":"Laptop Kit","items":[{"itemType":"HARDWARE_MODEL","hardwareModelId":%d,"quantity":1}]}
+                                """.formatted(lapModelId.longValue())))
+                .andExpect(status().isCreated())
+                .andReturn();
+        Number kitId = JsonPath.read(kitRes.getResponse().getContentAsString(), "$.data.id");
+        mockMvc.perform(get("/api/v1/onboarding-kits/{id}/availability", kitId.longValue())
+                        .with(jwtFor("officer-ml", "ASSET_OFFICER")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.fullyAvailable").value(true))
+                .andExpect(jsonPath("$.data.items[0].availableQuantity").value(1));
+    }
 }
