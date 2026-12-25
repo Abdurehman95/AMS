@@ -187,6 +187,17 @@ export const softwareServiceClient = {
     return response.data;
   },
 
+  async reconcileInstallation(
+    id: number,
+    payload?: { licenseAllocationId?: number; notes?: string },
+  ) {
+    const response = await apiClient.post<ApiResponse<SoftwareInstallation>>(
+      `/api/v1/software-installations/${id}/reconcile`,
+      payload ?? {},
+    );
+    return response.data;
+  },
+
   // License Renewals
   async listRenewals(params?: LicenseRenewalSearchParams) {
     const response = await apiClient.get<
