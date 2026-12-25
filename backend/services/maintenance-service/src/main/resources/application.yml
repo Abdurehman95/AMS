@@ -60,4 +60,11 @@ asseterp:
   integration:
     asset-service-url: ${ASSET_SERVICE_URL:http://localhost:8081}
     reporting-service-url: ${REPORTING_SERVICE_URL:http://localhost:8083}
+  ai:
+    openrouter:
+      api-key: ${OPENROUTER_API_KEY:}
+      base-url: ${OPENROUTER_BASE_URL:https://openrouter.ai/api/v1}
+      model: ${OPENROUTER_MODEL:openrouter/free}
+      connect-timeout: ${OPENROUTER_CONNECT_TIMEOUT:5s}
+      read-timeout: ${OPENROUTER_READ_TIMEOUT:45s}
 
