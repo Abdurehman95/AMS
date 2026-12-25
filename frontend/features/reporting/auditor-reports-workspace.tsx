@@ -135,7 +135,7 @@ export function AuditorReportsWorkspace() {
       <FeedbackBanner
         tone="info"
         title="Read-Only Reporting Scope"
-        description="Reporting Service exposes live JSON query reports (/api/v1/reports/*) and persists generation audit entries. Server-side PDF/CSV export endpoints are not exposed by reporting-service."
+        description="Reporting Service provides live compliance query reports and persists generation audit entries. Server-side PDF/CSV file exports are not currently enabled."
       />
 
       <Card>
@@ -207,7 +207,7 @@ export function AuditorReportsWorkspace() {
         <CardHeader>
           <CardTitle className="text-base">Report Execution History</CardTitle>
           <CardDescription>
-            Audited log of generated compliance reports (`GET /api/v1/reports/history`).
+            Audited log of generated compliance reports.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">

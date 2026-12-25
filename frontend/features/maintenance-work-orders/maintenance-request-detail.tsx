@@ -651,7 +651,7 @@ export function MaintenanceRequestDetail({ requestId }: { requestId: number }) {
                   <span>Assign Internal Workshop Technician</span>
                 </CardTitle>
                 <CardDescription>
-                  `PATCH /api/v1/maintenance/requests/{req.id}/assign` (`SYSTEM_ADMIN` only). Use System Administration → Maintenance Requests for technician availability and workload.
+                  (`SYSTEM_ADMIN` only). Use System Administration → Maintenance Requests for technician availability and workload.
                 </CardDescription>
               </CardHeader>
               <CardContent>

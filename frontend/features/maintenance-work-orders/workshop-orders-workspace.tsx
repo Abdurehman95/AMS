@@ -254,7 +254,7 @@ export function WorkshopOrdersWorkspace() {
               <span>Open Internal Maintenance Request</span>
             </CardTitle>
             <CardDescription>
-              Log a maintenance request (`POST /api/v1/maintenance/requests`) for execution by internal workshop technicians only.
+              Log a maintenance request for execution by internal workshop technicians only.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">

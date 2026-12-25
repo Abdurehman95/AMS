@@ -291,7 +291,7 @@ export function CustodianReceiptsWorkspace() {
             Pending Assignment Confirmations
           </CardTitle>
           <CardDescription>
-            Assignments issued to your Keycloak subject (`{user?.id ?? "—"}`) awaiting confirmation (`GET /api/v1/assignments/my-pending`).
+            Assignments issued to your account (`{user?.id ?? "—"}`) awaiting confirmation.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -328,14 +328,14 @@ export function CustodianReceiptsWorkspace() {
             Processed Incoming Transfer Confirmation
           </CardTitle>
           <CardDescription>
-            Look up a processed transfer by Transfer ID (`GET /api/v1/transfers/&#123;id&#125;`) when initiated by another user, or confirm directly below.
+            Look up a processed transfer by Transfer ID when initiated by another user, or confirm directly below.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <FeedbackBanner
             tone="info"
             title="Incoming Transfer Lookup"
-            description="Processed transfers addressed to your account appear automatically in the incoming table above. You can also enter a specific Transfer ID below (`GET /api/v1/transfers/{id}`) to inspect and confirm receipt."
+            description="Processed transfers addressed to your account appear automatically in the incoming table above. You can also enter a specific Transfer ID below to inspect and confirm receipt."
           />
 
           <form

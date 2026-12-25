@@ -189,7 +189,7 @@ export function SparePartsManager() {
               <span>Register Internal Spare Part</span>
             </CardTitle>
             <CardDescription>
-              Adds workshop spare parts (`POST /api/v1/maintenance/spare-parts`) available for technician material consumption.
+              Adds workshop spare parts available for technician material consumption.
             </CardDescription>
           </CardHeader>
           <CardContent>

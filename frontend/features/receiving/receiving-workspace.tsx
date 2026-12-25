@@ -413,7 +413,7 @@ export function ReceivingWorkspace() {
               <span>Record Purchase or Donation Intake</span>
             </CardTitle>
             <CardDescription>
-              Persists a receiving header (`POST /api/v1/receiving-records`) and initial items into the Store verification queue.
+              Saves a receiving header and initial items into the Store verification queue.
             </CardDescription>
           </CardHeader>
           <CardContent>

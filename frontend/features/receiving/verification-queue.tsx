@@ -240,7 +240,7 @@ export function VerificationQueue() {
           <div>
             <CardTitle className="text-base">Received Item Verification Queue</CardTitle>
             <CardDescription>
-              Verify intake quantity/quality (`POST /api/v1/received-items/&#123;id&#125;/verification`) before Fixed Asset qualification.
+              Verify intake quantity and quality before Fixed Asset qualification.
             </CardDescription>
           </div>
           <div className="flex flex-wrap gap-2">
