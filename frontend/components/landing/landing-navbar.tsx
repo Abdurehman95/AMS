@@ -109,7 +109,7 @@ export function LandingNavbar() {
             <SheetTrigger
               type="button"
               aria-label="Open navigation menu"
-              className="inline-flex size-10 items-center justify-center rounded-lg border border-[#DCE2EA] bg-white text-[#252B35] hover:bg-[#F3F5F8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0756A5] md:hidden"
+              className="inline-flex size-10 items-center justify-center rounded-[20px] border border-[#DCE2EA] bg-white text-[#252B35] hover:bg-[#F3F5F8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0756A5] md:hidden"
             >
               <Menu className="size-5" aria-hidden="true" />
             </SheetTrigger>
