@@ -60,6 +60,7 @@ public class LicenseAllocationService {
     private final AssetAssignmentRepository assignmentRepository;
     private final DepartmentService departmentService;
     private final SoftwareInstallationRepository installationRepository;
+    private final SoftwareComplianceService complianceService;
     private final AuditPublisher auditPublisher;
 
     public LicenseAllocationService(
@@ -70,6 +71,7 @@ public class LicenseAllocationService {
             AssetAssignmentRepository assignmentRepository,
             DepartmentService departmentService,
             SoftwareInstallationRepository installationRepository,
+            SoftwareComplianceService complianceService,
             AuditPublisher auditPublisher) {
         this.allocationRepository = allocationRepository;
         this.licenseRepository = licenseRepository;
@@ -78,6 +80,7 @@ public class LicenseAllocationService {
         this.assignmentRepository = assignmentRepository;
         this.departmentService = departmentService;
         this.installationRepository = installationRepository;
+        this.complianceService = complianceService;
         this.auditPublisher = auditPublisher;
     }
 
@@ -176,6 +179,10 @@ public class LicenseAllocationService {
             license.incrementAllocated();
             licenseRepository.saveAndFlush(license);
 
+            complianceService.recalculateForProduct(
+                    license.getSoftwareProduct().getId(),
+                    "Matched active license allocation #" + saved.getId());
+
             auditPublisher.publish("LICENSE_ALLOCATION", saved.getId(), "ALLOCATE_LICENSE",
                     Map.of("softwareLicenseId", license.getId(),
                             "targetType", request.allocationTargetType().name(),
@@ -209,12 +216,9 @@ public class LicenseAllocationService {
         license.decrementAllocated();
         licenseRepository.saveAndFlush(license);
 
-        List<SoftwareInstallation> linkedInstalls = installationRepository
-                .findByLicenseAllocationIdAndStatus(saved.getId(), InstallationStatus.INSTALLED);
-        for (SoftwareInstallation inst : linkedInstalls) {
-            inst.flagComplianceReview("Seat allocation #" + saved.getId() + " deallocated");
-            installationRepository.saveAndFlush(inst);
-        }
+        complianceService.recalculateAfterDeallocation(
+                saved,
+                "Seat allocation #" + saved.getId() + " deallocated");
 
         auditPublisher.publish("LICENSE_ALLOCATION", saved.getId(), "DEALLOCATE_LICENSE",
                 Map.of("softwareLicenseId", license.getId(),
