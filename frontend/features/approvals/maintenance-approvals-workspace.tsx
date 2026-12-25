@@ -57,6 +57,18 @@ export function MaintenanceApprovalsWorkspace() {
       (await maintenanceServiceClient.getRequest(inspectedRequestId)).data,
     enabled: inspectedRequestId > 0,
   });
+  const inspectionsQuery = useQuery({
+    queryKey: [
+      "dashboard",
+      "maintenance",
+      "request",
+      inspectedRequestId,
+      "inspections",
+    ],
+    queryFn: async () =>
+      (await maintenanceServiceClient.listInspections(inspectedRequestId)).data,
+    enabled: inspectedRequestId > 0,
+  });
   const diagnosesQuery = useQuery({
     queryKey: [
       "dashboard",
@@ -67,6 +79,30 @@ export function MaintenanceApprovalsWorkspace() {
     ],
     queryFn: async () =>
       (await maintenanceServiceClient.listDiagnoses(inspectedRequestId)).data,
+    enabled: inspectedRequestId > 0,
+  });
+  const workRecordsQuery = useQuery({
+    queryKey: [
+      "dashboard",
+      "maintenance",
+      "request",
+      inspectedRequestId,
+      "work-records",
+    ],
+    queryFn: async () =>
+      (await maintenanceServiceClient.listWorkRecords(inspectedRequestId)).data,
+    enabled: inspectedRequestId > 0,
+  });
+  const materialsQuery = useQuery({
+    queryKey: [
+      "dashboard",
+      "maintenance",
+      "request",
+      inspectedRequestId,
+      "materials",
+    ],
+    queryFn: async () =>
+      (await maintenanceServiceClient.listMaterials(inspectedRequestId)).data,
     enabled: inspectedRequestId > 0,
   });
 
@@ -125,25 +161,42 @@ export function MaintenanceApprovalsWorkspace() {
   const columns: readonly DataTableColumn<MaintenanceApproval>[] = [
     {
       key: "id",
-      header: "Approval & Order",
+      header: "Asset & Ticket",
       cell: (row) => (
-        <div>
-          <p className="font-mono text-xs font-semibold">
-            Approval #{row.id} · Request #{row.maintenanceRequestId}
+        <div className="space-y-0.5 text-xs">
+          <p className="font-mono font-semibold text-[#0756A5]">
+            {row.requestReference ?? `Request #${row.maintenanceRequestId}`}
+            {row.assetTagSnapshot ? ` · ${row.assetTagSnapshot}` : ""}
           </p>
-          <p className="font-mono text-[11px] text-muted-foreground">
-            Submitted by: {row.requestedBySubjectId}
+          <p className="max-w-xs truncate text-foreground">
+            {row.problemDescription ?? `Approval #${row.id}`}
           </p>
+          <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+            {row.priority ? <WorkflowStatusBadge status={row.priority} /> : null}
+            <span className="font-mono text-[11px] text-muted-foreground">
+              Approval #{row.id}
+            </span>
+          </div>
         </div>
       ),
     },
     {
       key: "remarks",
-      header: "Submission Remarks",
+      header: "Diagnosis, Recommendation & Cost",
       cell: (row) => (
-        <div className="text-xs">
-          <p>{row.approvalRemarks ?? "No submission remarks"}</p>
+        <div className="max-w-sm space-y-1 text-xs">
+          <p className="font-medium text-foreground">
+            {row.faultDescription ?? row.approvalRemarks ?? "No diagnosis summary"}
+          </p>
+          {row.recommendedAction ? (
+            <p className="text-muted-foreground">
+              Recommended: {row.recommendedAction}
+            </p>
+          ) : null}
           <p className="text-muted-foreground">
+            {row.totalMaterialCost != null && row.totalMaterialCost > 0
+              ? `Recorded material cost: ${row.totalMaterialCost.toLocaleString()} · `
+              : ""}
             Requested {new Date(row.requestedAt).toLocaleString()}
           </p>
         </div>
@@ -236,6 +289,8 @@ export function MaintenanceApprovalsWorkspace() {
     },
   ];
 
+  const pendingCount = pendingQuery.data?.totalElements ?? 0;
+
   return (
     <div className="space-y-6">
       {errorMsg ? (
@@ -246,13 +301,21 @@ export function MaintenanceApprovalsWorkspace() {
         />
       ) : null}
 
+      {pendingCount > 0 ? (
+        <FeedbackBanner
+          tone="warning"
+          title={`${pendingCount} major repair approval${pendingCount === 1 ? "" : "s"} awaiting your decision`}
+          description="Workshop Technicians automatically routed these major repairs here after completing diagnosis. Review the asset, fault diagnosis, recommended repair, cost, and evidence below before approving or rejecting."
+        />
+      ) : null}
+
       <Card>
         <CardHeader>
           <CardTitle className="text-base">
-            Pending Major Maintenance Approvals ({pendingQuery.data?.totalElements ?? 0})
+            Pending Major Maintenance Approvals ({pendingCount})
           </CardTitle>
           <CardDescription>
-            `PATCH /api/v1/maintenance/approvals/&#123;id&#125;/approve|reject`. Inspect underlying diagnosis findings before approving.
+            Major repairs flagged during technician diagnosis appear here automatically. Remarks are required when rejecting.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -266,7 +329,7 @@ export function MaintenanceApprovalsWorkspace() {
             }
             onRetry={() => void pendingQuery.refetch()}
             emptyTitle="No pending major maintenance approvals"
-            emptyDescription="Major repair approvals appear here after an Asset Officer assigns a Workshop Technician and the order is submitted for Manager Approval from the Work Order detail workflow."
+            emptyDescription="Major repair approvals appear here automatically when a Workshop Technician records a diagnosis marked as major repair required."
           />
           <Pagination
             page={page}
@@ -297,7 +360,7 @@ export function MaintenanceApprovalsWorkspace() {
               </div>
               {reqDetailQuery.data ? (
                 <Link
-                  href={`/maintenance/${reqDetailQuery.data.id}`}
+                  href={`/maintenance/orders/${reqDetailQuery.data.id}`}
                   className="text-xs font-medium text-primary hover:underline"
                 >
                   Open Work Order
@@ -305,24 +368,102 @@ export function MaintenanceApprovalsWorkspace() {
               ) : null}
             </div>
           </CardHeader>
-          <CardContent className="space-y-2 text-xs">
-            {(diagnosesQuery.data ?? []).length === 0 ? (
-              <p className="text-muted-foreground">
-                No fault diagnoses recorded yet on this request.
-              </p>
-            ) : (
-              diagnosesQuery.data?.map((d) => (
-                <div key={d.id} className="rounded-lg border p-3">
-                  <p className="font-semibold text-foreground">
-                    Fault: {d.faultDescription}
-                  </p>
-                  <p className="mt-1 text-muted-foreground">
-                    Root cause: {d.rootCause ?? "—"} · Recommended:{" "}
-                    {d.recommendedAction ?? "—"}
-                  </p>
-                </div>
-              ))
-            )}
+          <CardContent className="space-y-4 text-xs">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="rounded-lg border p-3">
+                <p className="text-muted-foreground">Asset</p>
+                <p className="mt-1 font-mono font-semibold">
+                  {selectedApproval.assetTagSnapshot ?? reqDetailQuery.data?.assetTagSnapshot ?? "—"}
+                </p>
+              </div>
+              <div className="rounded-lg border p-3">
+                <p className="text-muted-foreground">Priority</p>
+                <p className="mt-1 font-semibold">
+                  {selectedApproval.priority ?? reqDetailQuery.data?.priority ?? "—"}
+                </p>
+              </div>
+              <div className="rounded-lg border p-3">
+                <p className="text-muted-foreground">Submitted By</p>
+                <p className="mt-1 break-all font-mono">
+                  {selectedApproval.requestedBySubjectId}
+                </p>
+              </div>
+              <div className="rounded-lg border p-3">
+                <p className="text-muted-foreground">Recorded Material / Labor Cost</p>
+                <p className="mt-1 font-mono font-semibold">
+                  {(
+                    (selectedApproval.totalMaterialCost ??
+                      reqDetailQuery.data?.totalMaterialCost ??
+                      0) +
+                    (workRecordsQuery.data ?? []).reduce(
+                      (sum, w) => sum + (w.laborCost ?? 0),
+                      0,
+                    )
+                  ).toLocaleString()}
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <p className="font-semibold text-foreground">Diagnosis &amp; Recommended Repair</p>
+              {(diagnosesQuery.data ?? []).length === 0 ? (
+                <p className="text-muted-foreground">
+                  No fault diagnoses recorded yet on this request.
+                </p>
+              ) : (
+                diagnosesQuery.data?.map((d) => (
+                  <div key={d.id} className="rounded-lg border p-3">
+                    <p className="font-semibold text-foreground">
+                      Fault: {d.faultDescription}
+                    </p>
+                    <p className="mt-1 text-muted-foreground">
+                      Root cause: {d.rootCause ?? "—"} · Recommended:{" "}
+                      {d.recommendedAction ?? "—"}
+                    </p>
+                  </div>
+                ))
+              )}
+            </div>
+
+            <div className="space-y-2">
+              <p className="font-semibold text-foreground">Supporting Inspection Evidence</p>
+              {(inspectionsQuery.data ?? []).length === 0 ? (
+                <p className="text-muted-foreground">
+                  No inspection records attached yet.
+                </p>
+              ) : (
+                inspectionsQuery.data?.map((insp) => (
+                  <div key={insp.id} className="rounded-lg border p-3">
+                    <p className="font-medium text-foreground">{insp.findings}</p>
+                    <p className="mt-1 text-muted-foreground">
+                      {insp.conditionAssessment
+                        ? `Condition: ${insp.conditionAssessment} · `
+                        : ""}
+                      {insp.recommendation ?? "No recommendation"}
+                    </p>
+                  </div>
+                ))
+              )}
+            </div>
+
+            {(materialsQuery.data ?? []).length > 0 ? (
+              <div className="space-y-2">
+                <p className="font-semibold text-foreground">Materials / Spare Parts</p>
+                {materialsQuery.data?.map((m) => (
+                  <div key={m.id} className="flex flex-wrap justify-between gap-2 rounded-lg border p-3">
+                    <span>
+                      {m.partCode} — {m.partName}
+                    </span>
+                    <span className="font-mono">
+                      {m.quantityUsed} {m.unitOfMeasure}
+                      {m.unitCostAtUsage != null
+                        ? ` · ${(m.quantityUsed * m.unitCostAtUsage).toLocaleString()}`
+                        : ""}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : null}
           </CardContent>
         </Card>
       ) : null}
