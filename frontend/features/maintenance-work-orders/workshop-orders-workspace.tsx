@@ -55,6 +55,8 @@ const STATUSES: readonly MaintenanceStatus[] = [
   "APPROVED",
   "APPROVAL_REJECTED",
   "IN_PROGRESS",
+  "READY_FOR_COLLECTION",
+  "CLOSED",
   "COMPLETED",
   "CANCELLED",
 ];
