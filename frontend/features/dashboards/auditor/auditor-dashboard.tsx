@@ -58,7 +58,6 @@ import { DepartmentAssetSummaryWidget } from "@/widgets/asset-summary";
 import { DistributionChartWidget } from "@/widgets/charts";
 import {
   DashboardSectionHeading,
-  QuickActionsPanel,
   StatsOverviewGrid,
   type DashboardStatItem,
 } from "@/widgets/dashboard-stats";
@@ -537,38 +536,6 @@ export function AuditorDashboard() {
           </CardContent>
         </Card>
       </div>
-
-      <QuickActionsPanel
-        title="Read-Only Audit Workspaces"
-        description="Navigate across read-only asset accountability, operational histories, and compliance reports."
-        actions={[
-          {
-            id: "qa-aud-assets",
-            label: "Asset Register & Lifecycle",
-            description: "Inspect read-only register and asset lifecycle reports",
-            href: "/auditor/assets",
-          },
-          {
-            id: "qa-aud-histories",
-            label: "Operational Histories",
-            description: "Review assignment, transfer, disposal, and maintenance trails",
-            href: "/auditor/histories",
-          },
-          {
-            id: "qa-aud-reports",
-            label: "Compliance Reports & Audit Trail",
-            description: "Run inventory/condition/disposal reports and audit queries",
-            href: "/auditor/reports",
-          },
-        ]}
-        unavailableActions={[
-          {
-            id: "ua-aud-export",
-            label: "PDF / CSV File Download",
-            note: "Reporting Service returns JSON tables; no file export endpoint exists",
-          },
-        ]}
-      />
     </div>
   );
 }
