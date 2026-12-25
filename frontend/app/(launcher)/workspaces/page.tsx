@@ -1,28 +1,14 @@
 import { redirect } from "next/navigation";
-import { ModuleLauncher } from "@/features/workspace-launcher/module-launcher";
+import { getDefaultDashboardRoute } from "@/features/authentication/utils/roles";
 import { requireAuthenticatedSession } from "@/services/auth-service/session";
-import { PageContainer, PageHeader } from "@/shared/layouts";
 
 export default async function WorkspacesPage() {
   const session = await requireAuthenticatedSession();
+  const dashboardRoute = getDefaultDashboardRoute(session.user.roles);
 
-  if (session.user.roles.length === 0) {
+  if (!dashboardRoute) {
     redirect("/unauthorized?reason=no_role");
   }
 
-  const displayName =
-    session.user.name ?? session.user.username ?? "Asset-ERP User";
-
-  return (
-    <PageContainer>
-      <PageHeader
-        title="IT Asset Management System — Module Launcher"
-        description="Welcome to the IT Asset Management System. Select an authorized workspace for IT hardware, software licenses, maintenance, approvals, or audit oversight."
-      />
-      <ModuleLauncher
-        initialRoles={session.user.roles}
-        displayName={displayName}
-      />
-    </PageContainer>
-  );
+  redirect(dashboardRoute);
 }

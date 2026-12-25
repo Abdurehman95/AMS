@@ -172,12 +172,6 @@ export function getDefaultDashboardRoute(
     return null;
   }
 
-  // System Administrators land directly on the Module Launcher page so they
-  // can select any workspace card, while direct /admin routing remains intact.
-  if (userRoles.includes("SYSTEM_ADMIN")) {
-    return "/workspaces";
-  }
-
   for (const priorityRole of ROLE_LANDING_PRIORITY) {
     if (userRoles.includes(priorityRole)) {
       return ROLE_DASHBOARD_ROUTES[priorityRole];
