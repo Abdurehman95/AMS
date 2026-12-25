@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useQuery } from "@tanstack/react-query";
 import { ArrowRight } from "lucide-react";
 import {
   Card,
@@ -24,6 +25,7 @@ import type {
 } from "@/entities/asset/model/asset.types";
 import { useAuth } from "@/features/authentication/hooks/use-auth";
 import { formatQueryError } from "@/features/dashboards/shared/format-error";
+import { itamOpsServiceClient } from "@/services/itam-ops-service";
 import {
   DataTable,
   type DataTableColumn,
@@ -78,6 +80,7 @@ export function AssetRegisterTable({
     "ALL" | AssetCondition
   >("ALL");
   const [categoryFilter, setCategoryFilter] = useState<string>("ALL");
+  const [modelFilter, setModelFilter] = useState<string>("ALL");
   const [departmentFilter, setDepartmentFilter] = useState<string>("ALL");
   const { page, size: pageSize, setPage, setSize: setPageSize } = usePagination(10);
 
@@ -92,6 +95,7 @@ export function AssetRegisterTable({
       status: statusFilter === "ALL" ? undefined : statusFilter,
       condition: conditionFilter === "ALL" ? undefined : conditionFilter,
       categoryId: categoryFilter === "ALL" ? undefined : Number(categoryFilter),
+      hardwareModelId: modelFilter === "ALL" ? undefined : Number(modelFilter),
       page,
       size: pageSize,
     },
@@ -99,6 +103,21 @@ export function AssetRegisterTable({
   );
 
   const categoriesQuery = useCategoriesQuery({ page: 0, size: 100 });
+  const hardwareModelsQuery = useQuery({
+    queryKey: ["itam-ops", "hardware-models", "register-filter"],
+    enabled: !custodianScoped,
+    queryFn: async () => {
+      try {
+        const res = await itamOpsServiceClient.listHardwareModels({
+          page: 0,
+          size: 100,
+        });
+        return res.data;
+      } catch {
+        return null;
+      }
+    },
+  });
   const departmentsQuery = useDepartmentsQuery(
     { page: 0, size: 100 },
     !custodianScoped,
@@ -117,12 +136,22 @@ export function AssetRegisterTable({
     },
     {
       key: "name",
-      header: "Asset & Spec",
+      header: "Asset & Model",
       cell: (row) => (
         <div>
           <p className="font-medium">{row.name}</p>
           <p className="text-xs text-muted-foreground">
-            {row.location ?? "No location"}
+            {row.hardwareModelName ? (
+              <span className="font-medium text-[#0756A5]">
+                {row.manufacturer ? `${row.manufacturer} ` : ""}
+                {row.hardwareModelName} ({row.hardwareModelCode})
+              </span>
+            ) : (
+              <span className="text-[#9A4802]">Unlinked model</span>
+            )}
+          </p>
+          <p className="text-[11px] text-muted-foreground">
+            {row.locationName ?? row.location ?? "No location"}
             {row.serialNumber ? ` · S/N ${row.serialNumber}` : ""}
           </p>
         </div>
@@ -256,6 +285,39 @@ export function AssetRegisterTable({
               ))}
             </SelectContent>
           </Select>
+          {!custodianScoped ? (
+            <Select
+              value={modelFilter}
+              onValueChange={(val) => {
+                if (val) {
+                  setModelFilter(val);
+                  setPage(0);
+                }
+              }}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="All Hardware Models">
+                  {(val: string | null) => {
+                    if (!val || val === "ALL") return "All Hardware Models";
+                    const match = (
+                      hardwareModelsQuery.data?.content ?? []
+                    ).find((m) => String(m.id) === val);
+                    return match
+                      ? `${match.manufacturer} ${match.modelName} (${match.modelCode})`
+                      : "All Hardware Models";
+                  }}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">All Hardware Models</SelectItem>
+                {(hardwareModelsQuery.data?.content ?? []).map((m) => (
+                  <SelectItem key={m.id} value={String(m.id)}>
+                    {m.manufacturer} {m.modelName} ({m.modelCode})
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          ) : null}
           {!custodianScoped ? (
             <Select
               value={departmentFilter}
