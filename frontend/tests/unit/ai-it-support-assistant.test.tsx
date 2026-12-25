@@ -194,7 +194,7 @@ describe("AI IT Support Assistant (live backend integration)", () => {
       await screen.findByRole("button", { name: "Create Maintenance Request" }),
     );
     fireEvent.click(
-      await screen.findByRole("button", { name: "Submit Maintenance Request" }),
+      await screen.findByRole("button", { name: "Submit Request" }),
     );
 
     await waitFor(() => {

@@ -380,7 +380,7 @@ describe("P3 seven role-specific dashboards (data, empty, and error states)", ()
     expect(screen.getByText("MNT-APR-51")).toBeInTheDocument();
     expect(screen.getByText("MNT-2026-41")).toBeInTheDocument();
     expect(
-      screen.getAllByText(/\/api\/v1\/employees/i).length,
+      screen.getAllByText(/Registered assets and employees/i).length,
     ).toBeGreaterThanOrEqual(1);
 
     // Interactive chart legend filter toggles active filter chip cleanly

@@ -780,7 +780,7 @@ describe("P0 System Administration Workspace", () => {
       target: { value: "Fuser roller jams on every page" },
     });
     fireEvent.click(
-      screen.getByRole("button", { name: /Submit Maintenance Request/i }),
+      screen.getByRole("button", { name: /Submit Request/i }),
     );
 
     await waitFor(() => {
