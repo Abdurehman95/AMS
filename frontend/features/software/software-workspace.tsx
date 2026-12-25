@@ -10,7 +10,6 @@ import {
   Plus,
   RefreshCw,
   RotateCcw,
-  Trash2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -61,7 +60,6 @@ import { StatusBadge } from "@/shared/components/data-display/status-badge";
 import { FeedbackBanner } from "@/shared/components/feedback/feedback-banner";
 import { FormField } from "@/shared/components/forms/form-field";
 import { SearchInput } from "@/shared/components/forms/search-input";
-import { ConfirmationDialog } from "@/shared/components/overlays/confirmation-dialog";
 import { Pagination, usePagination } from "@/shared/components/pagination";
 import {
   useAssetReturnsQuery,
@@ -128,6 +126,8 @@ function complianceTone(status: InstallationComplianceStatus) {
       return "success" as const;
     case "REVIEW_REQUIRED":
       return "warning" as const;
+    case "NON_COMPLIANT":
+      return "danger" as const;
     case "REMOVED":
       return "neutral" as const;
   }
@@ -145,8 +145,6 @@ export function SoftwareWorkspace({ mode }: SoftwareWorkspaceProps) {
     isOfficer && hasUserPermission(user, "SOFTWARE_LICENSE_MANAGE");
   const canAllocate =
     isOfficer && hasUserPermission(user, "SOFTWARE_ALLOCATE");
-  const canManageInstalls =
-    isOfficer && hasUserPermission(user, "SOFTWARE_INSTALL_MANAGE");
   const canSubmitRenewal =
     isOfficer && hasUserPermission(user, "SOFTWARE_RENEWAL_MANAGE");
   const canConfirmReturn =
@@ -219,17 +217,15 @@ export function SoftwareWorkspace({ mode }: SoftwareWorkspaceProps) {
     page: allocsPag.page,
     size: allocsPag.size,
   });
-  const activeAllocOptionsQuery = useLicenseAllocationsQuery({
-    status: "ACTIVE",
-    page: 0,
-    size: 100,
-  });
-  const installationsQuery = useSoftwareInstallationsQuery({
-    complianceStatus:
-      installComplianceFilter === "ALL" ? undefined : installComplianceFilter,
-    page: installsPag.page,
-    size: installsPag.size,
-  });
+  const installationsQuery = useSoftwareInstallationsQuery(
+    {
+      complianceStatus:
+        installComplianceFilter === "ALL" ? undefined : installComplianceFilter,
+      page: installsPag.page,
+      size: installsPag.size,
+    },
+    !isOfficer,
+  );
   const renewalsQuery = useLicenseRenewalsQuery({
     status: renewalStatusFilter === "ALL" ? undefined : renewalStatusFilter,
     page: renewalsPag.page,
@@ -282,14 +278,6 @@ export function SoftwareWorkspace({ mode }: SoftwareWorkspaceProps) {
   const [deallocReason, setDeallocReason] = useState<Record<number, string>>({});
   const [savingAlloc, setSavingAlloc] = useState(false);
 
-  // Forms: Installation
-  const [instAssetId, setInstAssetId] = useState("");
-  const [instProductId, setInstProductId] = useState("");
-  const [instAllocationId, setInstAllocationId] = useState("NONE");
-  const [instVersion, setInstVersion] = useState("");
-  const [instNotes, setInstNotes] = useState("");
-  const [savingInst, setSavingInst] = useState(false);
-
   // Forms: Renewal
   const [renCode, setRenCode] = useState("");
   const [renLicenseId, setRenLicenseId] = useState("");
@@ -305,7 +293,6 @@ export function SoftwareWorkspace({ mode }: SoftwareWorkspaceProps) {
   const softwareCategories = categoriesQuery.data?.content ?? [];
   const productOptions = productOptionsQuery.data?.content ?? [];
   const licenseOptions = licenseOptionsQuery.data?.content ?? [];
-  const activeAllocOptions = activeAllocOptionsQuery.data?.content ?? [];
   const employeeOptions = employeesQuery.data?.content ?? [];
   const eligibleAssets = (assetsQuery.data?.content ?? []).filter(
     (a) => a.status !== "DISPOSED" && a.status !== "PENDING_DISPOSAL",
@@ -341,20 +328,35 @@ export function SoftwareWorkspace({ mode }: SoftwareWorkspaceProps) {
         icon: <CheckCircle2 className="size-4" aria-hidden="true" />,
         accent: "primary",
       },
-      {
-        id: "sw-installs-returns",
-        title: "Installations & Returns",
-        value: summary?.activeInstallations ?? 0,
-        description: `${summary?.reviewRequiredInstallations ?? 0} review needed · ${summary?.pendingAssetReturns ?? 0} pending returns`,
-        icon: <AlertTriangle className="size-4" aria-hidden="true" />,
-        accent:
-          (summary?.reviewRequiredInstallations ?? 0) > 0 ||
-          (summary?.pendingAssetReturns ?? 0) > 0
-            ? "orange"
-            : "primary",
-      },
+      isOfficer
+        ? {
+            id: "sw-renewals-returns",
+            title: "Renewals & Returns",
+            value:
+              (summary?.pendingRenewals ?? 0) +
+              (summary?.pendingAssetReturns ?? 0),
+            description: `${summary?.pendingRenewals ?? 0} pending renewals · ${summary?.pendingAssetReturns ?? 0} pending returns`,
+            icon: <AlertTriangle className="size-4" aria-hidden="true" />,
+            accent:
+              (summary?.pendingRenewals ?? 0) > 0 ||
+              (summary?.pendingAssetReturns ?? 0) > 0
+                ? "orange"
+                : "primary",
+          }
+        : {
+            id: "sw-installs-returns",
+            title: "Installations & Returns",
+            value: summary?.activeInstallations ?? 0,
+            description: `${summary?.reviewRequiredInstallations ?? 0} review needed · ${summary?.pendingAssetReturns ?? 0} pending returns`,
+            icon: <AlertTriangle className="size-4" aria-hidden="true" />,
+            accent:
+              (summary?.reviewRequiredInstallations ?? 0) > 0 ||
+              (summary?.pendingAssetReturns ?? 0) > 0
+                ? "orange"
+                : "primary",
+          },
     ],
-    [summary],
+    [isOfficer, summary],
   );
 
   const invalidateAllSoftware = async () => {
@@ -512,59 +514,31 @@ export function SoftwareWorkspace({ mode }: SoftwareWorkspaceProps) {
     }
   };
 
-  const handleRecordInstallation = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!instAssetId || !instProductId) {
-      setErrorMsg("Select both a hardware asset and a software product.");
-      return;
-    }
+  const handleReconcileInstallation = async (inst: SoftwareInstallation) => {
     setErrorMsg(null);
-    setSavingInst(true);
     try {
-      const res = await softwareServiceClient.recordInstallation({
-        assetId: Number(instAssetId),
-        softwareProductId: Number(instProductId),
-        licenseAllocationId:
-          instAllocationId !== "NONE" ? Number(instAllocationId) : undefined,
-        installedVersion: instVersion.trim() || undefined,
-        notes: instNotes.trim() || undefined,
+      const res = await softwareServiceClient.reconcileInstallation(inst.id, {
+        notes: "Compliance re-evaluated by Asset Officer",
       });
-      setInstVersion("");
-      setInstNotes("");
-      setInstAllocationId("NONE");
       notify({
         tone:
-          res.data.complianceStatus === "REVIEW_REQUIRED" ? "warning" : "success",
-        title: "Installation recorded",
-        description: `Compliance status: ${res.data.complianceStatus.replaceAll("_", " ")}.`,
+          res.data.complianceStatus === "COMPLIANT"
+            ? "success"
+            : res.data.complianceStatus === "NON_COMPLIANT"
+              ? "destructive"
+              : "warning",
+        title: "Compliance re-evaluated",
+        description: `${inst.productName} on ${inst.assetTag} is now ${res.data.complianceStatus.replaceAll("_", " ")}.`,
       });
       await invalidateAllSoftware();
     } catch (err) {
       const msg = resolveErrorMessage(err);
       setErrorMsg(msg);
-      notify({ tone: "destructive", title: "Installation failed", description: msg });
-    } finally {
-      setSavingInst(false);
-    }
-  };
-
-  const handleRemoveInstallation = async (inst: SoftwareInstallation) => {
-    setErrorMsg(null);
-    try {
-      await softwareServiceClient.removeInstallation(
-        inst.id,
-        "Removed via Asset-ERP software console",
-      );
       notify({
-        tone: "info",
-        title: "Installation marked REMOVED",
-        description: `${inst.productName} uninstalled from ${inst.assetTag}.`,
+        tone: "destructive",
+        title: "Compliance check failed",
+        description: msg,
       });
-      await invalidateAllSoftware();
-    } catch (err) {
-      const msg = resolveErrorMessage(err);
-      setErrorMsg(msg);
-      notify({ tone: "destructive", title: "Removal failed", description: msg });
     }
   };
 
@@ -876,20 +850,16 @@ export function SoftwareWorkspace({ mode }: SoftwareWorkspaceProps) {
       key: "actions",
       header: "Status / Action",
       cell: (r) =>
-        canManageInstalls && r.status === "INSTALLED" ? (
-          <ConfirmationDialog
-            title={`Remove ${r.productName} from ${r.assetTag}?`}
-            description="Marks the manual installation record as REMOVED while preserving installation audit history."
-            confirmLabel="Mark Removed"
-            destructive
-            onConfirm={() => void handleRemoveInstallation(r)}
-            trigger={
-              <Button type="button" size="xs" variant="outline">
-                <Trash2 className="size-3" aria-hidden="true" />
-                <span>Remove</span>
-              </Button>
-            }
-          />
+        canManageLicenses && r.status === "INSTALLED" ? (
+          <Button
+            type="button"
+            size="xs"
+            variant="outline"
+            onClick={() => void handleReconcileInstallation(r)}
+          >
+            <RefreshCw className="size-3" aria-hidden="true" />
+            <span>Re-check</span>
+          </Button>
         ) : (
           <StatusBadge label={r.status} tone="neutral" />
         ),
@@ -1077,7 +1047,9 @@ export function SoftwareWorkspace({ mode }: SoftwareWorkspaceProps) {
           <TabsTrigger value="licenses">Licenses & Expirations</TabsTrigger>
           <TabsTrigger value="products">Software Products</TabsTrigger>
           <TabsTrigger value="allocations">Seat Allocations</TabsTrigger>
-          <TabsTrigger value="installations">Installations</TabsTrigger>
+          {!isOfficer ? (
+            <TabsTrigger value="installations">Installations</TabsTrigger>
+          ) : null}
           <TabsTrigger value="renewals">Renewals</TabsTrigger>
           <TabsTrigger value="returns">Asset Returns</TabsTrigger>
         </TabsList>
@@ -1616,156 +1588,54 @@ export function SoftwareWorkspace({ mode }: SoftwareWorkspaceProps) {
           </Card>
         </TabsContent>
 
-        <TabsContent value="installations" className="space-y-4">
-          {canManageInstalls ? (
+        {!isOfficer ? (
+          <TabsContent value="installations" className="space-y-4">
             <Card>
-              <CardHeader>
-                <CardTitle className="text-base">
-                  Record Software Installation on Hardware
-                </CardTitle>
-                <CardDescription>
-                  Tracks manual software deployment on IT hardware assets. Unlinked commercial software is flagged `REVIEW REQUIRED` for compliance verification.
-                </CardDescription>
+              <CardHeader className="gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <CardTitle className="text-base">Software Installations</CardTitle>
+                <Select
+                  value={installComplianceFilter}
+                  onValueChange={(v) => {
+                    if (v) {
+                      setInstallComplianceFilter(v as "ALL" | InstallationComplianceStatus);
+                      installsPag.setPage(0);
+                    }
+                  }}
+                >
+                  <SelectTrigger className="w-48">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="ALL">All Compliance States</SelectItem>
+                    <SelectItem value="COMPLIANT">COMPLIANT</SelectItem>
+                    <SelectItem value="REVIEW_REQUIRED">REVIEW_REQUIRED</SelectItem>
+                    <SelectItem value="NON_COMPLIANT">NON_COMPLIANT</SelectItem>
+                    <SelectItem value="REMOVED">REMOVED</SelectItem>
+                  </SelectContent>
+                </Select>
               </CardHeader>
-              <CardContent>
-                <form onSubmit={handleRecordInstallation} className="grid gap-3 md:grid-cols-4">
-                  <FormField htmlFor="inst-asset" label="Hardware Asset" required>
-                    <Select value={instAssetId} onValueChange={(v) => v && setInstAssetId(v)}>
-                      <SelectTrigger id="inst-asset">
-                        <SelectValue placeholder="Select device">
-                          {(val) => {
-                            const found = eligibleAssets.find(
-                              (a) => String(a.id) === String(val),
-                            );
-                            return found ? `${found.assetTag} — ${found.name}` : "Select device";
-                          }}
-                        </SelectValue>
-                      </SelectTrigger>
-                      <SelectContent>
-                        {eligibleAssets.map((a) => (
-                          <SelectItem key={a.id} value={String(a.id)}>
-                            {a.assetTag} — {a.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </FormField>
-                  <FormField htmlFor="inst-prod" label="Software Product" required>
-                    <Select value={instProductId} onValueChange={(v) => v && setInstProductId(v)}>
-                      <SelectTrigger id="inst-prod">
-                        <SelectValue placeholder="Select product">
-                          {(val) => {
-                            const found = productOptions.find(
-                              (p) => String(p.id) === String(val),
-                            );
-                            return found ? `${found.productCode} — ${found.name}` : "Select product";
-                          }}
-                        </SelectValue>
-                      </SelectTrigger>
-                      <SelectContent>
-                        {productOptions.map((p) => (
-                          <SelectItem key={p.id} value={String(p.id)}>
-                            {p.productCode} — {p.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </FormField>
-                  <FormField htmlFor="inst-alloc" label="Linked Allocation (Optional)">
-                    <Select value={instAllocationId} onValueChange={(v) => v && setInstAllocationId(v)}>
-                      <SelectTrigger id="inst-alloc">
-                        <SelectValue>
-                          {(val) => {
-                            if (val === "NONE") return "Unlinked (Flags Review)";
-                            const found = activeAllocOptions.find(
-                              (al) => String(al.id) === String(val),
-                            );
-                            return found
-                              ? `#${found.id} ${found.licenseCode}`
-                              : "Unlinked (Flags Review)";
-                          }}
-                        </SelectValue>
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="NONE">Unlinked (Flags Review)</SelectItem>
-                        {activeAllocOptions.map((al) => (
-                          <SelectItem key={al.id} value={String(al.id)}>
-                            #{al.id} {al.licenseCode} ({al.employeeName ?? al.assetTag})
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </FormField>
-                  <FormField htmlFor="inst-ver" label="Installed Version">
-                    <Input
-                      id="inst-ver"
-                      value={instVersion}
-                      onChange={(e) => setInstVersion(e.target.value)}
-                      placeholder="e.g. 26.01"
-                    />
-                  </FormField>
-                  <FormField htmlFor="inst-notes" label="Notes" className="md:col-span-3">
-                    <Input
-                      id="inst-notes"
-                      value={instNotes}
-                      onChange={(e) => setInstNotes(e.target.value)}
-                      placeholder="Installation verification or ticket reference"
-                    />
-                  </FormField>
-                  <div className="flex items-end">
-                    <Button type="submit" disabled={savingInst} className="w-full">
-                      {savingInst ? "Recording..." : "Record Installation"}
-                    </Button>
-                  </div>
-                </form>
+              <CardContent className="space-y-4">
+                <DataTable
+                  columns={installationCols}
+                  data={installationsQuery.data?.content ?? []}
+                  rowKey={(r) => String(r.id)}
+                  isLoading={installationsQuery.isLoading}
+                  emptyTitle="No software installations recorded"
+                  emptyDescription="Software installation records logged by Workshop Technicians appear here."
+                />
+                <Pagination
+                  page={installsPag.page}
+                  pageSize={installsPag.size}
+                  totalPages={installationsQuery.data?.totalPages ?? 0}
+                  totalElements={installationsQuery.data?.totalElements ?? 0}
+                  onPageChange={installsPag.setPage}
+                  onPageSizeChange={installsPag.setSize}
+                  itemLabel="installations"
+                />
               </CardContent>
             </Card>
-          ) : null}
-
-          <Card>
-            <CardHeader className="gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <CardTitle className="text-base">Software Installations</CardTitle>
-              <Select
-                value={installComplianceFilter}
-                onValueChange={(v) => {
-                  if (v) {
-                    setInstallComplianceFilter(v as "ALL" | InstallationComplianceStatus);
-                    installsPag.setPage(0);
-                  }
-                }}
-              >
-                <SelectTrigger className="w-48">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="ALL">All Compliance States</SelectItem>
-                  <SelectItem value="COMPLIANT">COMPLIANT</SelectItem>
-                  <SelectItem value="REVIEW_REQUIRED">REVIEW_REQUIRED</SelectItem>
-                  <SelectItem value="REMOVED">REMOVED</SelectItem>
-                </SelectContent>
-              </Select>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <DataTable
-                columns={installationCols}
-                data={installationsQuery.data?.content ?? []}
-                rowKey={(r) => String(r.id)}
-                isLoading={installationsQuery.isLoading}
-                emptyTitle="No software installations recorded"
-                emptyDescription="Manual installation records linked to hardware assets appear here."
-              />
-              <Pagination
-                page={installsPag.page}
-                pageSize={installsPag.size}
-                totalPages={installationsQuery.data?.totalPages ?? 0}
-                totalElements={installationsQuery.data?.totalElements ?? 0}
-                onPageChange={installsPag.setPage}
-                onPageSizeChange={installsPag.setSize}
-                itemLabel="installations"
-              />
-            </CardContent>
-          </Card>
-        </TabsContent>
+          </TabsContent>
+        ) : null}
 
         <TabsContent value="renewals" className="space-y-4">
           {canSubmitRenewal ? (
