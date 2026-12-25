@@ -55,11 +55,11 @@ describe("Keycloak role extraction, RBAC matrix, and security guards", () => {
     expect(getDefaultDashboardRoute([])).toBeNull();
   });
 
-  it("maps SYSTEM_ADMIN directly to /workspaces module launcher and other roles to their dashboards", () => {
-    expect(getDefaultDashboardRoute(["SYSTEM_ADMIN"])).toBe("/workspaces");
+  it("maps every role directly to its role-based dashboard route", () => {
+    expect(getDefaultDashboardRoute(["SYSTEM_ADMIN"])).toBe("/admin");
     for (const role of APPLICATION_ROLES) {
       expect(getDefaultDashboardRoute([role])).toBe(
-        role === "SYSTEM_ADMIN" ? "/workspaces" : ROLE_DASHBOARD_ROUTES[role],
+        ROLE_DASHBOARD_ROUTES[role],
       );
     }
 

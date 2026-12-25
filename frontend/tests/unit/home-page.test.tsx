@@ -121,7 +121,7 @@ describe("ITAM Root Page (/) & Public Landing Experience", () => {
     }
   });
 
-  it("redirects SYSTEM_ADMIN directly to /workspaces module launcher and other roles to their workspaces", async () => {
+  it("redirects every role directly to its role-based dashboard", async () => {
     for (const role of APPLICATION_ROLES) {
       vi.spyOn(sessionModule, "getServerSession").mockResolvedValue({
         user: {
@@ -134,8 +134,7 @@ describe("ITAM Root Page (/) & Public Landing Experience", () => {
         expires: "2099-01-01T00:00:00.000Z",
       });
 
-      const expected =
-        role === "SYSTEM_ADMIN" ? "/workspaces" : ROLE_DASHBOARD_ROUTES[role];
+      const expected = ROLE_DASHBOARD_ROUTES[role];
       await expect(LandingRedirector()).rejects.toThrow(
         `NEXT_REDIRECT:${expected}`,
       );
