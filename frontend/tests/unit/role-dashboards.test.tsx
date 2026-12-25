@@ -475,7 +475,7 @@ describe("P3 seven role-specific dashboards (data, empty, and error states)", ()
     );
 
     await waitFor(() => {
-      expect(screen.getByText("Maintenance Request #41")).toBeInTheDocument();
+      expect(screen.getByText("Request #41")).toBeInTheDocument();
     });
     expect(screen.getByText(/AST-100 \(ICT → FIN\)/)).toBeInTheDocument();
   });
