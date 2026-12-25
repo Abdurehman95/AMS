@@ -2,8 +2,10 @@ import type { MaintenanceApproval } from "@/entities/approval/model/approval.typ
 import type { MaintenanceActivity } from "@/entities/itam-ops/model/itam-ops.types";
 import type {
   CompleteMaintenancePayload,
+  ConfirmReceiptPayload,
   CreateMaintenanceRequestPayload,
   CreateSparePartPayload,
+  MaintenanceAssignmentHistory,
   MaintenanceDiagnosis,
   MaintenanceInspection,
   MaintenancePriority,
@@ -15,8 +17,10 @@ import type {
   RecordInspectionPayload,
   RecordMaterialUsagePayload,
   RecordWorkPayload,
+  ReopenMaintenancePayload,
   SparePart,
   SparePartStatus,
+  TechnicianAvailability,
 } from "@/entities/maintenance/model/maintenance.types";
 import { apiClient } from "@/services/api-client";
 import type {
@@ -30,6 +34,9 @@ export interface MaintenanceSearchParams extends PaginationParams {
   status?: MaintenanceStatus;
   priority?: MaintenancePriority;
   technician?: string;
+  departmentId?: number;
+  submittedFrom?: string;
+  submittedTo?: string;
 }
 
 export interface SparePartSearchParams extends PaginationParams {
@@ -60,10 +67,44 @@ export const maintenanceServiceClient = {
     return response.data;
   },
 
-  async assignTechnician(requestId: number, technicianSubjectId: string) {
+  async assignTechnician(
+    requestId: number,
+    technicianSubjectId: string,
+    reason?: string,
+  ) {
     const response = await apiClient.patch<ApiResponse<MaintenanceRequest>>(
       `/api/v1/maintenance/requests/${requestId}/assign`,
-      { technicianSubjectId },
+      reason ? { technicianSubjectId, reason } : { technicianSubjectId },
+    );
+    return response.data;
+  },
+
+  async listTechnicians() {
+    const response = await apiClient.get<ApiResponse<TechnicianAvailability[]>>(
+      "/api/v1/maintenance/technicians",
+    );
+    return response.data;
+  },
+
+  async listAssignmentHistory(requestId: number) {
+    const response = await apiClient.get<
+      ApiResponse<MaintenanceAssignmentHistory[]>
+    >(`/api/v1/maintenance/requests/${requestId}/assignment-history`);
+    return response.data;
+  },
+
+  async confirmReceipt(requestId: number, payload?: ConfirmReceiptPayload) {
+    const response = await apiClient.post<ApiResponse<MaintenanceRequest>>(
+      `/api/v1/maintenance/requests/${requestId}/confirm-receipt`,
+      payload ?? {},
+    );
+    return response.data;
+  },
+
+  async reopenRequest(requestId: number, payload: ReopenMaintenancePayload) {
+    const response = await apiClient.post<ApiResponse<MaintenanceRequest>>(
+      `/api/v1/maintenance/requests/${requestId}/reopen`,
+      payload,
     );
     return response.data;
   },
@@ -244,6 +285,28 @@ export const maintenanceServiceClient = {
     const response = await apiClient.get<
       ApiResponse<PageResponse<MaintenanceActivity>>
     >("/api/v1/maintenance/activity", { params });
+    return response.data;
+  },
+
+  async aiSupportChat(payload: {
+    assetId?: number;
+    message: string;
+    history?: Array<{ role: "user" | "assistant"; content: string }>;
+  }) {
+    const response = await apiClient.post<
+      ApiResponse<{
+        content: string;
+        steps: string[];
+        followUpPrompt: string | null;
+        showResolutionActions: boolean;
+        model: string;
+        assetTag: string | null;
+        assetName: string | null;
+      }>
+    >("/api/v1/maintenance/ai/chat", payload, {
+      // Free OpenRouter reasoning models can take 15-35s to finish thinking.
+      timeout: 60_000,
+    });
     return response.data;
   },
 };
