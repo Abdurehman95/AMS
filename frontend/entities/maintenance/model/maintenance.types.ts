@@ -9,6 +9,8 @@ export type MaintenanceStatus =
   | "APPROVED"
   | "APPROVAL_REJECTED"
   | "IN_PROGRESS"
+  | "READY_FOR_COLLECTION"
+  | "CLOSED"
   | "COMPLETED"
   | "CANCELLED";
 
@@ -24,11 +26,47 @@ export interface MaintenanceRequest {
   majorMaintenance: boolean;
   status: MaintenanceStatus;
   assignedTechnicianSubjectId: string | null;
+  assignedBySubjectId?: string | null;
+  assignedAt?: string | null;
+  departmentId?: number | null;
+  departmentCode?: string | null;
+  custodianSubjectId?: string | null;
   completedAt: string | null;
+  repairSummary?: string | null;
   completionNotes: string | null;
+  resultingAssetCondition?: string | null;
+  collectionLocationId?: number | null;
+  collectionLocationCode?: string | null;
+  collectionLocationName?: string | null;
+  receiptConfirmedAt?: string | null;
+  receiptConfirmedBySubjectId?: string | null;
+  reopenedFromRequestId?: number | null;
   totalMaterialCost: number | null;
   version: number;
   createdAt: string;
+}
+
+export interface MaintenanceAssignmentHistory {
+  id: number;
+  maintenanceRequestId: number;
+  previousTechnicianSubjectId: string | null;
+  assignedTechnicianSubjectId: string;
+  assignedBySubjectId: string;
+  reason: string | null;
+  assignedAt: string;
+}
+
+export interface TechnicianAvailability {
+  keycloakUserId: string;
+  username: string;
+  fullName: string;
+  email: string | null;
+  status: string;
+  departmentId: number | null;
+  departmentCode: string | null;
+  departmentName: string | null;
+  activeWorkloadCount: number;
+  available: boolean;
 }
 
 export type SparePartStatus = "ACTIVE" | "INACTIVE";
@@ -122,6 +160,18 @@ export interface RecordWorkPayload {
 export interface CompleteMaintenancePayload {
   completionNotes: string;
   resultingAssetCondition?: string;
+  repairSummary?: string;
+  collectionLocationId: number;
+}
+
+export interface ConfirmReceiptPayload {
+  remarks?: string;
+}
+
+export interface ReopenMaintenancePayload {
+  reason: string;
+  priority?: MaintenancePriority;
+  majorMaintenance: boolean;
 }
 
 export interface CreateSparePartPayload {
