@@ -43,7 +43,6 @@ import { RecentAssetsTableWidget } from "@/widgets/asset-summary";
 import { DistributionChartWidget } from "@/widgets/charts";
 import {
   DashboardSectionHeading,
-  QuickActionsPanel,
   StatsOverviewGrid,
   type DashboardStatItem,
 } from "@/widgets/dashboard-stats";
@@ -359,29 +358,6 @@ export function WorkshopDashboard({
           />
         </div>
       </ResponsiveCardGrid>
-
-      <QuickActionsPanel
-        actions={[
-          {
-            id: "qa-tech-orders",
-            label: "Manage Workshop Orders",
-            description: "Assign technicians, inspect, diagnose, log work, and complete repairs",
-            href: "/maintenance/orders",
-          },
-          {
-            id: "qa-tech-parts",
-            label: "Spare Parts Stock",
-            description: "Inspect and register internal workshop spare parts",
-            href: "/maintenance/spare-parts",
-          },
-          {
-            id: "qa-tech-assets",
-            label: "Assets Under Maintenance",
-            description: "View assets currently in workshop care",
-            href: "#under-maintenance",
-          },
-        ]}
-      />
     </div>
   );
 }
