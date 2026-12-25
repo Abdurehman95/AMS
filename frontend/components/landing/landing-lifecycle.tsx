@@ -161,7 +161,7 @@ export function LandingLifecycle() {
             <div
               role="tablist"
               aria-label="IT Asset Lifecycle type selector"
-              className="inline-flex w-full rounded-[10px] border border-[#DCE2EA] bg-white p-1 sm:w-auto"
+              className="inline-flex w-full rounded-[24px] border border-[#DCE2EA] bg-white p-1 sm:w-auto"
             >
               <button
                 type="button"
@@ -172,7 +172,7 @@ export function LandingLifecycle() {
                 onClick={() => handleTrackChange("hardware")}
                 onKeyDown={handleTabKeyDown}
                 className={cn(
-                  "flex flex-1 items-center justify-center gap-2 rounded-[8px] px-4 py-2 text-sm font-semibold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0756A5] motion-reduce:transition-none sm:flex-initial",
+                  "flex flex-1 items-center justify-center gap-2 rounded-[20px] px-4 py-2 text-sm font-semibold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0756A5] motion-reduce:transition-none sm:flex-initial",
                   track === "hardware"
                     ? "bg-[#0756A5] text-white shadow-2xs"
                     : "text-[#252B35] hover:bg-[#F3F5F8]",
@@ -190,7 +190,7 @@ export function LandingLifecycle() {
                 onClick={() => handleTrackChange("software")}
                 onKeyDown={handleTabKeyDown}
                 className={cn(
-                  "flex flex-1 items-center justify-center gap-2 rounded-[8px] px-4 py-2 text-sm font-semibold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0756A5] motion-reduce:transition-none sm:flex-initial",
+                  "flex flex-1 items-center justify-center gap-2 rounded-[20px] px-4 py-2 text-sm font-semibold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0756A5] motion-reduce:transition-none sm:flex-initial",
                   track === "software"
                     ? "bg-[#0756A5] text-white shadow-2xs"
                     : "text-[#252B35] hover:bg-[#F3F5F8]",
