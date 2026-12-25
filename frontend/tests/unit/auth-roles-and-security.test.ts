@@ -104,6 +104,27 @@ describe("Keycloak role extraction, RBAC matrix, and security guards", () => {
     expect(hasPermission(["AUTHORIZED_MANAGER"], "DISPOSAL_APPROVE")).toBe(true);
     expect(hasPermission(["ASSET_OFFICER"], "DISPOSAL_APPROVE")).toBe(false);
     expect(hasPermission(["DEPARTMENT_CUSTODIAN"], "CUSTODY_CONFIRM")).toBe(true);
+
+    // SYSTEM_ADMIN exclusively owns department, employee, and category management
+    expect(hasPermission(["SYSTEM_ADMIN"], "DEPARTMENT_CATEGORY_MANAGE")).toBe(true);
+    expect(hasPermission(["SYSTEM_ADMIN"], "DEPARTMENT_CATEGORY_DEACTIVATE")).toBe(true);
+    expect(hasPermission(["SYSTEM_ADMIN"], "EMPLOYEE_MANAGE")).toBe(true);
+    expect(hasPermission(["SYSTEM_ADMIN"], "EMPLOYEE_DEACTIVATE")).toBe(true);
+
+    expect(hasPermission(["ASSET_OFFICER"], "DEPARTMENT_CATEGORY_MANAGE")).toBe(false);
+    expect(hasPermission(["ASSET_OFFICER"], "DEPARTMENT_CATEGORY_DEACTIVATE")).toBe(false);
+    expect(hasPermission(["ASSET_OFFICER"], "EMPLOYEE_MANAGE")).toBe(false);
+    expect(hasPermission(["ASSET_OFFICER"], "EMPLOYEE_DEACTIVATE")).toBe(false);
+
+    // ASSET_OFFICER retains asset lifecycle operations
+    expect(hasPermission(["ASSET_OFFICER"], "ASSET_REGISTER_UPDATE")).toBe(true);
+    expect(hasPermission(["ASSET_OFFICER"], "ASSIGNMENT_MANAGE")).toBe(true);
+
+    // Routine software installation belongs exclusively to WORKSHOP_TECHNICIAN
+    expect(hasPermission(["WORKSHOP_TECHNICIAN"], "SOFTWARE_INSTALL_MANAGE")).toBe(true);
+    expect(hasPermission(["ASSET_OFFICER"], "SOFTWARE_INSTALL_MANAGE")).toBe(false);
+    expect(hasPermission(["ASSET_OFFICER"], "SOFTWARE_LICENSE_MANAGE")).toBe(true);
+    expect(hasPermission(["ASSET_OFFICER"], "SOFTWARE_ALLOCATE")).toBe(true);
   });
 
   it("blocks open redirect destinations and auth callback loops", () => {
