@@ -11,6 +11,7 @@ import com.asseterp.asset.audit.AuditPublisher;
 import com.asseterp.asset.department.application.DepartmentService;
 import com.asseterp.asset.department.domain.Department;
 import com.asseterp.asset.employee.application.CustodianEligibilityValidator;
+import com.asseterp.asset.software.application.SoftwareComplianceService;
 import com.asseterp.asset.transfer.api.dto.AssetTransferResponse;
 import com.asseterp.asset.transfer.api.dto.SubmitTransferRequest;
 import com.asseterp.asset.transfer.api.dto.TransferDecisionRequest;
@@ -29,6 +30,7 @@ import com.asseterp.common.security.SecuritySubjectUtils;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
@@ -51,6 +53,12 @@ public class AssetTransferService {
     private final UserAccountSyncService userAccountSyncService;
     private final CustodianEligibilityValidator custodianEligibilityValidator;
     private final AuditPublisher auditPublisher;
+    private SoftwareComplianceService complianceService;
+
+    @Autowired(required = false)
+    public void setComplianceService(SoftwareComplianceService complianceService) {
+        this.complianceService = complianceService;
+    }
 
     public AssetTransferService(
             AssetTransferRequestRepository transferRepository,
@@ -225,6 +233,12 @@ public class AssetTransferService {
         asset.updateLocation(destinationDept.getName());
         assetRepository.saveAndFlush(asset);
 
+        if (complianceService != null) {
+            complianceService.recalculateForAsset(
+                    asset.getId(),
+                    "Asset transferred via request #" + saved.getId());
+        }
+
         auditPublisher.publish("ASSET_TRANSFER", saved.getId(), "PROCESS_TRANSFER",
                 Map.of("assetId", asset.getId(),
                         "toDepartmentId", destinationDept.getId(),
@@ -260,6 +274,12 @@ public class AssetTransferService {
 
         transfer.markReceived();
         AssetTransferRequest saved = transferRepository.saveAndFlush(transfer);
+
+        if (complianceService != null) {
+            complianceService.recalculateForAsset(
+                    transfer.getAsset().getId(),
+                    "Transfer receipt confirmed by " + callerSubject);
+        }
 
         auditPublisher.publish("ASSET_TRANSFER", saved.getId(), "CONFIRM_TRANSFER_RECEIPT",
                 Map.of("assetId", saved.getAsset().getId(), "custodianSubjectId", callerSubject));
