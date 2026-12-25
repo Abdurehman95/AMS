@@ -1,8 +1,16 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, PackageCheck, Plus, Send, Trash2 } from "lucide-react";
+import {
+  CheckCircle2,
+  PackageCheck,
+  Plus,
+  RefreshCw,
+  Send,
+  Trash2,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -38,6 +46,7 @@ import type {
 import { useAuth } from "@/features/authentication/hooks/use-auth";
 import { hasUserPermission } from "@/features/authentication/utils/roles";
 import { resolveErrorMessage } from "@/features/dashboards/shared/format-error";
+import { HardwareModelPicker } from "@/features/itam-ops/hardware-model-picker";
 import { assetServiceClient } from "@/services/asset-service";
 import { itamOpsServiceClient } from "@/services/itam-ops-service";
 import {
@@ -68,6 +77,10 @@ export function OnboardingKitsWorkspace({
     !readOnly && !custodianOnly && hasUserPermission(user, "KIT_MANAGE");
   const canIssue =
     !readOnly && !custodianOnly && hasUserPermission(user, "KIT_ISSUE");
+  const canReadModels =
+    canManage && hasUserPermission(user, "HARDWARE_MODEL_READ");
+  const canReadInventory =
+    canManage && hasUserPermission(user, "INVENTORY_READ");
 
   const kitsPagination = usePagination(10);
   const issuesPagination = usePagination(10);
@@ -131,7 +144,7 @@ export function OnboardingKitsWorkspace({
 
   const modelsQuery = useQuery({
     queryKey: ["itam-ops", "hardware-models", "kit-builder"],
-    enabled: canManage,
+    enabled: canReadModels,
     queryFn: async () => {
       const res = await itamOpsServiceClient.listHardwareModels({
         page: 0,
@@ -144,7 +157,7 @@ export function OnboardingKitsWorkspace({
 
   const invQuery = useQuery({
     queryKey: ["itam-ops", "inventory-items", "kit-builder"],
-    enabled: canManage,
+    enabled: canReadInventory,
     queryFn: async () => {
       const res = await itamOpsServiceClient.listInventoryItems({
         page: 0,
@@ -154,6 +167,13 @@ export function OnboardingKitsWorkspace({
       return res.data;
     },
   });
+
+  const activeHardwareModels = (modelsQuery.data?.content ?? []).filter(
+    (m) => m.active,
+  );
+  const activeInventoryItems = (invQuery.data?.content ?? []).filter(
+    (inv) => inv.active,
+  );
 
   const deptsQuery = useDepartmentsQuery(
     { page: 0, size: 100, active: true },
@@ -500,21 +520,39 @@ export function OnboardingKitsWorkspace({
                             <FormField label="Type">
                               <Select
                                 value={item.itemType}
-                                onValueChange={(v) =>
+                                onValueChange={(v) => {
+                                  const nextType = v as KitItemType;
                                   setDraftItems((prev) =>
                                     prev.map((row, i) =>
                                       i === idx
                                         ? {
-                                            itemType: v as KitItemType,
+                                            itemType: nextType,
                                             quantity: row.quantity,
                                           }
                                         : row,
                                     ),
-                                  )
-                                }
+                                  );
+                                  if (
+                                    nextType === "HARDWARE_MODEL" &&
+                                    canReadModels
+                                  ) {
+                                    void modelsQuery.refetch();
+                                  } else if (
+                                    nextType === "INVENTORY_ITEM" &&
+                                    canReadInventory
+                                  ) {
+                                    void invQuery.refetch();
+                                  }
+                                }}
                               >
                                 <SelectTrigger>
-                                  <SelectValue />
+                                  <SelectValue>
+                                    {(val) =>
+                                      val === "INVENTORY_ITEM"
+                                        ? "Accessory / Consumable"
+                                        : "Hardware Model"
+                                    }
+                                  </SelectValue>
                                 </SelectTrigger>
                                 <SelectContent>
                                   <SelectItem value="HARDWARE_MODEL">
@@ -531,43 +569,34 @@ export function OnboardingKitsWorkspace({
                           <div className="sm:col-span-6">
                             {item.itemType === "HARDWARE_MODEL" ? (
                               <FormField label="Hardware Model">
-                                <Select
+                                <HardwareModelPicker
+                                  ariaLabel="Hardware Model"
+                                  models={activeHardwareModels}
                                   value={
                                     item.hardwareModelId
                                       ? String(item.hardwareModelId)
                                       : ""
                                   }
-                                  onValueChange={(v) =>
+                                  isLoading={modelsQuery.isLoading}
+                                  isError={modelsQuery.isError}
+                                  error={modelsQuery.error}
+                                  permissionMissing={!canReadModels}
+                                  onRetry={() => void modelsQuery.refetch()}
+                                  placeholder="Select model"
+                                  onSelect={(chosen) =>
                                     setDraftItems((prev) =>
                                       prev.map((row, i) =>
                                         i === idx
                                           ? {
                                               ...row,
-                                              hardwareModelId: v
-                                                ? Number(v)
-                                                : undefined,
+                                              hardwareModelId: chosen?.id,
+                                              inventoryItemId: undefined,
                                             }
                                           : row,
                                       ),
                                     )
                                   }
-                                >
-                                  <SelectTrigger>
-                                    <SelectValue placeholder="Select model" />
-                                  </SelectTrigger>
-                                  <SelectContent>
-                                    {(modelsQuery.data?.content ?? []).map(
-                                      (m) => (
-                                        <SelectItem
-                                          key={m.id}
-                                          value={String(m.id)}
-                                        >
-                                          {m.modelName} ({m.modelCode})
-                                        </SelectItem>
-                                      ),
-                                    )}
-                                  </SelectContent>
-                                </Select>
+                                />
                               </FormField>
                             ) : (
                               <FormField label="Inventory Item">
@@ -576,6 +605,12 @@ export function OnboardingKitsWorkspace({
                                     item.inventoryItemId
                                       ? String(item.inventoryItemId)
                                       : ""
+                                  }
+                                  disabled={
+                                    !canReadInventory ||
+                                    invQuery.isLoading ||
+                                    invQuery.isError ||
+                                    activeInventoryItems.length === 0
                                   }
                                   onValueChange={(v) =>
                                     setDraftItems((prev) =>
@@ -586,17 +621,58 @@ export function OnboardingKitsWorkspace({
                                               inventoryItemId: v
                                                 ? Number(v)
                                                 : undefined,
+                                              hardwareModelId: undefined,
                                             }
                                           : row,
                                       ),
                                     )
                                   }
                                 >
-                                  <SelectTrigger>
-                                    <SelectValue placeholder="Select accessory" />
+                                  <SelectTrigger aria-label="Inventory Item">
+                                    <SelectValue
+                                      placeholder={
+                                        !canReadInventory
+                                          ? "Permission required"
+                                          : invQuery.isLoading
+                                            ? "Loading inventory items..."
+                                            : invQuery.isError
+                                              ? "Failed to load inventory items"
+                                              : activeInventoryItems.length ===
+                                                  0
+                                                ? "No active inventory items"
+                                                : "Select accessory"
+                                      }
+                                    >
+                                      {(val) => {
+                                        if (!val) {
+                                          if (!canReadInventory) {
+                                            return "Permission required";
+                                          }
+                                          if (invQuery.isLoading) {
+                                            return "Loading inventory items...";
+                                          }
+                                          if (invQuery.isError) {
+                                            return "Failed to load inventory items";
+                                          }
+                                          if (
+                                            activeInventoryItems.length === 0
+                                          ) {
+                                            return "No active inventory items";
+                                          }
+                                          return "Select accessory";
+                                        }
+                                        const found = activeInventoryItems.find(
+                                          (inv) =>
+                                            String(inv.id) === String(val),
+                                        );
+                                        return found
+                                          ? `${found.name} (${found.availableQuantity} avail)`
+                                          : "Select accessory";
+                                      }}
+                                    </SelectValue>
                                   </SelectTrigger>
                                   <SelectContent>
-                                    {(invQuery.data?.content ?? []).map((inv) => (
+                                    {activeInventoryItems.map((inv) => (
                                       <SelectItem
                                         key={inv.id}
                                         value={String(inv.id)}
@@ -607,6 +683,39 @@ export function OnboardingKitsWorkspace({
                                     ))}
                                   </SelectContent>
                                 </Select>
+                                {!canReadInventory ? (
+                                  <p className="mt-1 text-xs text-destructive">
+                                    Missing INVENTORY_READ permission to view
+                                    accessories and consumables.
+                                  </p>
+                                ) : invQuery.isError ? (
+                                  <div className="mt-1 flex items-center gap-2 text-xs text-destructive">
+                                    <span>
+                                      {resolveErrorMessage(invQuery.error)}
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() => void invQuery.refetch()}
+                                      className="inline-flex items-center gap-1 font-semibold underline"
+                                    >
+                                      <RefreshCw className="size-3" />
+                                      Retry
+                                    </button>
+                                  </div>
+                                ) : !invQuery.isLoading &&
+                                  activeInventoryItems.length === 0 ? (
+                                  <p className="mt-1 text-xs text-muted-foreground">
+                                    No active accessories or consumables found.
+                                    Add stock items in{" "}
+                                    <Link
+                                      href="/assets/inventory"
+                                      className="font-semibold text-[#0756A5] underline"
+                                    >
+                                      Inventory &amp; Alerts
+                                    </Link>
+                                    .
+                                  </p>
+                                ) : null}
                               </FormField>
                             )}
                           </div>
@@ -874,6 +983,12 @@ export function OnboardingKitsWorkspace({
                           ))}
                         </SelectContent>
                       </Select>
+                    ) : item.itemType === "HARDWARE_MODEL" ? (
+                      <p className="text-xs text-[#9A4802]">
+                        No registered assets with status AVAILABLE are currently
+                        linked to this hardware model. Register or link a device
+                        in Qualify &amp; Register before issuing.
+                      </p>
                     ) : null}
                   </div>
                 ))}
