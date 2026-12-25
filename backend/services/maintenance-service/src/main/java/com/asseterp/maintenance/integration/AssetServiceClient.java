@@ -7,6 +7,8 @@ import com.asseterp.common.error.ResourceNotFoundException;
 import com.asseterp.common.logging.CorrelationIdHolder;
 import com.asseterp.common.security.SecuritySubjectUtils;
 import java.time.Instant;
+import java.util.Arrays;
+import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -102,6 +104,48 @@ public class AssetServiceClient {
         }
     }
 
+    public List<TechnicianAccountResponse> listTechnicians(boolean activeOnly) {
+        try {
+            TechnicianAccountResponse[] result = restClient.get()
+                    .uri(assetServiceUrl + "/internal/v1/assets/technicians?activeOnly={activeOnly}", activeOnly)
+                    .headers(this::propagateAuthAndCorrelation)
+                    .retrieve()
+                    .body(TechnicianAccountResponse[].class);
+            return result != null ? Arrays.asList(result) : List.of();
+        } catch (HttpClientErrorException ex) {
+            throw new BusinessRuleException(
+                    ErrorCode.SERVICE_UNAVAILABLE.name(),
+                    HttpStatus.BAD_GATEWAY,
+                    "Asset Service returned error status while listing technicians: " + ex.getStatusCode().value());
+        } catch (Exception ex) {
+            throw new BusinessRuleException(
+                    ErrorCode.SERVICE_UNAVAILABLE.name(),
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    "Unable to retrieve technicians from Asset Service.");
+        }
+    }
+
+    public List<LocationSummaryResponse> listLocations(boolean activeOnly) {
+        try {
+            LocationSummaryResponse[] result = restClient.get()
+                    .uri(assetServiceUrl + "/internal/v1/assets/locations?activeOnly={activeOnly}", activeOnly)
+                    .headers(this::propagateAuthAndCorrelation)
+                    .retrieve()
+                    .body(LocationSummaryResponse[].class);
+            return result != null ? Arrays.asList(result) : List.of();
+        } catch (HttpClientErrorException ex) {
+            throw new BusinessRuleException(
+                    ErrorCode.SERVICE_UNAVAILABLE.name(),
+                    HttpStatus.BAD_GATEWAY,
+                    "Asset Service returned error status while listing locations: " + ex.getStatusCode().value());
+        } catch (Exception ex) {
+            throw new BusinessRuleException(
+                    ErrorCode.SERVICE_UNAVAILABLE.name(),
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    "Unable to retrieve locations from Asset Service.");
+        }
+    }
+
     private void propagateAuthAndCorrelation(HttpHeaders headers) {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         String token = SecuritySubjectUtils.extractTokenValue(auth);
@@ -142,6 +186,27 @@ public class AssetServiceClient {
             String currentStatus,
             String sourceReference,
             Instant changedAt
+    ) {
+    }
+
+    public record TechnicianAccountResponse(
+            String keycloakUserId,
+            String username,
+            String fullName,
+            String email,
+            String status,
+            Long departmentId,
+            String departmentCode,
+            String departmentName
+    ) {
+    }
+
+    public record LocationSummaryResponse(
+            Long id,
+            String code,
+            String name,
+            String address,
+            boolean active
     ) {
     }
 }
