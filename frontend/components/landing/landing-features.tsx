@@ -145,7 +145,7 @@ export function LandingFeatures() {
               aria-label={
                 paused ? "Resume feature scrolling" : "Pause feature scrolling"
               }
-              className="inline-flex w-fit shrink-0 items-center gap-2 rounded-full border border-[#DCE2EA] bg-[#F3F5F8] px-4 py-2 text-xs font-semibold text-[#252B35] transition-colors hover:border-[#0756A5] hover:bg-white hover:text-[#0756A5] motion-reduce:hidden"
+              className="inline-flex w-fit shrink-0 items-center gap-2 rounded-[20px] border border-[#DCE2EA] bg-[#F3F5F8] px-4 py-2 text-xs font-semibold text-[#252B35] transition-colors hover:border-[#0756A5] hover:bg-white hover:text-[#0756A5] motion-reduce:hidden"
             >
               {paused ? (
                 <>
