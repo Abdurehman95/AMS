@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   ClipboardCheck,
   Cog,
+  MapPin,
   Play,
   Send,
   Stethoscope,
@@ -36,6 +37,7 @@ import type { AssetCondition } from "@/entities/asset/model/asset.types";
 import { useAuth } from "@/features/authentication/hooks/use-auth";
 import { hasUserPermission } from "@/features/authentication/utils/roles";
 import { resolveErrorMessage } from "@/features/dashboards/shared/format-error";
+import { itamOpsServiceClient } from "@/services/itam-ops-service";
 import { maintenanceServiceClient } from "@/services/maintenance-service";
 import { ErrorState } from "@/shared/components/feedback/error-state";
 import { FeedbackBanner } from "@/shared/components/feedback/feedback-banner";
@@ -95,7 +97,19 @@ export function MaintenanceRequestDetail({ requestId }: { requestId: number }) {
     queryFn: async () =>
       (await maintenanceServiceClient.listApprovalsForRequest(requestId)).data,
   });
+  const assignmentHistoryQuery = useQuery({
+    queryKey: ["dashboard", "maintenance", "assignment-history", requestId],
+    queryFn: async () =>
+      (await maintenanceServiceClient.listAssignmentHistory(requestId)).data,
+  });
   const sparePartsQuery = useSparePartsQuery({ status: "ACTIVE", page: 0, size: 100 });
+  const locationsQuery = useQuery({
+    queryKey: ["itam-ops", "locations", "maintenance-collection"],
+    enabled: canWork,
+    queryFn: async () =>
+      (await itamOpsServiceClient.listLocations({ active: true, page: 0, size: 100 })).data,
+  });
+  const activeLocations = (locationsQuery.data?.content ?? []).filter((l) => l.active);
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [techSubjectId, setTechSubjectId] = useState("");
@@ -130,9 +144,11 @@ export function MaintenanceRequestDetail({ requestId }: { requestId: number }) {
   const [savingMaterial, setSavingMaterial] = useState(false);
 
   // Complete & Cancel
+  const [repairSummary, setRepairSummary] = useState("");
   const [completionNotes, setCompletionNotes] = useState("");
   const [resultingCondition, setResultingCondition] =
     useState<AssetCondition>("GOOD");
+  const [collectionLocationId, setCollectionLocationId] = useState("");
   const [completing, setCompleting] = useState(false);
   const [cancelNotes, setCancelNotes] = useState("");
   const [updatingStatus, setUpdatingStatus] = useState(false);
@@ -171,7 +187,11 @@ export function MaintenanceRequestDetail({ requestId }: { requestId: number }) {
   }
 
   const req = requestQuery.data;
-  const finalized = req.status === "COMPLETED" || req.status === "CANCELLED";
+  const finalized =
+    req.status === "READY_FOR_COLLECTION" ||
+    req.status === "CLOSED" ||
+    req.status === "COMPLETED" ||
+    req.status === "CANCELLED";
   const isAssigned = req.status !== "REQUESTED";
   const hasApprovedApproval = (approvalsQuery.data ?? []).some(
     (a) => a.approvalStatus === "APPROVED",
@@ -257,10 +277,12 @@ export function MaintenanceRequestDetail({ requestId }: { requestId: number }) {
       setDiagAction("");
       notify({
         tone: "success",
-        title: "Diagnosis recorded",
+        title: majorRepair
+          ? "Diagnosis recorded & submitted for approval"
+          : "Diagnosis recorded",
         description: majorRepair
-          ? "Marked as major repair requiring Authorized Manager approval."
-          : "Diagnosis saved.",
+          ? "Automatically routed to Authorized Manager (/manager/maintenance) for approval."
+          : "Minor repair diagnosis saved. You may proceed directly to repair work.",
       });
       await invalidateAll();
     } catch (err) {
@@ -405,17 +427,23 @@ export function MaintenanceRequestDetail({ requestId }: { requestId: number }) {
       setErrorMsg("Completion notes are required.");
       return;
     }
+    if (!collectionLocationId) {
+      setErrorMsg("Select a registered collection location before marking ready for collection.");
+      return;
+    }
     setErrorMsg(null);
     setCompleting(true);
     try {
       await maintenanceServiceClient.complete(req.id, {
+        repairSummary: repairSummary.trim() || undefined,
         completionNotes: completionNotes.trim(),
         resultingAssetCondition: resultingCondition,
+        collectionLocationId: Number(collectionLocationId),
       });
       notify({
         tone: "success",
-        title: "Maintenance completed",
-        description: `${req.requestReference} marked COMPLETED and asset status restored (${resultingCondition}).`,
+        title: "Repair complete — ready for collection",
+        description: `${req.requestReference} moved to READY_FOR_COLLECTION. Awaiting custodian receipt confirmation.`,
       });
       await invalidateAll();
     } catch (err) {
@@ -429,20 +457,22 @@ export function MaintenanceRequestDetail({ requestId }: { requestId: number }) {
 
   const nextSummary =
     req.status === "REQUESTED"
-      ? "Asset Officer must assign an internal workshop technician (transitions asset to UNDER_MAINTENANCE)."
+      ? "System Administrator must assign an available WORKSHOP_TECHNICIAN (transitions asset to UNDER_MAINTENANCE)."
       : req.status === "PENDING_APPROVAL"
         ? "Authorized Manager must approve or reject this major repair in Manager Approvals before repair execution."
         : req.status === "APPROVAL_REJECTED"
           ? "Major repair approval was rejected. Review diagnosis or submit a revised approval / cancel request."
-          : req.status === "COMPLETED"
-            ? "Maintenance completed and asset restored to ASSIGNED (if in custody) or AVAILABLE."
-            : req.status === "CANCELLED"
-              ? "Maintenance request cancelled."
-              : req.majorMaintenance && !hasApprovedApproval
-                ? "Record inspection/diagnosis and submit for Authorized Manager approval before work execution."
-                : workCount === 0
-                  ? "Workshop Technician records inspection, diagnosis, and at least one repair work record."
-                  : "Record additional parts/work or complete maintenance to restore asset availability.";
+          : req.status === "READY_FOR_COLLECTION"
+            ? "Repair completed! Asset remains in UNDER_MAINTENANCE with its original custodian until the custodian confirms collection receipt."
+            : req.status === "CLOSED" || req.status === "COMPLETED"
+              ? "Custodian confirmed receipt; request is CLOSED and asset status has been restored."
+              : req.status === "CANCELLED"
+                ? "Maintenance request cancelled."
+                : req.majorMaintenance && !hasApprovedApproval
+                  ? "Record inspection/diagnosis and submit for Authorized Manager approval before work execution."
+                  : workCount === 0
+                    ? "Workshop Technician records inspection, diagnosis, and at least one repair work record."
+                    : "Record additional parts/work or complete repair to mark equipment READY_FOR_COLLECTION.";
 
   return (
     <div className="space-y-6">
@@ -474,8 +504,8 @@ export function MaintenanceRequestDetail({ requestId }: { requestId: number }) {
       {req.status === "REQUESTED" && !canAssign ? (
         <FeedbackBanner
           tone="info"
-          title="Awaiting Technician Assignment by Asset Officer"
-          description="This maintenance request is in REQUESTED status. An Asset Officer must assign an internal Workshop Technician before inspection, diagnosis, and repair execution unlock."
+          title="Awaiting Technician Assignment by System Administrator"
+          description="This maintenance request is in REQUESTED status. A System Administrator must assign an available Workshop Technician before inspection, diagnosis, and repair execution unlock."
         />
       ) : null}
 
@@ -501,14 +531,14 @@ export function MaintenanceRequestDetail({ requestId }: { requestId: number }) {
           {
             key: "requested",
             label: "Request Logged",
-            actor: "CUSTODIAN / ASSET_OFFICER",
+            actor: "DEPARTMENT_CUSTODIAN",
             state: "completed",
             timestamp: req.requestDate,
           },
           {
             key: "assign",
-            label: "Internal Tech Assigned",
-            actor: "ASSET_OFFICER",
+            label: "Technician Assigned",
+            actor: "SYSTEM_ADMIN",
             state: isAssigned ? "completed" : "current",
             detail: req.assignedTechnicianSubjectId ?? "Awaiting assignment",
           },
@@ -524,15 +554,20 @@ export function MaintenanceRequestDetail({ requestId }: { requestId: number }) {
               ? "upcoming"
               : req.status === "APPROVAL_REJECTED"
                 ? "rejected"
-                : executableForRepair
+                : executableForRepair ||
+                    req.status === "READY_FOR_COLLECTION" ||
+                    req.status === "CLOSED" ||
+                    req.status === "COMPLETED"
                   ? "completed"
                   : "current",
           },
           {
-            key: "complete",
-            label: "Internal Repair & Complete",
+            key: "ready",
+            label: "Repair & Ready",
             actor: "WORKSHOP_TECHNICIAN",
             state:
+              req.status === "READY_FOR_COLLECTION" ||
+              req.status === "CLOSED" ||
               req.status === "COMPLETED"
                 ? "completed"
                 : req.status === "CANCELLED"
@@ -541,6 +576,20 @@ export function MaintenanceRequestDetail({ requestId }: { requestId: number }) {
                     ? "current"
                     : "upcoming",
             timestamp: req.completedAt,
+          },
+          {
+            key: "closed",
+            label: "Custodian Confirmed",
+            actor: "DEPARTMENT_CUSTODIAN",
+            state:
+              req.status === "CLOSED" || req.status === "COMPLETED"
+                ? "completed"
+                : req.status === "READY_FOR_COLLECTION"
+                  ? "current"
+                  : req.status === "CANCELLED"
+                    ? "rejected"
+                    : "upcoming",
+            timestamp: req.receiptConfirmedAt ?? undefined,
           },
         ]}
       />
@@ -572,6 +621,18 @@ export function MaintenanceRequestDetail({ requestId }: { requestId: number }) {
             <p className="text-muted-foreground">Work Records Logged</p>
             <p className="mt-1 font-mono font-semibold">{workCount}</p>
           </div>
+          {req.collectionLocationName ? (
+            <div className="rounded-lg border border-[#0756A5]/30 bg-[#0756A5]/5 p-3 sm:col-span-2 lg:col-span-4">
+              <p className="flex items-center gap-1.5 font-semibold text-[#0756A5]">
+                <MapPin className="size-3.5" aria-hidden="true" />
+                <span>Equipment Collection Location</span>
+              </p>
+              <p className="mt-1 text-foreground">
+                {req.collectionLocationName}
+                {req.collectionLocationCode ? ` (${req.collectionLocationCode})` : ""}
+              </p>
+            </div>
+          ) : null}
         </CardContent>
       </Card>
 
@@ -590,7 +651,7 @@ export function MaintenanceRequestDetail({ requestId }: { requestId: number }) {
                   <span>Assign Internal Workshop Technician</span>
                 </CardTitle>
                 <CardDescription>
-                  `PATCH /api/v1/maintenance/requests/{req.id}/assign` (`ASSET_OFFICER` only).
+                  `PATCH /api/v1/maintenance/requests/{req.id}/assign` (`SYSTEM_ADMIN` only). Use System Administration → Maintenance Requests for technician availability and workload.
                 </CardDescription>
               </CardHeader>
               <CardContent>
@@ -776,7 +837,7 @@ export function MaintenanceRequestDetail({ requestId }: { requestId: number }) {
                     checked={majorRepair}
                     onChange={(e) => setMajorRepair(e.target.checked)}
                   />
-                  <span>Major repair required (triggers Manager approval gate)</span>
+                  <span>Major repair required (automatically submits to Authorized Manager for approval)</span>
                 </label>
                 <Button type="submit" size="sm" disabled={savingDiagnosis}>
                   {savingDiagnosis ? "Saving..." : "Record Diagnosis"}
@@ -1023,19 +1084,91 @@ export function MaintenanceRequestDetail({ requestId }: { requestId: number }) {
         </Card>
       </div>
 
-      {/* Complete Maintenance */}
+      {/* Complete Maintenance -> READY_FOR_COLLECTION */}
+      {(assignmentHistoryQuery.data?.length ?? 0) > 0 ? (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">
+              Technician Assignment &amp; Reassignment History
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2 text-xs">
+            {assignmentHistoryQuery.data!.map((h) => (
+              <div key={h.id} className="rounded-lg border p-3">
+                <p className="font-mono font-semibold">
+                  {h.previousTechnicianSubjectId
+                    ? `${h.previousTechnicianSubjectId} → ${h.assignedTechnicianSubjectId}`
+                    : `Assigned to ${h.assignedTechnicianSubjectId}`}
+                </p>
+                <p className="mt-1 text-muted-foreground">
+                  By {h.assignedBySubjectId} ·{" "}
+                  {new Date(h.assignedAt).toLocaleString()}
+                  {h.reason ? ` — ${h.reason}` : ""}
+                </p>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      ) : null}
+
       {canWork && executableForRepair ? (
         <Card className="border-success/40">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <CheckCircle2 className="size-4 text-success" aria-hidden="true" />
-              <span>Complete Internal Maintenance</span>
+              <span>Complete Repair (Ready for Collection)</span>
             </CardTitle>
             <CardDescription>
-              Requires at least 1 repair work record ({workCount} logged). Marks request `COMPLETED` and restores asset to `ASSIGNED` (if in custody) or `AVAILABLE`.
+              Requires at least 1 repair work record ({workCount} logged). Moves request to `READY_FOR_COLLECTION` while preserving custodian assignment until receipt is confirmed.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
+            <div className="grid gap-3 md:grid-cols-2">
+              <FormField htmlFor="comp-summary" label="Repair Summary">
+                <Input
+                  id="comp-summary"
+                  value={repairSummary}
+                  onChange={(e) => setRepairSummary(e.target.value)}
+                  placeholder="Brief summary of the completed repair (shown to custodian)"
+                />
+              </FormField>
+              <FormField
+                htmlFor="comp-location"
+                label="Collection Location"
+                required
+              >
+                <Select
+                  value={collectionLocationId}
+                  onValueChange={(v) => v && setCollectionLocationId(v)}
+                  disabled={activeLocations.length === 0}
+                >
+                  <SelectTrigger id="comp-location">
+                    <SelectValue
+                      placeholder={
+                        locationsQuery.isLoading
+                          ? "Loading locations..."
+                          : activeLocations.length === 0
+                            ? "No active locations configured"
+                            : "Select IT Support / collection location"
+                      }
+                    />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {activeLocations.map((loc) => (
+                      <SelectItem key={loc.id} value={String(loc.id)}>
+                        {loc.name} ({loc.code})
+                        {loc.address ? ` — ${loc.address}` : ""}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </FormField>
+            </div>
+            {!locationsQuery.isLoading && activeLocations.length === 0 ? (
+              <p className="text-xs text-warning">
+                No active locations found. Register a collection location in Models &amp; Locations before completing this repair.
+              </p>
+            ) : null}
             <div className="grid gap-3 md:grid-cols-3">
               <FormField
                 htmlFor="comp-notes"
@@ -1071,16 +1204,18 @@ export function MaintenanceRequestDetail({ requestId }: { requestId: number }) {
               </FormField>
             </div>
             <ConfirmationDialog
-              title={`Complete maintenance ${req.requestReference}?`}
-              description="Completing finalizes the repair order and restores the asset status to ASSIGNED (when under active custody) or AVAILABLE."
-              confirmLabel="Complete Maintenance"
+              title={`Mark ${req.requestReference} ready for collection?`}
+              description="The repair will be locked as READY_FOR_COLLECTION at the selected collection location. The asset stays assigned to its custodian until they confirm physical receipt."
+              confirmLabel="Mark Ready for Collection"
               onConfirm={() => void handleComplete()}
               trigger={
                 <Button
                   type="button"
-                  disabled={completing || workCount === 0}
+                  disabled={
+                    completing || workCount === 0 || !collectionLocationId
+                  }
                 >
-                  {completing ? "Completing..." : "Complete & Return Asset to AVAILABLE"}
+                  {completing ? "Saving..." : "Complete Repair & Mark Ready for Collection"}
                 </Button>
               }
             />
