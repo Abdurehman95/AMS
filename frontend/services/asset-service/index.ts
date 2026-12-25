@@ -70,6 +70,7 @@ export interface AssetSearchParams extends PaginationParams {
   assetTag?: string;
   name?: string;
   categoryId?: number;
+  hardwareModelId?: number;
   status?: AssetStatus;
   condition?: AssetCondition;
   departmentId?: number;
