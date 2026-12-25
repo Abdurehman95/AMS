@@ -9,6 +9,8 @@ public interface OnboardingKitRepository extends JpaRepository<OnboardingKit, Lo
 
     boolean existsByCodeIgnoreCase(String code);
 
+    boolean existsByItemsHardwareModelId(Long hardwareModelId);
+
     @EntityGraph(attributePaths = {"items", "items.hardwareModel", "items.inventoryItem"})
     Optional<OnboardingKit> findWithItemsById(Long id);
 }
