@@ -40,12 +40,19 @@ import {
 } from "@/shared/hooks/use-dashboard-queries";
 import { useToast } from "@/shared/providers/ToastProvider";
 
-export function OrganizationManager() {
+interface OrganizationManagerProps {
+  readOnly?: boolean;
+}
+
+export function OrganizationManager({
+  readOnly = false,
+}: OrganizationManagerProps) {
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const { notify } = useToast();
-  const canManage = hasUserPermission(user, "DEPARTMENT_CATEGORY_MANAGE");
-  const canDeactivate = hasUserPermission(user, "DEPARTMENT_CATEGORY_DEACTIVATE");
+  const canManage = !readOnly && hasUserPermission(user, "DEPARTMENT_CATEGORY_MANAGE");
+  const canDeactivate =
+    !readOnly && hasUserPermission(user, "DEPARTMENT_CATEGORY_DEACTIVATE");
 
   const [deptSearch, setDeptSearch] = useState("");
   const [catSearch, setCatSearch] = useState("");
@@ -205,6 +212,8 @@ export function OrganizationManager() {
     }
   };
 
+  const showActions = canManage || canDeactivate;
+
   const departmentColumns: readonly DataTableColumn<Department>[] = [
     {
       key: "code",
@@ -233,45 +242,49 @@ export function OrganizationManager() {
         />
       ),
     },
-    {
-      key: "actions",
-      header: "Actions",
-      cell: (row) => (
-        <div className="flex flex-wrap gap-1.5">
-          {canManage ? (
-            <Button
-              type="button"
-              size="xs"
-              variant="outline"
-              onClick={() => {
-                setEditingDept(row);
-                setDeptCode(row.code);
-                setDeptName(row.name);
-                setDeptDescription(row.description ?? "");
-              }}
-            >
-              <Edit3 className="size-3" aria-hidden="true" />
-              <span>Edit</span>
-            </Button>
-          ) : null}
-          {canDeactivate && row.active ? (
-            <ConfirmationDialog
-              title={`Deactivate department ${row.code}?`}
-              description="Inactive departments cannot receive new asset assignments or destination transfers."
-              confirmLabel="Deactivate"
-              destructive
-              onConfirm={() => void handleDeactivateDepartment(row)}
-              trigger={
-                <Button type="button" size="xs" variant="destructive">
-                  <Ban className="size-3" aria-hidden="true" />
-                  <span>Deactivate</span>
-                </Button>
-              }
-            />
-          ) : null}
-        </div>
-      ),
-    },
+    ...(showActions
+      ? [
+          {
+            key: "actions",
+            header: "Actions",
+            cell: (row: Department) => (
+              <div className="flex flex-wrap gap-1.5">
+                {canManage ? (
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="outline"
+                    onClick={() => {
+                      setEditingDept(row);
+                      setDeptCode(row.code);
+                      setDeptName(row.name);
+                      setDeptDescription(row.description ?? "");
+                    }}
+                  >
+                    <Edit3 className="size-3" aria-hidden="true" />
+                    <span>Edit</span>
+                  </Button>
+                ) : null}
+                {canDeactivate && row.active ? (
+                  <ConfirmationDialog
+                    title={`Deactivate department ${row.code}?`}
+                    description="Inactive departments cannot receive new asset assignments or destination transfers."
+                    confirmLabel="Deactivate"
+                    destructive
+                    onConfirm={() => void handleDeactivateDepartment(row)}
+                    trigger={
+                      <Button type="button" size="xs" variant="destructive">
+                        <Ban className="size-3" aria-hidden="true" />
+                        <span>Deactivate</span>
+                      </Button>
+                    }
+                  />
+                ) : null}
+              </div>
+            ),
+          },
+        ]
+      : []),
   ];
 
   const categoryColumns: readonly DataTableColumn<AssetCategory>[] = [
@@ -302,49 +315,61 @@ export function OrganizationManager() {
         />
       ),
     },
-    {
-      key: "actions",
-      header: "Actions",
-      cell: (row) => (
-        <div className="flex flex-wrap gap-1.5">
-          {canManage ? (
-            <Button
-              type="button"
-              size="xs"
-              variant="outline"
-              onClick={() => {
-                setEditingCat(row);
-                setCatCode(row.code);
-                setCatName(row.name);
-                setCatDescription(row.description ?? "");
-              }}
-            >
-              <Edit3 className="size-3" aria-hidden="true" />
-              <span>Edit</span>
-            </Button>
-          ) : null}
-          {canDeactivate && row.active ? (
-            <ConfirmationDialog
-              title={`Deactivate category ${row.code}?`}
-              description="Inactive categories cannot be selected when registering new fixed assets."
-              confirmLabel="Deactivate"
-              destructive
-              onConfirm={() => void handleDeactivateCategory(row)}
-              trigger={
-                <Button type="button" size="xs" variant="destructive">
-                  <Ban className="size-3" aria-hidden="true" />
-                  <span>Deactivate</span>
-                </Button>
-              }
-            />
-          ) : null}
-        </div>
-      ),
-    },
+    ...(showActions
+      ? [
+          {
+            key: "actions",
+            header: "Actions",
+            cell: (row: AssetCategory) => (
+              <div className="flex flex-wrap gap-1.5">
+                {canManage ? (
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="outline"
+                    onClick={() => {
+                      setEditingCat(row);
+                      setCatCode(row.code);
+                      setCatName(row.name);
+                      setCatDescription(row.description ?? "");
+                    }}
+                  >
+                    <Edit3 className="size-3" aria-hidden="true" />
+                    <span>Edit</span>
+                  </Button>
+                ) : null}
+                {canDeactivate && row.active ? (
+                  <ConfirmationDialog
+                    title={`Deactivate category ${row.code}?`}
+                    description="Inactive categories cannot be selected when registering new fixed assets."
+                    confirmLabel="Deactivate"
+                    destructive
+                    onConfirm={() => void handleDeactivateCategory(row)}
+                    trigger={
+                      <Button type="button" size="xs" variant="destructive">
+                        <Ban className="size-3" aria-hidden="true" />
+                        <span>Deactivate</span>
+                      </Button>
+                    }
+                  />
+                ) : null}
+              </div>
+            ),
+          },
+        ]
+      : []),
   ];
 
   return (
     <div className="space-y-4">
+      {!canManage && !canDeactivate ? (
+        <FeedbackBanner
+          tone="info"
+          title="Read-Only Reference Directory"
+          description="Departments and asset categories are managed exclusively by System Administration (SYSTEM_ADMIN). You can view and select active records during asset registration, assignments, and transfers."
+        />
+      ) : null}
+
       {errorMsg ? (
         <FeedbackBanner
           tone="destructive"
@@ -470,7 +495,11 @@ export function OrganizationManager() {
                 }
                 onRetry={() => void departmentsQuery.refetch()}
                 emptyTitle="No departments found"
-                emptyDescription="Create a department above to enable asset custody assignments."
+                emptyDescription={
+                  canManage
+                    ? "Create a department above to enable asset custody assignments."
+                    : "Ask a System Administrator to register departments."
+                }
               />
               <Pagination
                 page={deptPagination.page}
@@ -591,7 +620,11 @@ export function OrganizationManager() {
                 }
                 onRetry={() => void categoriesQuery.refetch()}
                 emptyTitle="No asset categories found"
-                emptyDescription="Create an active category before registering fixed assets."
+                emptyDescription={
+                  canManage
+                    ? "Create an active category before registering fixed assets."
+                    : "Ask a System Administrator to register asset categories."
+                }
               />
               <Pagination
                 page={catPagination.page}
