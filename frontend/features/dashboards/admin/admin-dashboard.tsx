@@ -572,7 +572,7 @@ export function AdminDashboard({ currentDateLabel }: AdminDashboardProps) {
         <ResponsiveCardGrid columns={2}>
           <DistributionChartWidget
             title="Assets by Lifecycle Status"
-            description="Live status breakdown from /api/v1/assets."
+            description="Live status breakdown across registered assets."
             data={statusDist}
             variant="donut"
             showPercentages
@@ -625,7 +625,7 @@ export function AdminDashboard({ currentDateLabel }: AdminDashboardProps) {
             />
             <RecentAssetsTableWidget
               title="Recently Registered Assets"
-              description="Most recent records returned by /api/v1/assets."
+              description="Most recent registered asset records."
               assets={scopedAssets.slice(0, 5)}
               loading={assetsQuery.isLoading}
               error={formatQueryError(assetsQuery.error)}

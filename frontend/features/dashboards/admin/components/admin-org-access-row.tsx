@@ -197,7 +197,7 @@ export function AdminOrgAccessRow({
               <span>Department Overview</span>
             </CardTitle>
             <CardDescription>
-              Registered assets and employees (`/api/v1/employees`: {employeeTotal}{" "}
+              Registered assets and employees ({employeeTotal}{" "}
               total, {activeEmployeeTotal} active) per department.
             </CardDescription>
           </div>

@@ -158,7 +158,7 @@ export function AdminMonitoringRow({
               <span>Recent Notifications &amp; System Activities</span>
             </CardTitle>
             <CardDescription>
-              Live immutable events from reporting-service (`/api/v1/audit/logs`).
+              Live immutable events from reporting-service.
             </CardDescription>
           </div>
           <div className="flex items-center gap-2">
