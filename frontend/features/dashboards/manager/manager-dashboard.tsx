@@ -37,7 +37,6 @@ import {
 import { DistributionChartWidget } from "@/widgets/charts";
 import {
   DashboardSectionHeading,
-  QuickActionsPanel,
   StatsOverviewGrid,
   type DashboardStatItem,
 } from "@/widgets/dashboard-stats";
@@ -225,11 +224,13 @@ export function ManagerDashboard() {
       (m) => ({
         id: `maint-${m.id}`,
         domain: "MAINTENANCE" as const,
-        reference: `Maintenance Request #${m.maintenanceRequestId}`,
+        reference: `${m.requestReference ?? `Request #${m.maintenanceRequestId}`}${m.assetTagSnapshot ? ` · ${m.assetTagSnapshot}` : ""}`,
         requestedBy: m.requestedBySubjectId,
         requestedAt: formatTimestamp(m.requestedAt),
         status: m.approvalStatus,
-        actionNote: "Review diagnosis & decide in Maintenance Approvals",
+        actionNote: m.faultDescription
+          ? `Major repair: ${m.faultDescription}`
+          : "Review diagnosis & decide in Maintenance Approvals",
         href: "/manager/maintenance",
       }),
     );
@@ -417,41 +418,6 @@ export function ManagerDashboard() {
           </Card>
         </TabsContent>
       </Tabs>
-
-      <QuickActionsPanel
-        actions={[
-          {
-            id: "qa-mgr-transfers",
-            label: "Transfer Approvals",
-            description: "Review and approve/reject pending departmental transfers",
-            href: "/manager/transfers",
-          },
-          {
-            id: "qa-mgr-disposals",
-            label: "Disposal Approvals",
-            description: "Authorize or reject asset retirement requests",
-            href: "/manager/disposals",
-          },
-          {
-            id: "qa-mgr-maintenance",
-            label: "Major Maintenance Approvals",
-            description: "Inspect diagnoses and decide major workshop repairs",
-            href: "/manager/maintenance",
-          },
-          {
-            id: "qa-mgr-licenses",
-            label: "License Renewal Approvals",
-            description: "Approve or reject software license renewal requests",
-            href: "/manager/licenses",
-          },
-          {
-            id: "qa-mgr-audit",
-            label: "Audit & Executive Reports",
-            description: "Inspect read-only lifecycle reports and audit trail",
-            href: "/auditor",
-          },
-        ]}
-      />
     </div>
   );
 }
