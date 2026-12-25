@@ -4,6 +4,7 @@ export function getAssetStatusTone(status: string): StatusTone {
   switch (status) {
     case "AVAILABLE":
     case "COMPLETED":
+    case "CLOSED":
     case "ACTIVE":
     case "APPROVED":
     case "RECEIVED":
@@ -18,6 +19,7 @@ export function getAssetStatusTone(status: string): StatusTone {
     case "REGISTERED":
       return "info";
     case "UNDER_MAINTENANCE":
+    case "READY_FOR_COLLECTION":
     case "PENDING":
     case "PENDING_CONFIRMATION":
     case "PENDING_APPROVAL":
