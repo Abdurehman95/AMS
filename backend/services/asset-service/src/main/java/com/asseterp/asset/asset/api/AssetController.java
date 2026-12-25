@@ -67,6 +67,7 @@ public class AssetController {
             @RequestParam(required = false) String assetTag,
             @RequestParam(required = false) String name,
             @RequestParam(required = false) Long categoryId,
+            @RequestParam(required = false) Long hardwareModelId,
             @RequestParam(required = false) AssetStatus status,
             @RequestParam(required = false) AssetCondition condition,
             @RequestParam(required = false) Long departmentId,
@@ -79,7 +80,7 @@ public class AssetController {
         return ApiResponse.ok(
                 "Assets retrieved",
                 assetService.search(
-                        assetTag, name, categoryId, status, condition,
+                        assetTag, name, categoryId, hardwareModelId, status, condition,
                         departmentId, custodianSubjectId, location, acquiredFrom, acquiredTo,
                         pageable, authentication),
                 CorrelationIdHolder.getCurrentCorrelationId());
@@ -98,10 +99,12 @@ public class AssetController {
     @PreAuthorize("@authz.hasPermission(authentication, 'ASSET_REGISTER_UPDATE')")
     public ApiResponse<AssetResponse> updateMetadata(
             @PathVariable Long id,
-            @Valid @RequestBody UpdateAssetMetadataRequest request) {
+            @Valid @RequestBody UpdateAssetMetadataRequest request,
+            Authentication authentication) {
+        String actor = SecuritySubjectUtils.requireSubject(authentication);
         return ApiResponse.ok(
                 "Asset metadata updated",
-                assetService.updateMetadata(id, request),
+                assetService.updateMetadata(id, request, actor),
                 CorrelationIdHolder.getCurrentCorrelationId());
     }
 
