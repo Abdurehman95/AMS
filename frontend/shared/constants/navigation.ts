@@ -157,6 +157,14 @@ export const WORKSPACE_NAVIGATIONS: readonly WorkspaceNavigation[] = [
             icon: LayoutDashboard,
             allowedRoles: ADMIN_ROLES,
           },
+          {
+            id: "admin-maintenance",
+            label: "Maintenance Requests",
+            href: "/admin/maintenance",
+            icon: Wrench,
+            allowedRoles: ADMIN_ROLES,
+            requiredPermission: "MAINTENANCE_ASSIGN",
+          },
         ],
       },
       {
@@ -392,13 +400,6 @@ export const WORKSPACE_NAVIGATIONS: readonly WorkspaceNavigation[] = [
           label: "Disposals",
           href: "/assets/disposals",
           icon: Trash2,
-          allowedRoles: ASSET_ROLES,
-        },
-        {
-          id: "assets-classifications",
-          label: "Categories & Depts",
-          href: "/assets/classifications",
-          icon: Tags,
           allowedRoles: ASSET_ROLES,
         },
         {
