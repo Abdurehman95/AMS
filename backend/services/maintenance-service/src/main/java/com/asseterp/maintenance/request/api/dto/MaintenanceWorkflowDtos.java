@@ -13,8 +13,12 @@ public final class MaintenanceWorkflowDtos {
     }
 
     public record AssignTechnicianDto(
-            @NotBlank @Size(max = 100) String technicianSubjectId
+            @NotBlank @Size(max = 100) String technicianSubjectId,
+            @Size(max = 1000) String reason
     ) {
+        public AssignTechnicianDto(String technicianSubjectId) {
+            this(technicianSubjectId, null);
+        }
     }
 
     public record UpdateMaintenanceStatusDto(
@@ -85,7 +89,56 @@ public final class MaintenanceWorkflowDtos {
 
     public record CompleteMaintenanceDto(
             @NotBlank @Size(max = 2000) String completionNotes,
-            @Size(max = 20) String resultingAssetCondition
+            @Size(max = 20) String resultingAssetCondition,
+            @Size(max = 2000) String repairSummary,
+            Long collectionLocationId
+    ) {
+        public CompleteMaintenanceDto(String completionNotes, String resultingAssetCondition) {
+            this(completionNotes, resultingAssetCondition, null, null);
+        }
+
+        public CompleteMaintenanceDto(
+                String completionNotes,
+                String resultingAssetCondition,
+                String repairSummary) {
+            this(completionNotes, resultingAssetCondition, repairSummary, null);
+        }
+    }
+
+    public record ConfirmReceiptDto(
+            @Size(max = 2000) String remarks
+    ) {
+    }
+
+    public record ReopenMaintenanceDto(
+            @NotBlank @Size(max = 2000) String reason,
+            com.asseterp.maintenance.request.domain.MaintenancePriority priority,
+            boolean majorMaintenance
+    ) {
+    }
+
+    public record AssignmentHistoryResponse(
+            Long id,
+            Long maintenanceRequestId,
+            String previousTechnicianSubjectId,
+            String assignedTechnicianSubjectId,
+            String assignedBySubjectId,
+            String reason,
+            Instant assignedAt
+    ) {
+    }
+
+    public record TechnicianAvailabilityResponse(
+            String keycloakUserId,
+            String username,
+            String fullName,
+            String email,
+            String status,
+            Long departmentId,
+            String departmentCode,
+            String departmentName,
+            long activeWorkloadCount,
+            boolean available
     ) {
     }
 
@@ -107,7 +160,19 @@ public final class MaintenanceWorkflowDtos {
             String approvalStatus,
             String approvalRemarks,
             Instant requestedAt,
-            Instant decidedAt
+            Instant decidedAt,
+            String requestReference,
+            Long assetId,
+            String assetTagSnapshot,
+            String priority,
+            String problemDescription,
+            String faultDescription,
+            String rootCause,
+            String recommendedAction,
+            BigDecimal totalMaterialCost,
+            String latestInspectionFindings,
+            String latestInspectionCondition,
+            String latestInspectionRecommendation
     ) {
     }
 
