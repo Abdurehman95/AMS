@@ -13,6 +13,7 @@ import com.asseterp.asset.audit.AuditPublisher;
 import com.asseterp.asset.department.application.DepartmentService;
 import com.asseterp.asset.department.domain.Department;
 import com.asseterp.asset.employee.application.CustodianEligibilityValidator;
+import com.asseterp.asset.software.application.SoftwareComplianceService;
 import com.asseterp.asset.user.application.UserAccountSyncService;
 import com.asseterp.asset.user.domain.UserAccount;
 import com.asseterp.common.error.ForbiddenOperationException;
@@ -24,6 +25,7 @@ import com.asseterp.common.security.SecuritySubjectUtils;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -45,6 +47,12 @@ public class AssetAssignmentService {
     private final UserAccountSyncService userAccountSyncService;
     private final CustodianEligibilityValidator custodianEligibilityValidator;
     private final AuditPublisher auditPublisher;
+    private SoftwareComplianceService complianceService;
+
+    @Autowired(required = false)
+    public void setComplianceService(SoftwareComplianceService complianceService) {
+        this.complianceService = complianceService;
+    }
 
     public AssetAssignmentService(
             AssetAssignmentRepository assignmentRepository,
@@ -93,6 +101,12 @@ public class AssetAssignmentService {
             asset.transitionStatus(AssetStatus.ASSIGNED);
             assetRepository.saveAndFlush(asset);
 
+            if (complianceService != null) {
+                complianceService.recalculateForAsset(
+                        asset.getId(),
+                        "Asset assigned to custodian " + saved.getCustodianSubjectId());
+            }
+
             auditPublisher.publish("ASSET_ASSIGNMENT", saved.getId(), "CREATE_ASSIGNMENT",
                     Map.of("assetId", asset.getId(),
                             "departmentId", department.getId(),
@@ -139,6 +153,12 @@ public class AssetAssignmentService {
             assetRepository.saveAndFlush(asset);
         }
 
+        if (complianceService != null) {
+            complianceService.recalculateForAsset(
+                    asset.getId(),
+                    "Assignment confirmed by custodian " + callerSubject);
+        }
+
         auditPublisher.publish("ASSET_ASSIGNMENT", saved.getId(), "CONFIRM_ASSIGNMENT",
                 Map.of("assetId", asset.getId(), "custodianSubjectId", callerSubject));
 
@@ -163,6 +183,12 @@ public class AssetAssignmentService {
         if (asset.getStatus() == AssetStatus.ASSIGNED) {
             asset.transitionStatus(AssetStatus.AVAILABLE);
             assetRepository.saveAndFlush(asset);
+        }
+
+        if (complianceService != null) {
+            complianceService.recalculateForAsset(
+                    asset.getId(),
+                    "Assignment ended: " + (saved.getEndReason() != null ? saved.getEndReason() : "no reason"));
         }
 
         auditPublisher.publish("ASSET_ASSIGNMENT", saved.getId(), "END_ASSIGNMENT",
