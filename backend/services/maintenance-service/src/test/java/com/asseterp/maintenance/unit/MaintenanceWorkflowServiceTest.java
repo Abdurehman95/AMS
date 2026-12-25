@@ -1,26 +1,39 @@
 package com.asseterp.maintenance.unit;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.asseterp.common.error.BusinessRuleException;
 import com.asseterp.common.error.ForbiddenOperationException;
 import com.asseterp.common.error.ResourceConflictException;
+import com.asseterp.maintenance.approval.domain.ApprovalStatus;
 import com.asseterp.maintenance.approval.domain.MaintenanceApproval;
 import com.asseterp.maintenance.approval.persistence.MaintenanceApprovalRepository;
 import com.asseterp.maintenance.audit.AuditPublisher;
+import com.asseterp.maintenance.diagnosis.domain.MaintenanceDiagnosis;
 import com.asseterp.maintenance.diagnosis.persistence.MaintenanceDiagnosisRepository;
 import com.asseterp.maintenance.inspection.persistence.MaintenanceInspectionRepository;
 import com.asseterp.maintenance.integration.AssetServiceClient;
+import com.asseterp.maintenance.request.api.dto.MaintenanceWorkflowDtos.CompleteMaintenanceDto;
+import com.asseterp.maintenance.request.api.dto.MaintenanceWorkflowDtos.RecordDiagnosisDto;
 import com.asseterp.maintenance.request.api.dto.MaintenanceWorkflowDtos.RecordWorkDto;
 import com.asseterp.maintenance.request.application.MaintenanceWorkflowService;
 import com.asseterp.maintenance.request.domain.MaintenancePriority;
 import com.asseterp.maintenance.request.domain.MaintenanceRequest;
+import com.asseterp.maintenance.request.domain.MaintenanceStatus;
 import com.asseterp.maintenance.request.persistence.MaintenanceRequestRepository;
+import com.asseterp.maintenance.work.domain.MaintenanceWorkRecord;
 import com.asseterp.maintenance.work.persistence.MaintenanceWorkRecordRepository;
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 
 class MaintenanceWorkflowServiceTest {
 
@@ -86,6 +99,87 @@ class MaintenanceWorkflowServiceTest {
         assertThatThrownBy(() -> service.recordWork(
                 3L, new RecordWorkDto("Proceeding anyway", null, null, null, BigDecimal.ZERO), "tech-1"))
                 .isInstanceOf(ResourceConflictException.class);
+    }
+
+    @Test
+    void autoSubmitsMajorRepairDiagnosisForManagerApproval() {
+        MaintenanceRequest req = MaintenanceRequest.create(
+                "MNT-4", 10L, "AST-4", "cust-1", "Board failure", MaintenancePriority.HIGH, false);
+        ReflectionTestUtils.setField(req, "id", 4L);
+        req.assignTechnician("tech-1");
+        req.markInspected();
+
+        when(requestRepository.findById(4L)).thenReturn(Optional.of(req));
+        when(diagnosisRepository.saveAndFlush(any(MaintenanceDiagnosis.class)))
+                .thenAnswer(inv -> inv.getArgument(0));
+        when(approvalRepository.existsByMaintenanceRequestIdAndApprovalStatus(4L, ApprovalStatus.PENDING))
+                .thenReturn(false);
+        when(approvalRepository.saveAndFlush(any(MaintenanceApproval.class)))
+                .thenAnswer(inv -> inv.getArgument(0));
+        when(requestRepository.saveAndFlush(any(MaintenanceRequest.class)))
+                .thenAnswer(inv -> inv.getArgument(0));
+
+        service.recordDiagnosis(
+                4L,
+                new RecordDiagnosisDto("Mainboard short", "Power surge", "Replace mainboard", true),
+                "tech-1");
+
+        assertThat(req.getStatus()).isEqualTo(MaintenanceStatus.PENDING_APPROVAL);
+        assertThat(req.isMajorMaintenance()).isTrue();
+        verify(approvalRepository).saveAndFlush(any(MaintenanceApproval.class));
+    }
+
+    @Test
+    void minorRepairDiagnosisDoesNotCreateManagerApproval() {
+        MaintenanceRequest req = MaintenanceRequest.create(
+                "MNT-5", 10L, "AST-5", "cust-1", "Loose cable", MaintenancePriority.LOW, false);
+        ReflectionTestUtils.setField(req, "id", 5L);
+        req.assignTechnician("tech-1");
+        req.markInspected();
+
+        when(requestRepository.findById(5L)).thenReturn(Optional.of(req));
+        when(diagnosisRepository.saveAndFlush(any(MaintenanceDiagnosis.class)))
+                .thenAnswer(inv -> inv.getArgument(0));
+        when(requestRepository.saveAndFlush(any(MaintenanceRequest.class)))
+                .thenAnswer(inv -> inv.getArgument(0));
+
+        service.recordDiagnosis(
+                5L,
+                new RecordDiagnosisDto("Cable unplugged", "Vibration", "Reseat display cable", false),
+                "tech-1");
+
+        assertThat(req.getStatus()).isEqualTo(MaintenanceStatus.DIAGNOSED);
+        assertThat(req.isMajorMaintenance()).isFalse();
+        verify(approvalRepository, never()).saveAndFlush(any(MaintenanceApproval.class));
+    }
+
+    @Test
+    void completeRequiresActiveCollectionLocation() {
+        MaintenanceRequest req = MaintenanceRequest.create(
+                "MNT-6", 10L, "AST-6", "cust-1", "Keyboard fault", MaintenancePriority.MEDIUM, false);
+        ReflectionTestUtils.setField(req, "id", 6L);
+        req.assignTechnician("tech-1");
+        req.startWork();
+
+        MaintenanceWorkRecord work = MaintenanceWorkRecord.record(
+                req, "tech-1", "Replaced keyboard", null, null, "Passed", BigDecimal.ZERO);
+
+        when(requestRepository.findById(6L)).thenReturn(Optional.of(req));
+        when(workRecordRepository.findByMaintenanceRequestIdOrderByCreatedAtDesc(6L))
+                .thenReturn(List.of(work));
+        when(assetServiceClient.listLocations(true))
+                .thenReturn(List.of(new AssetServiceClient.LocationSummaryResponse(
+                        2L, "LOC01", "it support", "floor 3", true)));
+
+        assertThatThrownBy(() -> service.complete(
+                6L, new CompleteMaintenanceDto("Done", "GOOD", "Replaced keys", null), "tech-1"))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("collection location");
+
+        assertThatThrownBy(() -> service.complete(
+                6L, new CompleteMaintenanceDto("Done", "GOOD", "Replaced keys", 999L), "tech-1"))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("does not exist or is inactive");
     }
 }
 
