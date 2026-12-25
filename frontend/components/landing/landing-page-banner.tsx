@@ -62,7 +62,7 @@ export function LandingPageBanner({
             />
             <Link
               href={secondaryHref}
-              className="inline-flex items-center justify-center gap-2 rounded-[9px] border border-[#DCE2EA] bg-white px-5 py-3 text-[15px] font-semibold text-[#252B35] transition-colors duration-200 hover:border-[#0756A5]/40 hover:bg-white/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0756A5] motion-reduce:transition-none"
+              className="inline-flex items-center justify-center gap-2 rounded-[20px] border border-[#DCE2EA] bg-white px-5 py-3 text-[15px] font-semibold text-[#252B35] transition-colors duration-200 hover:border-[#0756A5]/40 hover:bg-white/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0756A5] motion-reduce:transition-none"
             >
               <span>{secondaryLabel}</span>
               <ArrowRight className="size-4 text-[#0756A5]" aria-hidden="true" />
