@@ -17,6 +17,8 @@ public interface MaintenanceRequestRepository
 
     boolean existsByAssetIdAndStatusNotIn(Long assetId, Collection<MaintenanceStatus> statuses);
 
+    long countByAssignedTechnicianSubjectIdAndStatusIn(String technicianSubjectId, Collection<MaintenanceStatus> statuses);
+
     List<MaintenanceRequest> findByAssetIdOrderByRequestDateDesc(Long assetId);
 }
 
