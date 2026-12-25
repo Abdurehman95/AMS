@@ -95,16 +95,27 @@ public class SoftwareInstallation extends AuditableEntity {
         return entity;
     }
 
-    public void flagComplianceReview(String reasonNote) {
-        if (this.status == InstallationStatus.INSTALLED && this.softwareProduct.isLicenseRequired()) {
-            this.complianceStatus = InstallationComplianceStatus.REVIEW_REQUIRED;
-            this.licenseAllocation = null;
-            if (reasonNote != null && !reasonNote.isBlank()) {
-                this.notes = this.notes != null && !this.notes.isBlank()
-                        ? this.notes + " | " + reasonNote.trim()
-                        : reasonNote.trim();
+    public void applyComplianceEvaluation(
+            LicenseAllocation resolvedAllocation,
+            InstallationComplianceStatus resolvedStatus,
+            String reasonNote) {
+        if (this.status != InstallationStatus.INSTALLED) {
+            return;
+        }
+        this.licenseAllocation = resolvedAllocation;
+        this.complianceStatus = Objects.requireNonNull(resolvedStatus, "resolvedStatus");
+        if (reasonNote != null && !reasonNote.isBlank()) {
+            String trimmed = reasonNote.trim();
+            if (this.notes == null || this.notes.isBlank()) {
+                this.notes = trimmed;
+            } else if (!this.notes.contains(trimmed)) {
+                this.notes = this.notes + " | " + trimmed;
             }
         }
+    }
+
+    public void flagComplianceReview(String reasonNote) {
+        applyComplianceEvaluation(null, InstallationComplianceStatus.REVIEW_REQUIRED, reasonNote);
     }
 
     public void remove(String actorSubjectId, String notes) {
