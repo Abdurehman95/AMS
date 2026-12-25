@@ -8,6 +8,7 @@ import com.asseterp.common.pagination.PageResponse;
 import com.asseterp.common.pagination.PageableValidator;
 import com.asseterp.common.security.CommonRoles;
 import com.asseterp.common.security.SecuritySubjectUtils;
+import com.asseterp.maintenance.activity.application.MaintenanceActivityService;
 import com.asseterp.maintenance.approval.domain.ApprovalStatus;
 import com.asseterp.maintenance.approval.domain.MaintenanceApproval;
 import com.asseterp.maintenance.approval.persistence.MaintenanceApprovalRepository;
@@ -19,6 +20,7 @@ import com.asseterp.maintenance.inspection.persistence.MaintenanceInspectionRepo
 import com.asseterp.maintenance.integration.AssetServiceClient;
 import com.asseterp.maintenance.request.api.dto.CreateMaintenanceRequestDto;
 import com.asseterp.maintenance.request.api.dto.MaintenanceRequestResponse;
+import com.asseterp.maintenance.request.api.dto.MaintenanceWorkflowDtos.AssignmentHistoryResponse;
 import com.asseterp.maintenance.request.api.dto.MaintenanceWorkflowDtos.CompleteMaintenanceDto;
 import com.asseterp.maintenance.request.api.dto.MaintenanceWorkflowDtos.DiagnosisResponse;
 import com.asseterp.maintenance.request.api.dto.MaintenanceWorkflowDtos.InspectionResponse;
@@ -26,14 +28,19 @@ import com.asseterp.maintenance.request.api.dto.MaintenanceWorkflowDtos.Maintena
 import com.asseterp.maintenance.request.api.dto.MaintenanceWorkflowDtos.RecordDiagnosisDto;
 import com.asseterp.maintenance.request.api.dto.MaintenanceWorkflowDtos.RecordInspectionDto;
 import com.asseterp.maintenance.request.api.dto.MaintenanceWorkflowDtos.RecordWorkDto;
+import com.asseterp.maintenance.request.api.dto.MaintenanceWorkflowDtos.ReopenMaintenanceDto;
+import com.asseterp.maintenance.request.api.dto.MaintenanceWorkflowDtos.TechnicianAvailabilityResponse;
 import com.asseterp.maintenance.request.api.dto.MaintenanceWorkflowDtos.WorkRecordResponse;
+import com.asseterp.maintenance.request.domain.MaintenanceAssignmentHistory;
 import com.asseterp.maintenance.request.domain.MaintenancePriority;
 import com.asseterp.maintenance.request.domain.MaintenanceRequest;
 import com.asseterp.maintenance.request.domain.MaintenanceStatus;
+import com.asseterp.maintenance.request.persistence.MaintenanceAssignmentHistoryRepository;
 import com.asseterp.maintenance.request.persistence.MaintenanceRequestRepository;
 import com.asseterp.maintenance.work.domain.MaintenanceWorkRecord;
 import com.asseterp.maintenance.work.persistence.MaintenanceWorkRecordRepository;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -41,6 +48,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import jakarta.persistence.criteria.Predicate;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
@@ -59,7 +67,23 @@ public class MaintenanceWorkflowService {
     private static final Sort APPROVAL_DEFAULT_SORT = Sort.by(Sort.Direction.ASC, "requestedAt").and(Sort.by("id"));
     private static final Set<String> VALID_CONDITIONS = Set.of("NEW", "GOOD", "FAIR", "POOR", "DAMAGED");
     private static final List<MaintenanceStatus> FINALIZED_STATUSES =
-            List.of(MaintenanceStatus.COMPLETED, MaintenanceStatus.CANCELLED);
+            List.of(MaintenanceStatus.CLOSED, MaintenanceStatus.COMPLETED, MaintenanceStatus.CANCELLED);
+    private static final List<MaintenanceStatus> ACTIVE_TECH_WORKLOAD_STATUSES =
+            List.of(
+                    MaintenanceStatus.ASSIGNED,
+                    MaintenanceStatus.INSPECTED,
+                    MaintenanceStatus.DIAGNOSED,
+                    MaintenanceStatus.PENDING_APPROVAL,
+                    MaintenanceStatus.APPROVED,
+                    MaintenanceStatus.IN_PROGRESS);
+    private static final List<MaintenanceStatus> REASSIGNABLE_STATUSES =
+            List.of(
+                    MaintenanceStatus.REQUESTED,
+                    MaintenanceStatus.ASSIGNED,
+                    MaintenanceStatus.INSPECTED,
+                    MaintenanceStatus.DIAGNOSED,
+                    MaintenanceStatus.APPROVED,
+                    MaintenanceStatus.IN_PROGRESS);
 
     private final MaintenanceRequestRepository requestRepository;
     private final MaintenanceInspectionRepository inspectionRepository;
@@ -68,6 +92,16 @@ public class MaintenanceWorkflowService {
     private final MaintenanceWorkRecordRepository workRecordRepository;
     private final AssetServiceClient assetServiceClient;
     private final AuditPublisher auditPublisher;
+    private MaintenanceAssignmentHistoryRepository assignmentHistoryRepository;
+    private MaintenanceActivityService activityService;
+
+    @Autowired(required = false)
+    public void setLifecycleCollaborators(
+            MaintenanceAssignmentHistoryRepository assignmentHistoryRepository,
+            MaintenanceActivityService activityService) {
+        this.assignmentHistoryRepository = assignmentHistoryRepository;
+        this.activityService = activityService;
+    }
 
     public MaintenanceWorkflowService(
             MaintenanceRequestRepository requestRepository,
@@ -113,15 +147,22 @@ public class MaintenanceWorkflowService {
         }
 
         String ref = "MNT-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase(Locale.ROOT);
-        MaintenanceRequest saved = requestRepository.saveAndFlush(MaintenanceRequest.create(
+        MaintenanceRequest draft = MaintenanceRequest.create(
                 ref,
                 dto.assetId(),
                 eligibility.assetTag(),
                 actor,
                 dto.problemDescription(),
                 dto.priority(),
-                dto.majorMaintenance()));
+                dto.majorMaintenance());
+        draft.setOwnershipContext(
+                eligibility.currentDepartmentId(),
+                eligibility.currentDepartmentCode(),
+                eligibility.currentCustodianSubjectId());
+        MaintenanceRequest saved = requestRepository.saveAndFlush(draft);
 
+        logActivity("CREATE_MAINTENANCE_REQUEST", actor, saved,
+                "Submitted maintenance request " + saved.getRequestReference() + " for " + saved.getAssetTagSnapshot());
         auditPublisher.publish("MAINTENANCE_REQUEST", saved.getId(), "CREATE_MAINTENANCE_REQUEST",
                 Map.of("requestReference", saved.getRequestReference(),
                         "assetId", saved.getAssetId(),
@@ -137,10 +178,33 @@ public class MaintenanceWorkflowService {
             MaintenancePriority priority,
             String technician,
             Pageable pageable) {
+        return searchRequests(assetId, status, priority, technician, null, null, null, pageable, null);
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<MaintenanceRequestResponse> searchRequests(
+            Long assetId,
+            MaintenanceStatus status,
+            MaintenancePriority priority,
+            String technician,
+            Long departmentId,
+            Instant submittedFrom,
+            Instant submittedTo,
+            Pageable pageable,
+            Authentication authentication) {
         Pageable validated = PageableValidator.validate(pageable, ALLOWED_SORT_FIELDS, DEFAULT_SORT);
         String cleanTech = technician != null && !technician.isBlank() ? technician.trim() : null;
+        boolean custodianScoped = isCustodianOnly(authentication);
+        String caller = custodianScoped && authentication != null
+                ? SecuritySubjectUtils.requireSubject(authentication)
+                : null;
         Specification<MaintenanceRequest> spec = (root, cq, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
+            if (custodianScoped && caller != null) {
+                predicates.add(cb.or(
+                        cb.equal(root.get("requestedBySubjectId"), caller),
+                        cb.equal(root.get("custodianSubjectId"), caller)));
+            }
             if (assetId != null) {
                 predicates.add(cb.equal(root.get("assetId"), assetId));
             }
@@ -153,11 +217,63 @@ public class MaintenanceWorkflowService {
             if (cleanTech != null) {
                 predicates.add(cb.equal(root.get("assignedTechnicianSubjectId"), cleanTech));
             }
+            if (departmentId != null) {
+                predicates.add(cb.equal(root.get("departmentId"), departmentId));
+            }
+            if (submittedFrom != null) {
+                predicates.add(cb.greaterThanOrEqualTo(root.get("requestDate"), submittedFrom));
+            }
+            if (submittedTo != null) {
+                predicates.add(cb.lessThanOrEqualTo(root.get("requestDate"), submittedTo));
+            }
             return cb.and(predicates.toArray(Predicate[]::new));
         };
         return PageResponse.from(requestRepository
                 .findAll(spec, validated)
                 .map(MaintenanceRequestResponse::from));
+    }
+
+    @Transactional(readOnly = true)
+    public List<TechnicianAvailabilityResponse> listTechnicians() {
+        List<AssetServiceClient.TechnicianAccountResponse> accounts = assetServiceClient.listTechnicians(false);
+        return accounts.stream()
+                .map(acc -> {
+                    long workload = requestRepository.countByAssignedTechnicianSubjectIdAndStatusIn(
+                            acc.keycloakUserId(), ACTIVE_TECH_WORKLOAD_STATUSES);
+                    boolean active = "ACTIVE".equalsIgnoreCase(acc.status());
+                    return new TechnicianAvailabilityResponse(
+                            acc.keycloakUserId(),
+                            acc.username(),
+                            acc.fullName(),
+                            acc.email(),
+                            acc.status(),
+                            acc.departmentId(),
+                            acc.departmentCode(),
+                            acc.departmentName(),
+                            workload,
+                            active);
+                })
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<AssignmentHistoryResponse> listAssignmentHistory(Long requestId) {
+        requireRequest(requestId);
+        if (assignmentHistoryRepository == null) {
+            return List.of();
+        }
+        return assignmentHistoryRepository
+                .findByMaintenanceRequestIdOrderByAssignedAtDescIdDesc(requestId)
+                .stream()
+                .map(h -> new AssignmentHistoryResponse(
+                        h.getId(),
+                        h.getMaintenanceRequest().getId(),
+                        h.getPreviousTechnicianSubjectId(),
+                        h.getAssignedTechnicianSubjectId(),
+                        h.getAssignedBySubjectId(),
+                        h.getReason(),
+                        h.getAssignedAt()))
+                .toList();
     }
 
     @Transactional(readOnly = true)
@@ -185,17 +301,58 @@ public class MaintenanceWorkflowService {
 
     @Transactional
     public MaintenanceRequestResponse assignTechnician(Long requestId, String technicianSubjectId) {
+        return assignTechnician(requestId, technicianSubjectId, null, null);
+    }
+
+    @Transactional
+    public MaintenanceRequestResponse assignTechnician(
+            Long requestId,
+            String technicianSubjectId,
+            String reason,
+            String assignedBySubjectId) {
         MaintenanceRequest request = requireRequest(requestId);
-        if (request.getStatus() != MaintenanceStatus.REQUESTED
-                && request.getStatus() != MaintenanceStatus.ASSIGNED) {
+        if (!REASSIGNABLE_STATUSES.contains(request.getStatus())) {
             throw new ResourceConflictException(
                     "INVALID_MAINTENANCE_STATUS",
-                    "Only REQUESTED or ASSIGNED maintenance requests can be assigned.");
+                    "Maintenance request in status " + request.getStatus() + " cannot be assigned or reassigned.");
+        }
+        String cleanTech = technicianSubjectId.trim();
+        String previousTech = request.getAssignedTechnicianSubjectId();
+        boolean isReassignment = previousTech != null && !previousTech.isBlank();
+        if (isReassignment && previousTech.equals(cleanTech)) {
+            throw new ResourceConflictException(
+                    "DUPLICATE_TECHNICIAN_ASSIGNMENT",
+                    "Technician is already assigned to this maintenance request.");
+        }
+        if (isReassignment && (reason == null || reason.isBlank())) {
+            throw new BusinessRuleException(
+                    "REASSIGNMENT_REASON_REQUIRED",
+                    HttpStatus.BAD_REQUEST,
+                    "A reason is required when reassigning a maintenance request to another technician.");
+        }
+
+        // Validate against active WORKSHOP_TECHNICIAN accounts when Asset Service directory is available
+        if (assignedBySubjectId != null) {
+            List<AssetServiceClient.TechnicianAccountResponse> activeTechs = assetServiceClient.listTechnicians(true);
+            boolean eligibleTech = activeTechs.stream()
+                    .anyMatch(t -> cleanTech.equals(t.keycloakUserId()) && "ACTIVE".equalsIgnoreCase(t.status()));
+            if (!eligibleTech) {
+                throw new BusinessRuleException(
+                        "TECHNICIAN_INACTIVE_OR_INVALID",
+                        HttpStatus.UNPROCESSABLE_ENTITY,
+                        "Selected user is not an active WORKSHOP_TECHNICIAN account.");
+            }
         }
 
         boolean transitioningIntoWorkshop = request.getStatus() == MaintenanceStatus.REQUESTED;
-        request.assignTechnician(technicianSubjectId);
+        String actor = assignedBySubjectId != null && !assignedBySubjectId.isBlank() ? assignedBySubjectId : "system";
+        request.assignTechnician(cleanTech, actor);
         MaintenanceRequest saved = requestRepository.saveAndFlush(request);
+
+        if (assignmentHistoryRepository != null) {
+            assignmentHistoryRepository.save(MaintenanceAssignmentHistory.record(
+                    saved, previousTech, cleanTech, actor, reason));
+        }
 
         if (transitioningIntoWorkshop) {
             assetServiceClient.transitionAssetStatus(
@@ -206,8 +363,13 @@ public class MaintenanceWorkflowService {
                     saved.getRequestReference());
         }
 
-        auditPublisher.publish("MAINTENANCE_REQUEST", saved.getId(), "ASSIGN_TECHNICIAN",
-                Map.of("technicianSubjectId", saved.getAssignedTechnicianSubjectId()));
+        String eventType = isReassignment ? "REASSIGN_TECHNICIAN" : "ASSIGN_TECHNICIAN";
+        logActivity(eventType, actor, saved,
+                (isReassignment ? "Reassigned " : "Assigned ") + saved.getRequestReference()
+                        + " to technician " + cleanTech + (reason != null && !reason.isBlank() ? " (" + reason.trim() + ")" : ""));
+        auditPublisher.publish("MAINTENANCE_REQUEST", saved.getId(), eventType,
+                Map.of("technicianSubjectId", saved.getAssignedTechnicianSubjectId(),
+                        "assignedBySubjectId", actor));
 
         return MaintenanceRequestResponse.from(saved);
     }
@@ -281,8 +443,11 @@ public class MaintenanceWorkflowService {
     @Transactional
     public InspectionResponse recordInspection(Long requestId, RecordInspectionDto dto, String actorSubjectId) {
         MaintenanceRequest request = requireRequest(requestId);
-        if (request.getStatus() == MaintenanceStatus.COMPLETED || request.getStatus() == MaintenanceStatus.CANCELLED) {
-            throw new ResourceConflictException("MAINTENANCE_FINALIZED", "Cannot inspect a finalized maintenance request.");
+        if (request.getStatus() == MaintenanceStatus.COMPLETED
+                || request.getStatus() == MaintenanceStatus.CLOSED
+                || request.getStatus() == MaintenanceStatus.READY_FOR_COLLECTION
+                || request.getStatus() == MaintenanceStatus.CANCELLED) {
+            throw new ResourceConflictException("MAINTENANCE_FINALIZED", "Cannot inspect a finalized or completed maintenance request.");
         }
         if (request.getStatus() == MaintenanceStatus.REQUESTED) {
             throw new ResourceConflictException("TECHNICIAN_NOT_ASSIGNED", "Assign a technician before recording inspection.");
@@ -298,6 +463,8 @@ public class MaintenanceWorkflowService {
 
         auditPublisher.publish("MAINTENANCE_INSPECTION", saved.getId(), "RECORD_INSPECTION",
                 Map.of("maintenanceRequestId", requestId));
+        logActivity("RECORD_INSPECTION", actorSubjectId, request,
+                "Recorded inspection for " + request.getRequestReference());
 
         return toInspectionResponse(saved);
     }
@@ -314,8 +481,11 @@ public class MaintenanceWorkflowService {
     @Transactional
     public DiagnosisResponse recordDiagnosis(Long requestId, RecordDiagnosisDto dto, String actorSubjectId) {
         MaintenanceRequest request = requireRequest(requestId);
-        if (request.getStatus() == MaintenanceStatus.COMPLETED || request.getStatus() == MaintenanceStatus.CANCELLED) {
-            throw new ResourceConflictException("MAINTENANCE_FINALIZED", "Cannot diagnose a finalized maintenance request.");
+        if (request.getStatus() == MaintenanceStatus.COMPLETED
+                || request.getStatus() == MaintenanceStatus.CLOSED
+                || request.getStatus() == MaintenanceStatus.READY_FOR_COLLECTION
+                || request.getStatus() == MaintenanceStatus.CANCELLED) {
+            throw new ResourceConflictException("MAINTENANCE_FINALIZED", "Cannot diagnose a finalized or completed maintenance request.");
         }
         if (request.getStatus() == MaintenanceStatus.REQUESTED) {
             throw new ResourceConflictException("TECHNICIAN_NOT_ASSIGNED", "Assign a technician before recording diagnosis.");
@@ -338,10 +508,35 @@ public class MaintenanceWorkflowService {
                 dto.majorRepairRequired()));
 
         request.markDiagnosed(dto.majorRepairRequired());
+
+        MaintenanceApproval autoApproval = null;
+        if (dto.majorRepairRequired()
+                && !approvalRepository.existsByMaintenanceRequestIdAndApprovalStatus(
+                        requestId, ApprovalStatus.PENDING)) {
+            String autoRemarks = dto.recommendedAction() != null && !dto.recommendedAction().isBlank()
+                    ? dto.recommendedAction().trim()
+                    : dto.faultDescription().trim();
+            autoApproval = approvalRepository.saveAndFlush(
+                    MaintenanceApproval.createPending(request, actorSubjectId, autoRemarks));
+            request.submitForApproval();
+        }
         requestRepository.saveAndFlush(request);
 
         auditPublisher.publish("MAINTENANCE_DIAGNOSIS", saved.getId(), "RECORD_DIAGNOSIS",
                 Map.of("maintenanceRequestId", requestId, "majorRepairRequired", dto.majorRepairRequired()));
+        logActivity("RECORD_DIAGNOSIS", actorSubjectId, request,
+                "Recorded diagnosis for " + request.getRequestReference()
+                        + (dto.majorRepairRequired()
+                                ? " (major repair — automatically submitted for manager approval)"
+                                : " (minor repair)"));
+
+        if (autoApproval != null) {
+            auditPublisher.publish("MAINTENANCE_APPROVAL", autoApproval.getId(), "SUBMIT_MAINTENANCE_APPROVAL",
+                    Map.of("maintenanceRequestId", requestId, "autoSubmitted", true));
+            logActivity("SUBMIT_MAINTENANCE_APPROVAL", actorSubjectId, request,
+                    "Automatically submitted " + request.getRequestReference()
+                            + " for Authorized Manager approval following major repair diagnosis");
+        }
 
         return toDiagnosisResponse(saved);
     }
@@ -358,7 +553,10 @@ public class MaintenanceWorkflowService {
     @Transactional
     public MaintenanceApprovalResponse submitForApproval(Long requestId, String remarks, String actorSubjectId) {
         MaintenanceRequest request = requireRequest(requestId);
-        if (request.getStatus() == MaintenanceStatus.COMPLETED || request.getStatus() == MaintenanceStatus.CANCELLED) {
+        if (request.getStatus() == MaintenanceStatus.COMPLETED
+                || request.getStatus() == MaintenanceStatus.CLOSED
+                || request.getStatus() == MaintenanceStatus.READY_FOR_COLLECTION
+                || request.getStatus() == MaintenanceStatus.CANCELLED) {
             throw new ResourceConflictException("MAINTENANCE_FINALIZED", "Cannot submit a finalized request for approval.");
         }
         if (request.getStatus() == MaintenanceStatus.REQUESTED) {
@@ -386,6 +584,8 @@ public class MaintenanceWorkflowService {
 
         auditPublisher.publish("MAINTENANCE_APPROVAL", saved.getId(), "SUBMIT_MAINTENANCE_APPROVAL",
                 Map.of("maintenanceRequestId", requestId));
+        logActivity("SUBMIT_MAINTENANCE_APPROVAL", actorSubjectId, request,
+                "Submitted " + request.getRequestReference() + " for major repair approval");
 
         return toApprovalResponse(saved);
     }
@@ -438,6 +638,8 @@ public class MaintenanceWorkflowService {
 
         auditPublisher.publish("MAINTENANCE_APPROVAL", saved.getId(), "APPROVE_MAINTENANCE",
                 Map.of("maintenanceRequestId", req.getId()));
+        logActivity("APPROVE_MAINTENANCE", managerSubjectId, req,
+                "Approved major repair for " + req.getRequestReference());
 
         return toApprovalResponse(saved);
     }
@@ -478,6 +680,8 @@ public class MaintenanceWorkflowService {
 
         auditPublisher.publish("MAINTENANCE_APPROVAL", saved.getId(), "REJECT_MAINTENANCE",
                 Map.of("maintenanceRequestId", req.getId(), "remarks", remarks.trim()));
+        logActivity("REJECT_MAINTENANCE", managerSubjectId, req,
+                "Rejected major repair for " + req.getRequestReference() + ": " + remarks.trim());
 
         return toApprovalResponse(saved);
     }
@@ -511,6 +715,8 @@ public class MaintenanceWorkflowService {
 
         auditPublisher.publish("MAINTENANCE_WORK_RECORD", saved.getId(), "RECORD_REPAIR_WORK",
                 Map.of("maintenanceRequestId", requestId));
+        logActivity("RECORD_REPAIR_WORK", technicianSubjectId, request,
+                "Logged repair work on " + request.getRequestReference());
 
         return toWorkRecordResponse(saved);
     }
@@ -552,19 +758,155 @@ public class MaintenanceWorkflowService {
                     "At least one repair work record is required before completing maintenance.");
         }
 
-        request.complete(dto.completionNotes());
+        if (dto.collectionLocationId() == null) {
+            throw new BusinessRuleException(
+                    "COLLECTION_LOCATION_REQUIRED",
+                    HttpStatus.BAD_REQUEST,
+                    "Select a registered collection location before marking the repair ready for collection.");
+        }
+        AssetServiceClient.LocationSummaryResponse collectionLocation = assetServiceClient
+                .listLocations(true)
+                .stream()
+                .filter(loc -> loc.id() != null && loc.id().equals(dto.collectionLocationId()) && loc.active())
+                .findFirst()
+                .orElseThrow(() -> new BusinessRuleException(
+                        "COLLECTION_LOCATION_INVALID",
+                        HttpStatus.UNPROCESSABLE_ENTITY,
+                        "Selected collection location does not exist or is inactive."));
+
+        request.markReadyForCollection(
+                dto.repairSummary(),
+                dto.completionNotes(),
+                normalizedCondition,
+                collectionLocation.id(),
+                collectionLocation.code(),
+                collectionLocation.name());
         MaintenanceRequest saved = requestRepository.saveAndFlush(request);
 
+        // Do NOT change asset status to AVAILABLE yet; preserve custodian ownership in UNDER_MAINTENANCE
+        // until the assigned custodian confirms physical receipt of the repaired equipment.
+        String locationLabel = collectionLocation.name() + " (" + collectionLocation.code() + ")";
+        logActivity("READY_FOR_COLLECTION", technicianSubjectId != null ? technicianSubjectId : "system", saved,
+                "Repair completed for " + saved.getRequestReference()
+                        + "; ready for collection at " + locationLabel);
+        auditPublisher.publish("MAINTENANCE_REQUEST", saved.getId(), "READY_FOR_COLLECTION",
+                Map.of("assetId", saved.getAssetId(),
+                        "totalMaterialCost", saved.getTotalMaterialCost().toPlainString(),
+                        "collectionLocationId", collectionLocation.id(),
+                        "collectionLocationCode", collectionLocation.code()));
+
+        return MaintenanceRequestResponse.from(saved);
+    }
+
+    @Transactional
+    public MaintenanceRequestResponse confirmReceipt(Long requestId, String remarks, Authentication authentication) {
+        MaintenanceRequest request = requireRequest(requestId);
+        String actor = SecuritySubjectUtils.requireSubject(authentication);
+
+        // Verify caller is NOT a technician trying to close on behalf of custodian
+        if (!SecuritySubjectUtils.hasRole(authentication, CommonRoles.DEPARTMENT_CUSTODIAN)
+                && !hasAuthority(authentication, "ACTOR_DEPARTMENT_CUSTODIAN")) {
+            throw new ForbiddenOperationException(
+                    "CUSTODIAN_CONFIRMATION_REQUIRED",
+                    "Only the assigned department custodian can confirm receipt of repaired equipment.");
+        }
+
+        // Idempotent closure if the same custodian already confirmed
+        if (request.getStatus() == MaintenanceStatus.CLOSED
+                && actor.equals(request.getReceiptConfirmedBySubjectId())) {
+            return MaintenanceRequestResponse.from(request);
+        }
+        if (request.getStatus() != MaintenanceStatus.READY_FOR_COLLECTION) {
+            throw new ResourceConflictException(
+                    "INVALID_COLLECTION_STATUS",
+                    "Only READY_FOR_COLLECTION maintenance requests can be confirmed for receipt (current: " + request.getStatus() + ").");
+        }
+
+        String expectedCustodian = request.getCustodianSubjectId();
+        if (expectedCustodian == null || expectedCustodian.isBlank()) {
+            AssetServiceClient.AssetEligibilityResponse eligibility =
+                    assetServiceClient.checkMaintenanceEligibility(request.getAssetId());
+            expectedCustodian = eligibility != null ? eligibility.currentCustodianSubjectId() : null;
+        }
+        if (expectedCustodian == null || !actor.equals(expectedCustodian)) {
+            throw new ForbiddenOperationException(
+                    "CUSTODIAN_MISMATCH",
+                    "Only the original assigned custodian may confirm receipt of this equipment.");
+        }
+
+        request.confirmReceipt(actor);
+        MaintenanceRequest saved = requestRepository.saveAndFlush(request);
+
+        String reason = remarks != null && !remarks.isBlank()
+                ? remarks.trim()
+                : "Repaired equipment receipt confirmed by custodian";
+        // Asset Service automatically resolves target to ASSIGNED if active/pending assignment exists, else AVAILABLE
         assetServiceClient.transitionAssetStatus(
                 saved.getAssetId(),
-                "AVAILABLE",
-                normalizedCondition,
-                dto.completionNotes(),
+                "ASSIGNED",
+                saved.getResultingAssetCondition(),
+                reason,
                 saved.getRequestReference());
 
-        auditPublisher.publish("MAINTENANCE_REQUEST", saved.getId(), "COMPLETE_MAINTENANCE",
+        logActivity("CONFIRM_COLLECTION_RECEIPT", actor, saved,
+                "Custodian confirmed receipt of repaired " + saved.getAssetTagSnapshot()
+                        + " (" + saved.getRequestReference() + ") — CLOSED");
+        auditPublisher.publish("MAINTENANCE_REQUEST", saved.getId(), "CONFIRM_COLLECTION_RECEIPT",
                 Map.of("assetId", saved.getAssetId(),
-                        "totalMaterialCost", saved.getTotalMaterialCost().toPlainString()));
+                        "confirmedBy", actor));
+
+        return MaintenanceRequestResponse.from(saved);
+    }
+
+    @Transactional
+    public MaintenanceRequestResponse reopenRequest(Long requestId, ReopenMaintenanceDto dto, Authentication authentication) {
+        MaintenanceRequest previous = requireRequest(requestId);
+        if (previous.getStatus() != MaintenanceStatus.CLOSED
+                && previous.getStatus() != MaintenanceStatus.COMPLETED) {
+            throw new ResourceConflictException(
+                    "INVALID_REOPEN_STATUS",
+                    "Only CLOSED or COMPLETED maintenance requests can be reopened as a follow-up issue.");
+        }
+        String actor = SecuritySubjectUtils.requireSubject(authentication);
+        if (isCustodianOnly(authentication)) {
+            String owner = previous.getCustodianSubjectId() != null
+                    ? previous.getCustodianSubjectId()
+                    : previous.getRequestedBySubjectId();
+            if (!actor.equals(owner)) {
+                throw new ForbiddenOperationException(
+                        "CUSTODIAN_MISMATCH",
+                        "You can only reopen maintenance issues for your own assigned equipment.");
+            }
+        }
+        if (requestRepository.existsByAssetIdAndStatusNotIn(previous.getAssetId(), FINALIZED_STATUSES)) {
+            throw new ResourceConflictException(
+                    "OPEN_MAINTENANCE_EXISTS",
+                    "An open maintenance request already exists for this asset.");
+        }
+
+        String ref = "MNT-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase(Locale.ROOT);
+        MaintenanceRequest reopened = MaintenanceRequest.create(
+                ref,
+                previous.getAssetId(),
+                previous.getAssetTagSnapshot(),
+                actor,
+                dto.reason().trim(),
+                dto.priority() != null ? dto.priority() : previous.getPriority(),
+                dto.majorMaintenance());
+        reopened.setOwnershipContext(
+                previous.getDepartmentId(),
+                previous.getDepartmentCode(),
+                previous.getCustodianSubjectId());
+        reopened.linkReopenedFrom(previous.getId());
+        MaintenanceRequest saved = requestRepository.saveAndFlush(reopened);
+
+        logActivity("REOPEN_MAINTENANCE_REQUEST", actor, saved,
+                "Reopened fault linked to " + previous.getRequestReference()
+                        + " as " + saved.getRequestReference());
+        auditPublisher.publish("MAINTENANCE_REQUEST", saved.getId(), "REOPEN_MAINTENANCE_REQUEST",
+                Map.of("reopenedFromRequestId", previous.getId(),
+                        "previousReference", previous.getRequestReference(),
+                        "requestReference", saved.getRequestReference()));
 
         return MaintenanceRequestResponse.from(saved);
     }
@@ -584,10 +926,12 @@ public class MaintenanceWorkflowService {
 
     public void ensureExecutableForRepair(MaintenanceRequest request) {
         if (request.getStatus() == MaintenanceStatus.COMPLETED
+                || request.getStatus() == MaintenanceStatus.CLOSED
+                || request.getStatus() == MaintenanceStatus.READY_FOR_COLLECTION
                 || request.getStatus() == MaintenanceStatus.CANCELLED) {
             throw new ResourceConflictException(
                     "MAINTENANCE_FINALIZED",
-                    "Cannot modify a completed or cancelled maintenance request.");
+                    "Cannot modify a completed, ready-for-collection, closed, or cancelled maintenance request.");
         }
         if (request.getStatus() == MaintenanceStatus.REQUESTED) {
             throw new ResourceConflictException(
@@ -621,6 +965,23 @@ public class MaintenanceWorkflowService {
     public MaintenanceRequest requireRequest(Long requestId) {
         return requestRepository.findById(requestId)
                 .orElseThrow(() -> new ResourceNotFoundException("Maintenance request not found: " + requestId));
+    }
+
+    private void logActivity(String eventType, String actor, MaintenanceRequest req, String summary) {
+        if (activityService == null) {
+            return;
+        }
+        activityService.record(
+                UUID.randomUUID().toString(),
+                eventType,
+                actor != null && !actor.isBlank() ? actor : "system",
+                "MAINTENANCE_REQUEST",
+                String.valueOf(req.getId()),
+                req.getRequestReference(),
+                req.getAssetId(),
+                req.getAssignedTechnicianSubjectId(),
+                req.getRequestedBySubjectId(),
+                summary);
     }
 
     private static boolean hasAuthority(Authentication authentication, String authority) {
@@ -662,10 +1023,36 @@ public class MaintenanceWorkflowService {
     }
 
     private MaintenanceApprovalResponse toApprovalResponse(MaintenanceApproval a) {
+        MaintenanceRequest req = a.getMaintenanceRequest();
+        Long reqId = req.getId();
+        List<MaintenanceDiagnosis> diagnoses =
+                diagnosisRepository.findByMaintenanceRequestIdOrderByDiagnosedAtDesc(reqId);
+        MaintenanceDiagnosis latestDiag = diagnoses != null && !diagnoses.isEmpty() ? diagnoses.get(0) : null;
+        List<MaintenanceInspection> inspections =
+                inspectionRepository.findByMaintenanceRequestIdOrderByInspectionDateDesc(reqId);
+        MaintenanceInspection latestInsp = inspections != null && !inspections.isEmpty() ? inspections.get(0) : null;
+
         return new MaintenanceApprovalResponse(
-                a.getId(), a.getMaintenanceRequest().getId(), a.getRequestedBySubjectId(),
-                a.getApprovedBySubjectId(), a.getApprovalStatus().name(), a.getApprovalRemarks(),
-                a.getRequestedAt(), a.getDecidedAt());
+                a.getId(),
+                reqId,
+                a.getRequestedBySubjectId(),
+                a.getApprovedBySubjectId(),
+                a.getApprovalStatus().name(),
+                a.getApprovalRemarks(),
+                a.getRequestedAt(),
+                a.getDecidedAt(),
+                req.getRequestReference(),
+                req.getAssetId(),
+                req.getAssetTagSnapshot(),
+                req.getPriority() != null ? req.getPriority().name() : null,
+                req.getProblemDescription(),
+                latestDiag != null ? latestDiag.getFaultDescription() : null,
+                latestDiag != null ? latestDiag.getRootCause() : null,
+                latestDiag != null ? latestDiag.getRecommendedAction() : null,
+                req.getTotalMaterialCost(),
+                latestInsp != null ? latestInsp.getFindings() : null,
+                latestInsp != null ? latestInsp.getConditionAssessment() : null,
+                latestInsp != null ? latestInsp.getRecommendation() : null);
     }
 
     private WorkRecordResponse toWorkRecordResponse(MaintenanceWorkRecord w) {
