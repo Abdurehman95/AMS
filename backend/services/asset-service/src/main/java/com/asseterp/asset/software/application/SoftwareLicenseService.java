@@ -58,6 +58,7 @@ public class SoftwareLicenseService {
     private final SoftwareLicenseRenewalRepository renewalRepository;
     private final AssetReturnRepository assetReturnRepository;
     private final ReceivingService receivingService;
+    private final SoftwareComplianceService complianceService;
     private final AuditPublisher auditPublisher;
 
     public SoftwareLicenseService(
@@ -69,6 +70,7 @@ public class SoftwareLicenseService {
             SoftwareLicenseRenewalRepository renewalRepository,
             AssetReturnRepository assetReturnRepository,
             ReceivingService receivingService,
+            SoftwareComplianceService complianceService,
             AuditPublisher auditPublisher) {
         this.licenseRepository = licenseRepository;
         this.productService = productService;
@@ -78,6 +80,7 @@ public class SoftwareLicenseService {
         this.renewalRepository = renewalRepository;
         this.assetReturnRepository = assetReturnRepository;
         this.receivingService = receivingService;
+        this.complianceService = complianceService;
         this.auditPublisher = auditPublisher;
     }
 
@@ -195,6 +198,10 @@ public class SoftwareLicenseService {
                 request.status(),
                 request.notes());
         SoftwareLicense saved = licenseRepository.saveAndFlush(license);
+        complianceService.recalculateForLicense(
+                saved.getId(),
+                saved.getSoftwareProduct() != null ? saved.getSoftwareProduct().getId() : null,
+                "License " + saved.getLicenseCode() + " updated (" + saved.getEffectiveStatus() + ")");
         auditPublisher.publish("SOFTWARE_LICENSE", saved.getId(), "UPDATE_SOFTWARE_LICENSE",
                 Map.of("licenseCode", saved.getLicenseCode(), "status", saved.getEffectiveStatus().name()));
         return SoftwareLicenseResponse.from(saved);
@@ -315,6 +322,8 @@ public class SoftwareLicenseService {
                 installationRepository.countByStatus(InstallationStatus.INSTALLED),
                 installationRepository.countByComplianceStatusAndStatus(
                         InstallationComplianceStatus.REVIEW_REQUIRED, InstallationStatus.INSTALLED),
+                installationRepository.countByComplianceStatusAndStatus(
+                        InstallationComplianceStatus.NON_COMPLIANT, InstallationStatus.INSTALLED),
                 renewalRepository.countByStatus(RenewalRequestStatus.PENDING_APPROVAL),
                 renewalRepository.countByStatus(RenewalRequestStatus.APPROVED),
                 assetReturnRepository.countByStatus(AssetReturnStatus.PENDING_CONFIRMATION));
