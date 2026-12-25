@@ -3,7 +3,7 @@
 import { useMemo, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowLeftRight, Eye, Wrench } from "lucide-react";
+import { ArrowLeftRight, CheckCircle2, Eye, MapPin, RotateCcw, Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -12,6 +12,14 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   Select,
   SelectContent,
@@ -47,6 +55,7 @@ import {
   paginateClientItems,
   usePagination,
 } from "@/shared/components/pagination";
+import { ConfirmationDialog } from "@/shared/components/overlays/confirmation-dialog";
 import { WorkflowStatusBadge } from "@/shared/components/workflow/status-helpers";
 import {
   useAssetsQuery,
@@ -72,9 +81,10 @@ const MAINTENANCE_ELIGIBLE_STATUSES = new Set([
 
 function describeMaintenanceNextStep(req: MaintenanceRequest): string {
   const statusMap: Record<MaintenanceStatus, string> = {
-    REQUESTED: "Awaiting Asset Officer to assign an internal workshop technician.",
+    REQUESTED:
+      "Awaiting System Administrator to assign an available Workshop Technician.",
     ASSIGNED:
-      "Assigned to internal workshop technician; awaiting inspection & diagnosis.",
+      "Assigned to workshop technician; awaiting inspection & diagnosis.",
     INSPECTED: "Inspection complete; awaiting technical diagnosis.",
     DIAGNOSED: req.majorMaintenance
       ? "Diagnosis complete; awaiting submission to Authorized Manager."
@@ -82,9 +92,13 @@ function describeMaintenanceNextStep(req: MaintenanceRequest): string {
     PENDING_APPROVAL: "Awaiting Authorized Manager decision for major maintenance.",
     APPROVED: "Manager approved; workshop technician may begin repair work.",
     APPROVAL_REJECTED:
-      "Major maintenance approval rejected; awaiting Asset Officer review.",
+      "Major maintenance approval rejected; awaiting review.",
     IN_PROGRESS: "Internal workshop repair is actively in progress.",
-    COMPLETED: "Repair completed; asset returned to AVAILABLE status.",
+    READY_FOR_COLLECTION:
+      "Repair complete! Open 'Ready for Collection' to confirm physical receipt and close this request.",
+    CLOSED:
+      "Receipt confirmed and request closed. Use 'Report Still Faulty' if the issue persists.",
+    COMPLETED: "Repair completed; asset returned to service.",
     CANCELLED: "Maintenance request was cancelled.",
   };
   return statusMap[req.status];
@@ -112,6 +126,16 @@ export function CustodianRequestsWorkspace({
   const [selectedRequestId, setSelectedRequestId] = useState<number | null>(
     null,
   );
+  const [confirmingReceiptId, setConfirmingReceiptId] = useState<number | null>(
+    null,
+  );
+  const [reopenTarget, setReopenTarget] = useState<MaintenanceRequest | null>(
+    null,
+  );
+  const [reopenReason, setReopenReason] = useState("");
+  const [reopenPriority, setReopenPriority] =
+    useState<MaintenancePriority>("HIGH");
+  const [reopening, setReopening] = useState(false);
 
   // Transfer request state
   const [transferAssetId, setTransferAssetId] = useState(initialAssetId ?? "");
@@ -120,6 +144,9 @@ export function CustodianRequestsWorkspace({
   const [transferReason, setTransferReason] = useState("");
   const [submittingTransfer, setSubmittingTransfer] = useState(false);
 
+  const [activeTab, setActiveTab] = useState(
+    initialTab === "transfer" ? "transfer" : "issue",
+  );
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const maintPagination = usePagination(10);
   const transferPagination = usePagination(10);
@@ -197,6 +224,10 @@ export function CustodianRequestsWorkspace({
       ),
     [myMaintenance, maintPagination.page, maintPagination.size],
   );
+  const readyForCollection = useMemo(
+    () => myMaintenance.filter((req) => req.status === "READY_FOR_COLLECTION"),
+    [myMaintenance],
+  );
   const selectedRequest = useMemo(
     () => myMaintenance.find((r) => r.id === selectedRequestId) ?? null,
     [myMaintenance, selectedRequestId],
@@ -242,7 +273,7 @@ export function CustodianRequestsWorkspace({
       notify({
         tone: "success",
         title: `Maintenance request ${res.data.requestReference} submitted`,
-        description: `Status: ${res.data.status}. Next step: Asset Officer assigns an internal workshop technician.`,
+        description: `Status: ${res.data.status}. Next step: System Administrator assigns an available Workshop Technician.`,
       });
       await Promise.all([
         queryClient.invalidateQueries({
@@ -313,6 +344,75 @@ export function CustodianRequestsWorkspace({
     }
   };
 
+  const handleConfirmReceipt = async (req: MaintenanceRequest) => {
+    setErrorMsg(null);
+    setConfirmingReceiptId(req.id);
+    try {
+      await maintenanceServiceClient.confirmReceipt(req.id, {
+        remarks: "Repaired equipment received by custodian",
+      });
+      notify({
+        tone: "success",
+        title: `Receipt confirmed — ${req.requestReference}`,
+        description: `${req.assetTagSnapshot} handover confirmed and request CLOSED.`,
+      });
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: ["dashboard", "maintenance", "requests"],
+        }),
+        queryClient.invalidateQueries({ queryKey: ["dashboard", "assets"] }),
+        queryClient.invalidateQueries({ queryKey: ["dashboard", "asset"] }),
+      ]);
+    } catch (err) {
+      const msg = resolveErrorMessage(err);
+      setErrorMsg(msg);
+      notify({
+        tone: "destructive",
+        title: "Receipt confirmation failed",
+        description: msg,
+      });
+    } finally {
+      setConfirmingReceiptId(null);
+    }
+  };
+
+  const handleReopenSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!reopenTarget || !reopenReason.trim()) {
+      setErrorMsg("Provide an explanation describing why the equipment is still faulty.");
+      return;
+    }
+    setErrorMsg(null);
+    setReopening(true);
+    try {
+      const res = await maintenanceServiceClient.reopenRequest(reopenTarget.id, {
+        reason: reopenReason.trim(),
+        priority: reopenPriority,
+        majorMaintenance: false,
+      });
+      notify({
+        tone: "success",
+        title: `Follow-up request ${res.data.requestReference} created`,
+        description: `Linked to previous repair ${reopenTarget.requestReference}. Previous history preserved.`,
+      });
+      setReopenTarget(null);
+      setReopenReason("");
+      await queryClient.invalidateQueries({
+        queryKey: ["dashboard", "maintenance", "requests"],
+      });
+    } catch (err) {
+      const msg = resolveErrorMessage(err);
+      setErrorMsg(msg);
+      notify({
+        tone: "destructive",
+        title: "Unable to reopen issue",
+        description: msg,
+      });
+    } finally {
+      setReopening(false);
+    }
+  };
+
   const issueColumns: readonly DataTableColumn<MaintenanceRequest>[] = [
     {
       key: "ref",
@@ -347,17 +447,34 @@ export function CustodianRequestsWorkspace({
       key: "action",
       header: "Progress",
       cell: (row) => (
-        <Button
-          type="button"
-          size="xs"
-          variant={selectedRequestId === row.id ? "default" : "outline"}
-          onClick={() =>
-            setSelectedRequestId(selectedRequestId === row.id ? null : row.id)
-          }
-        >
-          <Eye className="size-3" aria-hidden="true" />
-          <span>{selectedRequestId === row.id ? "Hide" : "Details"}</span>
-        </Button>
+        <div className="flex flex-wrap gap-1.5">
+          <Button
+            type="button"
+            size="xs"
+            variant={selectedRequestId === row.id ? "default" : "outline"}
+            onClick={() =>
+              setSelectedRequestId(selectedRequestId === row.id ? null : row.id)
+            }
+          >
+            <Eye className="size-3" aria-hidden="true" />
+            <span>{selectedRequestId === row.id ? "Hide" : "Details"}</span>
+          </Button>
+          {row.status === "CLOSED" || row.status === "COMPLETED" ? (
+            <Button
+              type="button"
+              size="xs"
+              variant="outline"
+              onClick={() => {
+                setReopenTarget(row);
+                setReopenReason("");
+                setReopenPriority("HIGH");
+              }}
+            >
+              <RotateCcw className="size-3" aria-hidden="true" />
+              <span>Still Faulty</span>
+            </Button>
+          ) : null}
+        </div>
       ),
     },
   ];
@@ -435,8 +552,44 @@ export function CustodianRequestsWorkspace({
         </div>
       ) : null}
 
+      {readyForCollection.length > 0 ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#F58220]/40 bg-[#F58220]/10 p-4 text-xs">
+          <div className="space-y-1">
+            <p className="flex items-center gap-1.5 text-sm font-semibold text-[#252B35]">
+              <MapPin className="size-4 text-[#F58220]" aria-hidden="true" />
+              <span>
+                {readyForCollection.length} repaired item
+                {readyForCollection.length === 1 ? " is" : "s are"} ready for collection
+              </span>
+            </p>
+            <p className="text-muted-foreground">
+              {readyForCollection
+                .map((r) =>
+                  `${r.assetTagSnapshot} (${r.requestReference})${
+                    r.collectionLocationName
+                      ? ` at ${r.collectionLocationName}${
+                          r.collectionLocationCode ? ` (${r.collectionLocationCode})` : ""
+                        }`
+                      : ""
+                  }`,
+                )
+                .join(" · ")}
+            </p>
+          </div>
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => setActiveTab("collection")}
+          >
+            <CheckCircle2 className="size-3.5" aria-hidden="true" />
+            <span>View Collection Details</span>
+          </Button>
+        </div>
+      ) : null}
+
       <Tabs
-        defaultValue={initialTab === "transfer" ? "transfer" : "issue"}
+        value={activeTab}
+        onValueChange={setActiveTab}
         className="space-y-4"
       >
         <TabsList>
@@ -444,11 +597,126 @@ export function CustodianRequestsWorkspace({
             <Wrench className="size-4" aria-hidden="true" />
             <span>Report Maintenance Issue</span>
           </TabsTrigger>
+          <TabsTrigger value="collection" className="gap-1.5">
+            <CheckCircle2 className="size-4" aria-hidden="true" />
+            <span>
+              Ready for Collection
+              {readyForCollection.length > 0
+                ? ` (${readyForCollection.length})`
+                : ""}
+            </span>
+          </TabsTrigger>
           <TabsTrigger value="transfer" className="gap-1.5">
             <ArrowLeftRight className="size-4" aria-hidden="true" />
             <span>Request Transfer / Handover</span>
           </TabsTrigger>
         </TabsList>
+
+        <TabsContent value="collection" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <CheckCircle2 className="size-4 text-[#0756A5]" aria-hidden="true" />
+                <span>Repaired Equipment Ready for Collection</span>
+              </CardTitle>
+              <CardDescription>
+                Confirm physical receipt after inspecting your repaired equipment. Confirming closes the request and restores your asset status to ASSIGNED.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {readyForCollection.length === 0 ? (
+                <p className="py-6 text-center text-sm text-muted-foreground">
+                  No repaired equipment is currently awaiting collection.
+                </p>
+              ) : (
+                readyForCollection.map((req) => (
+                  <div
+                    key={req.id}
+                    className="space-y-3 rounded-xl border border-[#F58220]/40 bg-[#F58220]/5 p-4 text-xs"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div>
+                        <p className="font-mono text-sm font-semibold text-[#0756A5]">
+                          {req.requestReference} · {req.assetTagSnapshot}
+                        </p>
+                        <p className="text-muted-foreground">
+                          Completed:{" "}
+                          {req.completedAt
+                            ? formatTimestamp(req.completedAt)
+                            : "—"}
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        <WorkflowStatusBadge status={req.status} />
+                        {req.resultingAssetCondition ? (
+                          <WorkflowStatusBadge
+                            status={req.resultingAssetCondition}
+                          />
+                        ) : null}
+                      </div>
+                    </div>
+                    <div className="rounded-lg border border-[#0756A5]/30 bg-white p-3">
+                      <p className="flex items-center gap-1.5 font-semibold text-[#0756A5]">
+                        <MapPin className="size-3.5" aria-hidden="true" />
+                        <span>Collection Location</span>
+                      </p>
+                      <p className="mt-1 font-medium text-[#252B35]">
+                        {req.collectionLocationName
+                          ? `${req.collectionLocationName}${
+                              req.collectionLocationCode
+                                ? ` (${req.collectionLocationCode})`
+                                : ""
+                            }`
+                          : "IT Support Desk"}
+                      </p>
+                    </div>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div>
+                        <p className="font-semibold text-foreground">
+                          Reported Problem
+                        </p>
+                        <p className="mt-0.5 text-muted-foreground">
+                          {req.problemDescription}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="font-semibold text-foreground">
+                          Repair Summary &amp; Notes
+                        </p>
+                        <p className="mt-0.5 text-muted-foreground">
+                          {req.repairSummary
+                            ? `${req.repairSummary} — `
+                            : ""}
+                          {req.completionNotes ?? "Completed in workshop."}
+                        </p>
+                      </div>
+                    </div>
+                    <ConfirmationDialog
+                      title={`Confirm receipt of ${req.assetTagSnapshot}?`}
+                      description={`Confirming closes maintenance request ${req.requestReference} and restores ${req.assetTagSnapshot} to ASSIGNED status under your custody.`}
+                      confirmLabel="Confirm Receipt"
+                      onConfirm={() => void handleConfirmReceipt(req)}
+                      trigger={
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled={confirmingReceiptId === req.id}
+                        >
+                          <CheckCircle2 className="size-3.5" aria-hidden="true" />
+                          <span>
+                            {confirmingReceiptId === req.id
+                              ? "Confirming..."
+                              : "Confirm Receipt"}
+                          </span>
+                        </Button>
+                      }
+                    />
+                  </div>
+                ))
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
 
         <TabsContent value="issue" className="space-y-6">
           <Card>
@@ -622,6 +890,14 @@ export function CustodianRequestsWorkspace({
                   <p className="mt-1 text-muted-foreground">
                     Reported: {formatTimestamp(selectedRequest.requestDate)}
                   </p>
+                  {selectedRequest.collectionLocationName ? (
+                    <p className="mt-1 font-medium text-[#0756A5]">
+                      Collection Location: {selectedRequest.collectionLocationName}
+                      {selectedRequest.collectionLocationCode
+                        ? ` (${selectedRequest.collectionLocationCode})`
+                        : ""}
+                    </p>
+                  ) : null}
                 </div>
               </CardContent>
             </Card>
@@ -791,6 +1067,71 @@ export function CustodianRequestsWorkspace({
           </Card>
         </TabsContent>
       </Tabs>
+
+      <Dialog
+        open={Boolean(reopenTarget)}
+        onOpenChange={(open) => {
+          if (!open) setReopenTarget(null);
+        }}
+      >
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>
+              Report Equipment Still Faulty — {reopenTarget?.assetTagSnapshot}
+            </DialogTitle>
+            <DialogDescription>
+              Creates a new maintenance request linked to{" "}
+              {reopenTarget?.requestReference} while preserving the completed
+              repair and handover history.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleReopenSubmit} className="space-y-4">
+            <FormField htmlFor="reopen-priority" label="Priority">
+              <Select
+                value={reopenPriority}
+                onValueChange={(v) => setReopenPriority(v as MaintenancePriority)}
+              >
+                <SelectTrigger id="reopen-priority">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {PRIORITIES.map((p) => (
+                    <SelectItem key={p} value={p}>
+                      {p}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </FormField>
+            <FormField
+              htmlFor="reopen-reason"
+              label="Why is the equipment still faulty?"
+              required
+            >
+              <Textarea
+                id="reopen-reason"
+                value={reopenReason}
+                onChange={(e) => setReopenReason(e.target.value)}
+                rows={3}
+                placeholder="Describe the recurring or unresolved defect..."
+                required
+              />
+            </FormField>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setReopenTarget(null)}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" disabled={reopening || !reopenReason.trim()}>
+                {reopening ? "Submitting..." : "Submit Follow-Up Issue"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
