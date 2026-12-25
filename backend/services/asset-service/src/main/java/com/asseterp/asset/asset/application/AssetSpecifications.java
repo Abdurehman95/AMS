@@ -30,6 +30,22 @@ public final class AssetSpecifications {
             String location,
             LocalDate acquiredFrom,
             LocalDate acquiredTo) {
+        return withFilters(assetTag, name, categoryId, null, status, condition,
+                departmentId, custodianSubjectId, location, acquiredFrom, acquiredTo);
+    }
+
+    public static Specification<Asset> withFilters(
+            String assetTag,
+            String name,
+            Long categoryId,
+            Long hardwareModelId,
+            AssetStatus status,
+            AssetCondition condition,
+            Long departmentId,
+            String custodianSubjectId,
+            String location,
+            LocalDate acquiredFrom,
+            LocalDate acquiredTo) {
         return (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
 
@@ -45,6 +61,9 @@ public final class AssetSpecifications {
             }
             if (categoryId != null) {
                 predicates.add(cb.equal(root.get("category").get("id"), categoryId));
+            }
+            if (hardwareModelId != null) {
+                predicates.add(cb.equal(root.get("hardwareModel").get("id"), hardwareModelId));
             }
             if (status != null) {
                 predicates.add(cb.equal(root.get("status"), status));
