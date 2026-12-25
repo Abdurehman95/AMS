@@ -4,7 +4,6 @@ import { useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import {
-  LayoutGrid,
   Lock,
   Menu,
   PanelLeftClose,
@@ -144,16 +143,6 @@ export function AppHeader({
       </div>
 
       <div className="flex items-center gap-2">
-        {roles.includes("SYSTEM_ADMIN") || roles.length > 1 ? (
-          <Link
-            href="/workspaces"
-            className="hidden items-center gap-1.5 rounded-md border border-border bg-surface px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-primary/40 hover:bg-muted/70 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:inline-flex"
-          >
-            <LayoutGrid className="size-3.5 text-primary" aria-hidden="true" />
-            <span>Workspaces</span>
-          </Link>
-        ) : null}
-
         <ThemeToggle />
 
         {/* Authenticated User Identity & Logout Menu */}
@@ -262,15 +251,6 @@ export function AppHeader({
                     Primary Dashboard
                   </DropdownMenuItem>
                 </>
-              ) : null}
-
-              {roles.includes("SYSTEM_ADMIN") || roles.length > 1 ? (
-                <DropdownMenuItem
-                  render={<Link href="/workspaces" />}
-                  className="sm:hidden"
-                >
-                  All Workspaces
-                </DropdownMenuItem>
               ) : null}
 
               <DropdownMenuSeparator />
