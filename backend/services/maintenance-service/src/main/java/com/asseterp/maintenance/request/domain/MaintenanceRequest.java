@@ -54,11 +54,50 @@ public class MaintenanceRequest extends AuditableEntity {
     @Column(name = "assigned_technician_subject_id", length = 100)
     private String assignedTechnicianSubjectId;
 
+    @Column(name = "assigned_by_subject_id", length = 100)
+    private String assignedBySubjectId;
+
+    @Column(name = "assigned_at")
+    private Instant assignedAt;
+
+    @Column(name = "department_id")
+    private Long departmentId;
+
+    @Column(name = "department_code", length = 50)
+    private String departmentCode;
+
+    @Column(name = "custodian_subject_id", length = 100)
+    private String custodianSubjectId;
+
     @Column(name = "completed_at")
     private Instant completedAt;
 
     @Column(name = "completion_notes")
     private String completionNotes;
+
+    @Column(name = "repair_summary")
+    private String repairSummary;
+
+    @Column(name = "resulting_asset_condition", length = 20)
+    private String resultingAssetCondition;
+
+    @Column(name = "collection_location_id")
+    private Long collectionLocationId;
+
+    @Column(name = "collection_location_code", length = 50)
+    private String collectionLocationCode;
+
+    @Column(name = "collection_location_name", length = 160)
+    private String collectionLocationName;
+
+    @Column(name = "receipt_confirmed_at")
+    private Instant receiptConfirmedAt;
+
+    @Column(name = "receipt_confirmed_by_subject_id", length = 100)
+    private String receiptConfirmedBySubjectId;
+
+    @Column(name = "reopened_from_request_id")
+    private Long reopenedFromRequestId;
 
     @Column(name = "total_material_cost", nullable = false, precision = 19, scale = 2)
     private BigDecimal totalMaterialCost = BigDecimal.ZERO;
@@ -93,8 +132,28 @@ public class MaintenanceRequest extends AuditableEntity {
     }
 
     public void assignTechnician(String technicianSubjectId) {
+        assignTechnician(technicianSubjectId, null);
+    }
+
+    public void assignTechnician(String technicianSubjectId, String assignedBySubjectId) {
         this.assignedTechnicianSubjectId = Objects.requireNonNull(technicianSubjectId, "technicianSubjectId").trim();
-        this.status = MaintenanceStatus.ASSIGNED;
+        this.assignedBySubjectId = assignedBySubjectId != null && !assignedBySubjectId.isBlank()
+                ? assignedBySubjectId.trim()
+                : this.assignedBySubjectId;
+        this.assignedAt = Instant.now();
+        if (this.status == MaintenanceStatus.REQUESTED) {
+            this.status = MaintenanceStatus.ASSIGNED;
+        }
+    }
+
+    public void setOwnershipContext(Long departmentId, String departmentCode, String custodianSubjectId) {
+        this.departmentId = departmentId;
+        this.departmentCode = departmentCode;
+        this.custodianSubjectId = custodianSubjectId;
+    }
+
+    public void linkReopenedFrom(Long previousRequestId) {
+        this.reopenedFromRequestId = previousRequestId;
     }
 
     public void markInspected() {
@@ -132,9 +191,40 @@ public class MaintenanceRequest extends AuditableEntity {
     }
 
     public void complete(String notes) {
-        this.status = MaintenanceStatus.COMPLETED;
+        markReadyForCollection(null, notes, null);
+    }
+
+    public void markReadyForCollection(String summary, String notes, String resultingCondition) {
+        markReadyForCollection(summary, notes, resultingCondition, null, null, null);
+    }
+
+    public void markReadyForCollection(
+            String summary,
+            String notes,
+            String resultingCondition,
+            Long collectionLocationId,
+            String collectionLocationCode,
+            String collectionLocationName) {
+        this.status = MaintenanceStatus.READY_FOR_COLLECTION;
         this.completedAt = Instant.now();
+        this.repairSummary = summary != null && !summary.isBlank() ? summary.trim() : null;
         this.completionNotes = notes != null ? notes.trim() : null;
+        this.resultingAssetCondition = resultingCondition != null && !resultingCondition.isBlank()
+                ? resultingCondition.trim()
+                : null;
+        this.collectionLocationId = collectionLocationId;
+        this.collectionLocationCode = collectionLocationCode != null && !collectionLocationCode.isBlank()
+                ? collectionLocationCode.trim()
+                : null;
+        this.collectionLocationName = collectionLocationName != null && !collectionLocationName.isBlank()
+                ? collectionLocationName.trim()
+                : null;
+    }
+
+    public void confirmReceipt(String custodianSubjectId) {
+        this.status = MaintenanceStatus.CLOSED;
+        this.receiptConfirmedAt = Instant.now();
+        this.receiptConfirmedBySubjectId = Objects.requireNonNull(custodianSubjectId, "custodianSubjectId").trim();
     }
 
     public void cancel(String notes) {
@@ -186,12 +276,64 @@ public class MaintenanceRequest extends AuditableEntity {
         return assignedTechnicianSubjectId;
     }
 
+    public String getAssignedBySubjectId() {
+        return assignedBySubjectId;
+    }
+
+    public Instant getAssignedAt() {
+        return assignedAt;
+    }
+
+    public Long getDepartmentId() {
+        return departmentId;
+    }
+
+    public String getDepartmentCode() {
+        return departmentCode;
+    }
+
+    public String getCustodianSubjectId() {
+        return custodianSubjectId;
+    }
+
     public Instant getCompletedAt() {
         return completedAt;
     }
 
     public String getCompletionNotes() {
         return completionNotes;
+    }
+
+    public String getRepairSummary() {
+        return repairSummary;
+    }
+
+    public String getResultingAssetCondition() {
+        return resultingAssetCondition;
+    }
+
+    public Long getCollectionLocationId() {
+        return collectionLocationId;
+    }
+
+    public String getCollectionLocationCode() {
+        return collectionLocationCode;
+    }
+
+    public String getCollectionLocationName() {
+        return collectionLocationName;
+    }
+
+    public Instant getReceiptConfirmedAt() {
+        return receiptConfirmedAt;
+    }
+
+    public String getReceiptConfirmedBySubjectId() {
+        return receiptConfirmedBySubjectId;
+    }
+
+    public Long getReopenedFromRequestId() {
+        return reopenedFromRequestId;
     }
 
     public BigDecimal getTotalMaterialCost() {
