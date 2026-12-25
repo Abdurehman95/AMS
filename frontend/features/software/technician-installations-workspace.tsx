@@ -41,7 +41,6 @@ import { ConfirmationDialog } from "@/shared/components/overlays/confirmation-di
 import { Pagination, usePagination } from "@/shared/components/pagination";
 import {
   useAssetsQuery,
-  useLicenseAllocationsQuery,
   useSoftwareInstallationsQuery,
   useSoftwareProductsQuery,
 } from "@/shared/hooks/use-dashboard-queries";
@@ -60,7 +59,6 @@ export function TechnicianInstallationsWorkspace() {
 
   const [assetId, setAssetId] = useState("");
   const [productId, setProductId] = useState("");
-  const [allocationId, setAllocationId] = useState("NONE");
   const [version, setVersion] = useState("");
   const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
@@ -69,11 +67,6 @@ export function TechnicianInstallationsWorkspace() {
   const assetsQuery = useAssetsQuery({ page: 0, size: 100 });
   const productsQuery = useSoftwareProductsQuery({
     active: true,
-    page: 0,
-    size: 100,
-  });
-  const activeAllocationsQuery = useLicenseAllocationsQuery({
-    status: "ACTIVE",
     page: 0,
     size: 100,
   });
@@ -88,7 +81,6 @@ export function TechnicianInstallationsWorkspace() {
     (a) => a.status !== "DISPOSED" && a.status !== "PENDING_DISPOSAL",
   );
   const products = productsQuery.data?.content ?? [];
-  const activeAllocations = activeAllocationsQuery.data?.content ?? [];
 
   const handleInstall = async (e: FormEvent) => {
     e.preventDefault();
@@ -102,22 +94,26 @@ export function TechnicianInstallationsWorkspace() {
       const res = await softwareServiceClient.recordInstallation({
         assetId: Number(assetId),
         softwareProductId: Number(productId),
-        licenseAllocationId:
-          allocationId !== "NONE" ? Number(allocationId) : undefined,
         installedVersion: version.trim() || undefined,
         notes: notes.trim() || undefined,
       });
       setVersion("");
       setNotes("");
-      setAllocationId("NONE");
+      const status = res.data.complianceStatus;
       notify({
         tone:
-          res.data.complianceStatus === "REVIEW_REQUIRED" ? "warning" : "success",
+          status === "COMPLIANT"
+            ? "success"
+            : status === "NON_COMPLIANT"
+              ? "destructive"
+              : "warning",
         title: "Software installation logged",
         description:
-          res.data.complianceStatus === "REVIEW_REQUIRED"
-            ? "Unlinked installation flagged REVIEW REQUIRED for Asset Officer / Auditor check."
-            : "Installation recorded as COMPLIANT.",
+          status === "COMPLIANT"
+            ? `Installation verified as COMPLIANT${res.data.licenseCode ? ` (${res.data.licenseCode})` : ""}.`
+            : status === "NON_COMPLIANT"
+              ? "Matching license entitlement is expired or invalid (NON_COMPLIANT). Asset Officer review required."
+              : "No matching active license allocation found — flagged REVIEW REQUIRED for Asset Officer resolution.",
       });
       await queryClient.invalidateQueries({
         queryKey: ["dashboard", "software"],
@@ -188,16 +184,30 @@ export function TechnicianInstallationsWorkspace() {
       key: "compliance",
       header: "Compliance",
       cell: (r) => (
-        <StatusBadge
-          label={r.complianceStatus.replaceAll("_", " ")}
-          tone={
-            r.complianceStatus === "COMPLIANT"
-              ? "success"
-              : r.complianceStatus === "REVIEW_REQUIRED"
-                ? "warning"
-                : "neutral"
-          }
-        />
+        <div className="space-y-0.5">
+          <StatusBadge
+            label={r.complianceStatus.replaceAll("_", " ")}
+            tone={
+              r.complianceStatus === "COMPLIANT"
+                ? "success"
+                : r.complianceStatus === "REVIEW_REQUIRED"
+                  ? "warning"
+                  : r.complianceStatus === "NON_COMPLIANT"
+                    ? "danger"
+                    : "neutral"
+            }
+          />
+          {r.licenseCode ? (
+            <p className="font-mono text-[11px] text-muted-foreground">
+              Seat: {r.licenseCode}
+            </p>
+          ) : null}
+          {!r.licenseCode && r.notes ? (
+            <p className="max-w-xs text-[11px] text-muted-foreground">
+              {r.notes}
+            </p>
+          ) : null}
+        </div>
       ),
     },
     {
@@ -242,11 +252,11 @@ export function TechnicianInstallationsWorkspace() {
               <span>Record Software Installation on Hardware</span>
             </CardTitle>
             <CardDescription>
-              IT Support Technicians record software installed/re-imaged during hardware provisioning or maintenance. Unlinked commercial software is flagged `REVIEW REQUIRED` without granting license entitlements.
+              Workshop Technicians record software installed on hardware assets. Compliance is automatically evaluated by the backend against active license allocations for the target device or custodian.
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <form onSubmit={handleInstall} className="grid gap-3 md:grid-cols-4">
+            <form onSubmit={handleInstall} className="grid gap-3 md:grid-cols-3">
               <FormField htmlFor="tech-asset" label="Hardware Asset" required>
                 <Select value={assetId} onValueChange={(v) => v && setAssetId(v)}>
                   <SelectTrigger id="tech-asset">
@@ -289,31 +299,6 @@ export function TechnicianInstallationsWorkspace() {
                   </SelectContent>
                 </Select>
               </FormField>
-              <FormField htmlFor="tech-alloc" label="Seat Allocation (If Assigned)">
-                <Select value={allocationId} onValueChange={(v) => v && setAllocationId(v)}>
-                  <SelectTrigger id="tech-alloc">
-                    <SelectValue>
-                      {(val) => {
-                        if (val === "NONE") return "Unlinked (Flags Compliance Review)";
-                        const found = activeAllocations.find(
-                          (al) => String(al.id) === String(val),
-                        );
-                        return found
-                          ? `#${found.id} ${found.licenseCode}`
-                          : "Unlinked (Flags Compliance Review)";
-                      }}
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="NONE">Unlinked (Flags Compliance Review)</SelectItem>
-                    {activeAllocations.map((al) => (
-                      <SelectItem key={al.id} value={String(al.id)}>
-                        #{al.id} {al.licenseCode} ({al.employeeName ?? al.assetTag})
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </FormField>
               <FormField htmlFor="tech-ver" label="Installed Version">
                 <Input
                   id="tech-ver"
@@ -322,7 +307,7 @@ export function TechnicianInstallationsWorkspace() {
                   placeholder="24H2 / 26.01"
                 />
               </FormField>
-              <FormField htmlFor="tech-notes" label="Work Order / Imaging Note" className="md:col-span-3">
+              <FormField htmlFor="tech-notes" label="Work Order / Imaging Note" className="md:col-span-2">
                 <Input
                   id="tech-notes"
                   value={notes}
@@ -362,6 +347,7 @@ export function TechnicianInstallationsWorkspace() {
               <SelectItem value="ALL">All States</SelectItem>
               <SelectItem value="COMPLIANT">COMPLIANT</SelectItem>
               <SelectItem value="REVIEW_REQUIRED">REVIEW_REQUIRED</SelectItem>
+              <SelectItem value="NON_COMPLIANT">NON_COMPLIANT</SelectItem>
               <SelectItem value="REMOVED">REMOVED</SelectItem>
             </SelectContent>
           </Select>
