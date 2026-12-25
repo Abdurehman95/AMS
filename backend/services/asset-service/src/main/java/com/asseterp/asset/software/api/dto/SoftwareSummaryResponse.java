@@ -14,6 +14,7 @@ public record SoftwareSummaryResponse(
         long activeAllocations,
         long activeInstallations,
         long reviewRequiredInstallations,
+        long nonCompliantInstallations,
         long pendingRenewals,
         long approvedRenewalsWaitingCompletion,
         long pendingAssetReturns
