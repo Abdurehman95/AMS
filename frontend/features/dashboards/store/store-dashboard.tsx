@@ -31,7 +31,6 @@ import {
 import { DistributionChartWidget } from "@/widgets/charts";
 import {
   DashboardSectionHeading,
-  QuickActionsPanel,
   StatsOverviewGrid,
   type DashboardStatItem,
 } from "@/widgets/dashboard-stats";
@@ -414,29 +413,6 @@ export function StoreDashboard() {
           </CardContent>
         </Card>
       </ResponsiveCardGrid>
-
-      <QuickActionsPanel
-        actions={[
-          {
-            id: "qa-store-receiving",
-            label: "Record Purchase / Donation",
-            description: "Create receiving records and add received item lines",
-            href: "/store/receiving",
-          },
-          {
-            id: "qa-store-verify",
-            label: "Verify Pending Items",
-            description: "Approve or reject received items awaiting verification",
-            href: "/store/verification",
-          },
-          {
-            id: "qa-store-parts",
-            label: "Spare Parts Stock",
-            description: "Register and monitor internal workshop spare parts",
-            href: "/store/spare-parts",
-          },
-        ]}
-      />
     </div>
   );
 }
