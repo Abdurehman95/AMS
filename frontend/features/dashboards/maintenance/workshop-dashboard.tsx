@@ -214,7 +214,7 @@ export function WorkshopDashboard({
       <ResponsiveCardGrid columns={2}>
         <DistributionChartWidget
           title="Workshop Request Status Distribution"
-          description="Live status breakdown from /api/v1/maintenance/requests."
+          description="Live status breakdown across maintenance requests."
           data={statusDist}
           variant="bar"
           loading={allRequestsQuery.isLoading}
@@ -316,7 +316,7 @@ export function WorkshopDashboard({
             <CardHeader>
               <CardTitle>Workshop Spare Parts</CardTitle>
               <CardDescription>
-                Internal spare part availability from /api/v1/maintenance/spare-parts.
+                Internal spare part availability.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -348,7 +348,7 @@ export function WorkshopDashboard({
         <div id="under-maintenance" className="scroll-mt-20">
           <RecentAssetsTableWidget
             title="Assets Currently Under Maintenance"
-            description="Assets flagged UNDER_MAINTENANCE in /api/v1/assets."
+            description="Assets currently marked UNDER_MAINTENANCE."
             assets={underMaintAssetsQuery.data?.content ?? []}
             loading={underMaintAssetsQuery.isLoading}
             error={formatQueryError(underMaintAssetsQuery.error)}

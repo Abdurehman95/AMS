@@ -81,7 +81,7 @@ const COLUMNS: readonly DataTableColumn<Asset>[] = [
 
 export function RecentAssetsTableWidget({
   title = "Registered Asset Records",
-  description = "Latest assets returned from /api/v1/assets.",
+  description = "Latest registered assets.",
   assets = [],
   loading = false,
   error = null,

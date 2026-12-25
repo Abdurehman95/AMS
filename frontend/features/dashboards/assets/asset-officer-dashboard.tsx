@@ -214,7 +214,7 @@ export function AssetOfficerDashboard() {
       <DashboardSectionHeading
         id="distribution"
         title="Asset Statistics & Distribution"
-        description="Real-time lifecycle statuses derived directly from /api/v1/assets."
+        description="Real-time lifecycle statuses across registered assets."
       />
 
       <StatsOverviewGrid items={stats} loading={allAssetsQuery.isLoading} columns={4} />
@@ -315,7 +315,7 @@ export function AssetOfficerDashboard() {
               <span>Recent Assignments</span>
             </CardTitle>
             <CardDescription>
-              Latest custodian allocations from /api/v1/assignments.
+              Latest custodian asset allocations.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -337,7 +337,7 @@ export function AssetOfficerDashboard() {
           <CardHeader>
             <CardTitle>Recent Transfers</CardTitle>
             <CardDescription>
-              Departmental transfer activity from /api/v1/transfers.
+              Departmental asset transfer activity.
             </CardDescription>
           </CardHeader>
           <CardContent>

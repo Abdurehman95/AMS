@@ -302,7 +302,7 @@ export function CustodianDashboard({
           <CardHeader>
             <CardTitle>Pending Custody Confirmations</CardTitle>
             <CardDescription>
-              Assigned items from /api/v1/assignments/my-pending awaiting confirmation.
+              Assigned items awaiting custody confirmation.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -404,7 +404,7 @@ export function CustodianDashboard({
 
       <RecentAssetsTableWidget
         title="My Assigned Assets"
-        description="Custodian-scoped fixed asset records returned by /api/v1/assets."
+        description="Custodian-scoped fixed asset records."
         assets={myAssets}
         loading={myAssetsQuery.isLoading}
         error={formatQueryError(myAssetsQuery.error)}
@@ -463,7 +463,7 @@ export function CustodianDashboard({
         <CardHeader>
           <CardTitle className="text-base">My Asset Assignment History</CardTitle>
           <CardDescription>
-            Historical and active custody records scoped to your Keycloak account (`/api/v1/assignments/my-history`).
+            Historical and active custody records scoped to your account.
           </CardDescription>
         </CardHeader>
         <CardContent>

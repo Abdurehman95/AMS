@@ -336,7 +336,7 @@ export function AuditorDashboard() {
               <span>Immutable Audit Log Trail</span>
             </CardTitle>
             <CardDescription>
-              Read-only audit stream from /api/v1/audit/logs. Filter by origin service or action name.
+              Read-only audit stream.
             </CardDescription>
             <FilterToolbar>
               <div className="w-full sm:max-w-xs">
@@ -508,7 +508,7 @@ export function AuditorDashboard() {
           <CardHeader>
             <CardTitle>Generated Report History</CardTitle>
             <CardDescription>
-              Audit log of compliance reports recorded in /api/v1/reports/history.
+              Audit log of generated compliance reports.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">

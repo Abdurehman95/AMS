@@ -17,7 +17,7 @@ export default async function AssetRegisterPage() {
       />
       <AssetRegisterTable
         title="Asset Register Catalog"
-        description="Authoritative fixed asset records from asset-service (/api/v1/assets)."
+        description="Authoritative fixed asset records managed in Asset-ERP."
         detailBaseHref="/assets"
       />
     </PageContainer>

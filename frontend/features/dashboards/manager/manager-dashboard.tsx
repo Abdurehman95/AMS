@@ -351,7 +351,7 @@ export function ManagerDashboard() {
               <div>
                 <CardTitle>Recent Asset Transfers</CardTitle>
                 <CardDescription>
-                  Inter-departmental transfer requests from /api/v1/transfers.
+                  Inter-departmental asset transfer requests.
                 </CardDescription>
               </div>
               <Link
@@ -392,7 +392,7 @@ export function ManagerDashboard() {
               <div>
                 <CardTitle>Recent Disposal Requests</CardTitle>
                 <CardDescription>
-                  Retirement & disposal requests from /api/v1/disposals/requests.
+                  Retirement & disposal requests awaiting review.
                 </CardDescription>
               </div>
               <Link

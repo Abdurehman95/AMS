@@ -279,7 +279,7 @@ export function StoreDashboard() {
       <ResponsiveCardGrid columns={2}>
         <DistributionChartWidget
           title="Purchases vs Donations"
-          description="Breakdown by receiving type from /api/v1/receiving-records."
+          description="Breakdown by receiving type."
           data={acquisitionChart}
           variant="donut"
           loading={purchaseCountQuery.isLoading || donationCountQuery.isLoading}
@@ -296,7 +296,7 @@ export function StoreDashboard() {
         />
         <DistributionChartWidget
           title="Verification Progress"
-          description="Store inspection status across /api/v1/received-items."
+          description="Store inspection status across received items."
           data={verificationChart}
           variant="bar"
           loading={pendingItemsQuery.isLoading || verifiedItemsQuery.isLoading}
@@ -373,7 +373,7 @@ export function StoreDashboard() {
           <CardHeader>
             <CardTitle>Items Awaiting Verification</CardTitle>
             <CardDescription>
-              Pending verification items from /api/v1/received-items.
+              Pending verification items awaiting store inspection.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -395,7 +395,7 @@ export function StoreDashboard() {
           <CardHeader>
             <CardTitle>Spare Parts Stock Overview</CardTitle>
             <CardDescription>
-              Internal workshop spare parts from /api/v1/maintenance/spare-parts.
+              Internal workshop spare parts inventory.
             </CardDescription>
           </CardHeader>
           <CardContent>
