@@ -13,7 +13,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import com.asseterp.maintenance.request.api.dto.MaintenanceRequestResponse;
 import com.asseterp.maintenance.request.api.dto.MaintenanceWorkflowDtos.ApprovalDecisionDto;
 import com.asseterp.maintenance.request.api.dto.MaintenanceWorkflowDtos.AssignTechnicianDto;
+import com.asseterp.maintenance.request.api.dto.MaintenanceWorkflowDtos.AssignmentHistoryResponse;
 import com.asseterp.maintenance.request.api.dto.MaintenanceWorkflowDtos.CompleteMaintenanceDto;
+import com.asseterp.maintenance.request.api.dto.MaintenanceWorkflowDtos.ConfirmReceiptDto;
 import com.asseterp.maintenance.request.api.dto.MaintenanceWorkflowDtos.CreateSparePartDto;
 import com.asseterp.maintenance.request.api.dto.MaintenanceWorkflowDtos.DiagnosisResponse;
 import com.asseterp.maintenance.request.api.dto.MaintenanceWorkflowDtos.InspectionResponse;
@@ -23,8 +25,10 @@ import com.asseterp.maintenance.request.api.dto.MaintenanceWorkflowDtos.RecordDi
 import com.asseterp.maintenance.request.api.dto.MaintenanceWorkflowDtos.RecordInspectionDto;
 import com.asseterp.maintenance.request.api.dto.MaintenanceWorkflowDtos.RecordMaterialUsageDto;
 import com.asseterp.maintenance.request.api.dto.MaintenanceWorkflowDtos.RecordWorkDto;
+import com.asseterp.maintenance.request.api.dto.MaintenanceWorkflowDtos.ReopenMaintenanceDto;
 import com.asseterp.maintenance.request.api.dto.MaintenanceWorkflowDtos.SparePartResponse;
 import com.asseterp.maintenance.request.api.dto.MaintenanceWorkflowDtos.SubmitApprovalDto;
+import com.asseterp.maintenance.request.api.dto.MaintenanceWorkflowDtos.TechnicianAvailabilityResponse;
 import com.asseterp.maintenance.request.api.dto.MaintenanceWorkflowDtos.UpdateMaintenanceStatusDto;
 import com.asseterp.maintenance.request.api.dto.MaintenanceWorkflowDtos.WorkRecordResponse;
 import com.asseterp.maintenance.request.application.MaintenanceWorkflowService;
@@ -87,10 +91,33 @@ public class MaintenanceController {
             @RequestParam(required = false) MaintenanceStatus status,
             @RequestParam(required = false) MaintenancePriority priority,
             @RequestParam(required = false) String technician,
-            Pageable pageable) {
+            @RequestParam(required = false) Long departmentId,
+            @RequestParam(required = false) java.time.Instant submittedFrom,
+            @RequestParam(required = false) java.time.Instant submittedTo,
+            Pageable pageable,
+            Authentication authentication) {
         return ApiResponse.ok(
                 "Maintenance requests retrieved",
-                workflowService.searchRequests(assetId, status, priority, technician, pageable),
+                workflowService.searchRequests(
+                        assetId, status, priority, technician, departmentId, submittedFrom, submittedTo, pageable, authentication),
+                CorrelationIdHolder.getCurrentCorrelationId());
+    }
+
+    @GetMapping("/technicians")
+    @PreAuthorize("@authz.hasAnyPermission(authentication, 'MAINTENANCE_ASSIGN','AUDIT_LOGS_VIEW','REPORTS_MANAGEMENT_SUMMARY_VIEW')")
+    public ApiResponse<List<TechnicianAvailabilityResponse>> listTechnicians() {
+        return ApiResponse.ok(
+                "Technicians retrieved",
+                workflowService.listTechnicians(),
+                CorrelationIdHolder.getCurrentCorrelationId());
+    }
+
+    @GetMapping("/requests/{requestId}/assignment-history")
+    @PreAuthorize("@authz.hasAnyPermission(authentication, 'MAINTENANCE_READ','AUDIT_LOGS_VIEW')")
+    public ApiResponse<List<AssignmentHistoryResponse>> listAssignmentHistory(@PathVariable Long requestId) {
+        return ApiResponse.ok(
+                "Assignment history retrieved",
+                workflowService.listAssignmentHistory(requestId),
                 CorrelationIdHolder.getCurrentCorrelationId());
     }
 
@@ -109,10 +136,12 @@ public class MaintenanceController {
     @PreAuthorize("@authz.hasPermission(authentication, 'MAINTENANCE_ASSIGN')")
     public ApiResponse<MaintenanceRequestResponse> assignTechnician(
             @PathVariable Long requestId,
-            @Valid @RequestBody AssignTechnicianDto dto) {
+            @Valid @RequestBody AssignTechnicianDto dto,
+            Authentication authentication) {
+        String actor = SecuritySubjectUtils.requireSubject(authentication);
         return ApiResponse.ok(
                 "Technician assigned",
-                workflowService.assignTechnician(requestId, dto.technicianSubjectId()),
+                workflowService.assignTechnician(requestId, dto.technicianSubjectId(), dto.reason(), actor),
                 CorrelationIdHolder.getCurrentCorrelationId());
     }
 
@@ -263,8 +292,33 @@ public class MaintenanceController {
             Authentication authentication) {
         String technician = SecuritySubjectUtils.requireSubject(authentication);
         return ApiResponse.ok(
-                "Maintenance request completed",
+                "Repair completed; equipment ready for collection",
                 workflowService.complete(requestId, dto, technician),
+                CorrelationIdHolder.getCurrentCorrelationId());
+    }
+
+    @PostMapping("/requests/{requestId}/confirm-receipt")
+    @PreAuthorize("@authz.hasPermission(authentication, 'CUSTODY_CONFIRM')")
+    public ApiResponse<MaintenanceRequestResponse> confirmReceipt(
+            @PathVariable Long requestId,
+            @RequestBody(required = false) ConfirmReceiptDto dto,
+            Authentication authentication) {
+        return ApiResponse.ok(
+                "Repaired equipment receipt confirmed",
+                workflowService.confirmReceipt(requestId, dto != null ? dto.remarks() : null, authentication),
+                CorrelationIdHolder.getCurrentCorrelationId());
+    }
+
+    @PostMapping("/requests/{requestId}/reopen")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("@authz.hasPermission(authentication, 'MAINTENANCE_CREATE')")
+    public ApiResponse<MaintenanceRequestResponse> reopen(
+            @PathVariable Long requestId,
+            @Valid @RequestBody ReopenMaintenanceDto dto,
+            Authentication authentication) {
+        return ApiResponse.ok(
+                "Follow-up maintenance request created",
+                workflowService.reopenRequest(requestId, dto, authentication),
                 CorrelationIdHolder.getCurrentCorrelationId());
     }
 
