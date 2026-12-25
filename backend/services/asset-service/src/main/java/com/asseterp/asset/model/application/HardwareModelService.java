@@ -4,12 +4,15 @@ import com.asseterp.asset.activity.application.OperationalActivityService;
 import com.asseterp.asset.activity.domain.ActivityScope;
 import com.asseterp.asset.asset.persistence.AssetRepository;
 import com.asseterp.asset.category.domain.AssetCategory;
+import com.asseterp.asset.category.domain.CategoryType;
 import com.asseterp.asset.category.persistence.AssetCategoryRepository;
+import com.asseterp.asset.kit.persistence.OnboardingKitRepository;
 import com.asseterp.asset.model.api.dto.CreateHardwareModelRequest;
 import com.asseterp.asset.model.api.dto.HardwareModelResponse;
 import com.asseterp.asset.model.api.dto.UpdateHardwareModelRequest;
 import com.asseterp.asset.model.domain.HardwareModel;
 import com.asseterp.asset.model.persistence.HardwareModelRepository;
+import com.asseterp.common.error.BusinessRuleException;
 import com.asseterp.common.error.ResourceConflictException;
 import com.asseterp.common.error.ResourceNotFoundException;
 import com.asseterp.common.pagination.PageResponse;
@@ -19,9 +22,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -35,6 +40,12 @@ public class HardwareModelService {
     private final AssetCategoryRepository categoryRepository;
     private final AssetRepository assetRepository;
     private final OperationalActivityService activityService;
+    private OnboardingKitRepository onboardingKitRepository;
+
+    @Autowired(required = false)
+    public void setOnboardingKitRepository(OnboardingKitRepository onboardingKitRepository) {
+        this.onboardingKitRepository = onboardingKitRepository;
+    }
 
     public HardwareModelService(
             HardwareModelRepository modelRepository,
@@ -91,6 +102,7 @@ public class HardwareModelService {
         }
         AssetCategory category = categoryRepository.findById(request.categoryId())
                 .orElseThrow(() -> new ResourceNotFoundException("Category not found: " + request.categoryId()));
+        validateHardwareCategory(category);
         HardwareModel saved = modelRepository.saveAndFlush(HardwareModel.create(
                 code,
                 request.modelName(),
@@ -116,6 +128,9 @@ public class HardwareModelService {
                 ? categoryRepository.findById(request.categoryId())
                         .orElseThrow(() -> new ResourceNotFoundException("Category not found: " + request.categoryId()))
                 : null;
+        if (category != null) {
+            validateHardwareCategory(category);
+        }
         model.update(
                 request.modelName(),
                 request.manufacturer(),
@@ -156,10 +171,26 @@ public class HardwareModelService {
                     "HARDWARE_MODEL_REFERENCED",
                     "Cannot delete hardware model referenced by " + linked + " asset(s). Deactivate it instead.");
         }
+        if (onboardingKitRepository != null && onboardingKitRepository.existsByItemsHardwareModelId(id)) {
+            throw new ResourceConflictException(
+                    "HARDWARE_MODEL_REFERENCED_BY_KIT",
+                    "Cannot delete hardware model referenced by an onboarding kit template. Deactivate it or update the kit first.");
+        }
         modelRepository.delete(model);
         activityService.record("DELETE_HARDWARE_MODEL", ActivityScope.ASSET, "HARDWARE_MODEL",
                 id, model.getModelCode(), null,
                 "Deleted unreferenced hardware model " + model.getModelName());
+    }
+
+    private void validateHardwareCategory(AssetCategory category) {
+        if (!category.isActive()) {
+            throw new BusinessRuleException("CATEGORY_INACTIVE", HttpStatus.UNPROCESSABLE_ENTITY,
+                    "Asset category '" + category.getCode() + "' is inactive.");
+        }
+        if (category.getCategoryType() == CategoryType.SOFTWARE) {
+            throw new BusinessRuleException("HARDWARE_CATEGORY_REQUIRED", HttpStatus.UNPROCESSABLE_ENTITY,
+                    "Hardware models must use a HARDWARE category, not SOFTWARE.");
+        }
     }
 }
 
