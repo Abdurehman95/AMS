@@ -124,7 +124,7 @@ describe("P1 shared components and AppShell", () => {
     );
 
     expect(screen.getByRole("heading", { name: "Assets Workspace" })).toBeInTheDocument();
-    expect(screen.getByText("Current Workspace")).toBeInTheDocument();
+    expect(screen.queryByText("Current Workspace")).not.toBeInTheDocument();
     expect(
       screen.getAllByText("IT Asset Management").length,
     ).toBeGreaterThan(0);
@@ -134,8 +134,8 @@ describe("P1 shared components and AppShell", () => {
       "page",
     );
     expect(
-      within(sidebarNav).getByRole("link", { name: "All Workspaces" }),
-    ).toHaveAttribute("href", "/workspaces");
+      within(sidebarNav).queryByRole("link", { name: "All Workspaces" }),
+    ).not.toBeInTheDocument();
     expect(
       within(sidebarNav).getByRole("link", { name: "Dashboard" }).className,
     ).toContain("text-[14.5px]");

@@ -38,7 +38,7 @@ describe("workspace navigation configuration", () => {
     expect(getWorkspaceForPath("/login")).toBeNull();
   });
 
-  it("restricts DEPARTMENT_CUSTODIAN sidebar to custodian pages plus All Workspaces", () => {
+  it("restricts DEPARTMENT_CUSTODIAN sidebar to custodian pages", () => {
     const groups = getNavigationForPath("/custodian", ["DEPARTMENT_CUSTODIAN"]);
     const hrefs = hrefsOf(groups);
     expect(hrefs).toEqual([
@@ -48,8 +48,6 @@ describe("workspace navigation configuration", () => {
       "/custodian/requests",
       "/custodian/software",
       "/custodian/summary",
-      "/custodian/activity",
-      "/workspaces",
     ]);
     expect(hrefs).not.toContain("/assets");
     expect(hrefs).not.toContain("/admin");
@@ -65,7 +63,6 @@ describe("workspace navigation configuration", () => {
       "/auditor/reports",
       "/auditor/software",
       "/auditor/operations",
-      "/workspaces",
     ]);
   });
 
@@ -74,7 +71,7 @@ describe("workspace navigation configuration", () => {
     const hrefs = hrefsOf(groups);
     expect(hrefs).toContain("/assets");
     expect(hrefs).toContain("/assets/register");
-    expect(hrefs).toContain("/workspaces");
+    expect(hrefs).not.toContain("/workspaces");
     // /assets/registration is ASSET_OFFICER-only at the page guard level.
     expect(hrefs).not.toContain("/assets/registration");
   });
@@ -84,14 +81,14 @@ describe("workspace navigation configuration", () => {
       getNavigationForPath("/store", ["STORE_OFFICER", "SYSTEM_ADMIN"]),
     );
     for (const href of storeHrefs) {
-      expect(href === "/workspaces" || href.startsWith("/store")).toBe(true);
+      expect(href.startsWith("/store")).toBe(true);
     }
 
     const managerHrefs = hrefsOf(
       getNavigationForPath("/manager", ["AUTHORIZED_MANAGER"]),
     );
     for (const href of managerHrefs) {
-      expect(href === "/workspaces" || href.startsWith("/manager")).toBe(true);
+      expect(href.startsWith("/manager")).toBe(true);
     }
   });
 
@@ -119,7 +116,7 @@ describe("workspace navigation configuration", () => {
     expect(getRouteBreadcrumbLabel("/unknown")).toBe("Dashboard");
   });
 
-  it("exposes all five structured System Administration sidebar groups and 10 items plus All Workspaces", () => {
+  it("exposes all five structured System Administration sidebar groups without All Workspaces", () => {
     const adminGroups = getNavigationForPath("/admin/departments", [
       "SYSTEM_ADMIN",
     ]);
@@ -144,10 +141,8 @@ describe("workspace navigation configuration", () => {
       "/admin/locations",
       "/admin/inventory",
       "/admin/master-data",
-      "/admin/activity",
       "/admin/audit",
       "/admin/system-info",
-      "/workspaces",
     ]);
   });
 });
