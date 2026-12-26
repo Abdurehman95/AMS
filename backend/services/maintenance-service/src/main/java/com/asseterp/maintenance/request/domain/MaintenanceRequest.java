@@ -22,7 +22,7 @@ public class MaintenanceRequest extends AuditableEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "request_reference", nullable = false, unique = true, length = 50)
+    @Column(name = "request_reference", nullable = false, unique = true, length = 50, updatable = false)
     private String requestReference;
 
     @Column(name = "asset_id", nullable = false)
@@ -161,9 +161,7 @@ public class MaintenanceRequest extends AuditableEntity {
     }
 
     public void markDiagnosed(boolean majorRepairRequired) {
-        if (majorRepairRequired) {
-            this.majorMaintenance = true;
-        }
+        this.majorMaintenance = majorRepairRequired;
         this.status = MaintenanceStatus.DIAGNOSED;
     }
 

@@ -4,16 +4,19 @@ import com.asseterp.common.error.BusinessRuleException;
 import com.asseterp.common.error.ForbiddenOperationException;
 import com.asseterp.common.error.ResourceConflictException;
 import com.asseterp.common.error.ResourceNotFoundException;
+import com.asseterp.common.identifier.BusinessIdentifierGenerator;
 import com.asseterp.common.pagination.PageResponse;
 import com.asseterp.common.pagination.PageableValidator;
 import com.asseterp.common.security.CommonRoles;
 import com.asseterp.common.security.SecuritySubjectUtils;
 import com.asseterp.maintenance.activity.application.MaintenanceActivityService;
+import com.asseterp.maintenance.config.IdentifierConfig;
 import com.asseterp.maintenance.approval.domain.ApprovalStatus;
 import com.asseterp.maintenance.approval.domain.MaintenanceApproval;
 import com.asseterp.maintenance.approval.persistence.MaintenanceApprovalRepository;
 import com.asseterp.maintenance.audit.AuditPublisher;
 import com.asseterp.maintenance.diagnosis.domain.MaintenanceDiagnosis;
+import com.asseterp.maintenance.diagnosis.domain.RepairClassification;
 import com.asseterp.maintenance.diagnosis.persistence.MaintenanceDiagnosisRepository;
 import com.asseterp.maintenance.inspection.domain.MaintenanceInspection;
 import com.asseterp.maintenance.inspection.persistence.MaintenanceInspectionRepository;
@@ -92,6 +95,7 @@ public class MaintenanceWorkflowService {
     private final MaintenanceWorkRecordRepository workRecordRepository;
     private final AssetServiceClient assetServiceClient;
     private final AuditPublisher auditPublisher;
+    private final BusinessIdentifierGenerator identifierGenerator;
     private MaintenanceAssignmentHistoryRepository assignmentHistoryRepository;
     private MaintenanceActivityService activityService;
 
@@ -110,7 +114,8 @@ public class MaintenanceWorkflowService {
             MaintenanceApprovalRepository approvalRepository,
             MaintenanceWorkRecordRepository workRecordRepository,
             AssetServiceClient assetServiceClient,
-            AuditPublisher auditPublisher) {
+            AuditPublisher auditPublisher,
+            BusinessIdentifierGenerator identifierGenerator) {
         this.requestRepository = requestRepository;
         this.inspectionRepository = inspectionRepository;
         this.diagnosisRepository = diagnosisRepository;
@@ -118,6 +123,7 @@ public class MaintenanceWorkflowService {
         this.workRecordRepository = workRecordRepository;
         this.assetServiceClient = assetServiceClient;
         this.auditPublisher = auditPublisher;
+        this.identifierGenerator = identifierGenerator;
     }
 
     @Transactional
@@ -146,7 +152,10 @@ public class MaintenanceWorkflowService {
             }
         }
 
-        String ref = "MNT-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase(Locale.ROOT);
+        String ref = identifierGenerator.nextId(
+                IdentifierConfig.PREFIX_MAINTENANCE, IdentifierConfig.SEQ_MAINTENANCE);
+        // Manager approval is determined by the technician's diagnosis and proposed repair action,
+        // never forced automatically at request submission time.
         MaintenanceRequest draft = MaintenanceRequest.create(
                 ref,
                 dto.assetId(),
@@ -154,7 +163,7 @@ public class MaintenanceWorkflowService {
                 actor,
                 dto.problemDescription(),
                 dto.priority(),
-                dto.majorMaintenance());
+                false);
         draft.setOwnershipContext(
                 eligibility.currentDepartmentId(),
                 eligibility.currentDepartmentCode(),
@@ -166,7 +175,7 @@ public class MaintenanceWorkflowService {
         auditPublisher.publish("MAINTENANCE_REQUEST", saved.getId(), "CREATE_MAINTENANCE_REQUEST",
                 Map.of("requestReference", saved.getRequestReference(),
                         "assetId", saved.getAssetId(),
-                        "majorMaintenance", saved.isMajorMaintenance()));
+                        "custodianSuspectedMajor", dto.majorMaintenance()));
 
         return MaintenanceRequestResponse.from(saved);
     }
@@ -490,52 +499,90 @@ public class MaintenanceWorkflowService {
         if (request.getStatus() == MaintenanceStatus.REQUESTED) {
             throw new ResourceConflictException("TECHNICIAN_NOT_ASSIGNED", "Assign a technician before recording diagnosis.");
         }
-        if (request.getStatus() == MaintenanceStatus.PENDING_APPROVAL
-                || request.getStatus() == MaintenanceStatus.APPROVED
-                || request.getStatus() == MaintenanceStatus.IN_PROGRESS) {
+        if (request.getStatus() == MaintenanceStatus.PENDING_APPROVAL) {
             throw new ResourceConflictException(
                     "INVALID_DIAGNOSIS_STATE",
-                    "Diagnosis cannot overwrite a request in status " + request.getStatus() + ".");
+                    "Wait for the pending manager approval decision before replacing the diagnosis.");
         }
         ensureAssignedTechnician(request, actorSubjectId);
 
+        RepairClassification classification = dto.repairClassification() != null
+                ? dto.repairClassification()
+                : (dto.majorRepairRequired()
+                        ? RepairClassification.MAJOR_REPLACEMENT
+                        : RepairClassification.ROUTINE_REPAIR);
+        boolean requiresApproval = classification.requiresManagerApproval();
+
+        if (requiresApproval
+                && (dto.replacementDetails() == null || dto.replacementDetails().isBlank())
+                && (dto.recommendedAction() == null || dto.recommendedAction().isBlank())) {
+            throw new BusinessRuleException(
+                    "REPLACEMENT_DETAILS_REQUIRED",
+                    HttpStatus.BAD_REQUEST,
+                    "Specify the component replacement details or recommended action for a major replacement.");
+        }
+
+        MaintenanceStatus previousStatus = request.getStatus();
         MaintenanceDiagnosis saved = diagnosisRepository.saveAndFlush(MaintenanceDiagnosis.record(
                 request,
                 actorSubjectId,
                 dto.faultDescription(),
                 dto.rootCause(),
                 dto.recommendedAction(),
-                dto.majorRepairRequired()));
-
-        request.markDiagnosed(dto.majorRepairRequired());
+                classification,
+                dto.replacementDetails(),
+                dto.requiredParts(),
+                dto.estimatedCost()));
 
         MaintenanceApproval autoApproval = null;
-        if (dto.majorRepairRequired()
-                && !approvalRepository.existsByMaintenanceRequestIdAndApprovalStatus(
-                        requestId, ApprovalStatus.PENDING)) {
-            String autoRemarks = dto.recommendedAction() != null && !dto.recommendedAction().isBlank()
-                    ? dto.recommendedAction().trim()
-                    : dto.faultDescription().trim();
-            autoApproval = approvalRepository.saveAndFlush(
-                    MaintenanceApproval.createPending(request, actorSubjectId, autoRemarks));
-            request.submitForApproval();
+        if (requiresApproval) {
+            // If an earlier diagnosis was approved/pending, reassess approval against this new plan.
+            request.markDiagnosed(true);
+            String autoRemarks = dto.replacementDetails() != null && !dto.replacementDetails().isBlank()
+                    ? dto.replacementDetails().trim()
+                    : (dto.recommendedAction() != null && !dto.recommendedAction().isBlank()
+                            ? dto.recommendedAction().trim()
+                            : dto.faultDescription().trim());
+            if (!approvalRepository.existsByMaintenanceRequestIdAndApprovalStatus(
+                    requestId, ApprovalStatus.PENDING)) {
+                autoApproval = approvalRepository.saveAndFlush(
+                        MaintenanceApproval.createPendingForDiagnosis(
+                                request, saved, actorSubjectId, autoRemarks));
+                request.submitForApproval();
+            }
+        } else {
+            // Routine repair or minor replacement — clear any non-diagnosis major flag and cancel obsolete PENDING approval.
+            approvalRepository.findByMaintenanceRequestIdOrderByRequestedAtDesc(requestId).stream()
+                    .filter(a -> a.getApprovalStatus() == ApprovalStatus.PENDING)
+                    .forEach(a -> {
+                        a.cancel("Superseded by " + classification.name() + " diagnosis");
+                        approvalRepository.saveAndFlush(a);
+                    });
+            request.markDiagnosed(false);
+            if (previousStatus == MaintenanceStatus.IN_PROGRESS) {
+                request.startWork();
+            }
         }
         requestRepository.saveAndFlush(request);
 
         auditPublisher.publish("MAINTENANCE_DIAGNOSIS", saved.getId(), "RECORD_DIAGNOSIS",
-                Map.of("maintenanceRequestId", requestId, "majorRepairRequired", dto.majorRepairRequired()));
+                Map.of("maintenanceRequestId", requestId,
+                        "repairClassification", classification.name(),
+                        "majorRepairRequired", requiresApproval));
         logActivity("RECORD_DIAGNOSIS", actorSubjectId, request,
-                "Recorded diagnosis for " + request.getRequestReference()
-                        + (dto.majorRepairRequired()
-                                ? " (major repair — automatically submitted for manager approval)"
-                                : " (minor repair)"));
+                "Recorded " + classification.name() + " diagnosis for " + request.getRequestReference()
+                        + (requiresApproval
+                                ? " (automatically submitted for manager approval)"
+                                : " (no manager approval required)"));
 
         if (autoApproval != null) {
             auditPublisher.publish("MAINTENANCE_APPROVAL", autoApproval.getId(), "SUBMIT_MAINTENANCE_APPROVAL",
-                    Map.of("maintenanceRequestId", requestId, "autoSubmitted", true));
+                    Map.of("maintenanceRequestId", requestId,
+                            "repairClassification", classification.name(),
+                            "autoSubmitted", true));
             logActivity("SUBMIT_MAINTENANCE_APPROVAL", actorSubjectId, request,
                     "Automatically submitted " + request.getRequestReference()
-                            + " for Authorized Manager approval following major repair diagnosis");
+                            + " for Authorized Manager approval (" + classification.name() + ")");
         }
 
         return toDiagnosisResponse(saved);
@@ -571,6 +618,19 @@ public class MaintenanceWorkflowService {
                     "APPROVAL_SUBMISSION_INVALID_STATUS",
                     "Request in status " + request.getStatus() + " cannot be submitted for approval.");
         }
+        List<MaintenanceDiagnosis> diagnoses =
+                diagnosisRepository.findByMaintenanceRequestIdOrderByDiagnosedAtDesc(requestId);
+        MaintenanceDiagnosis latestDiag = diagnoses != null && !diagnoses.isEmpty() ? diagnoses.get(0) : null;
+        boolean requiresApproval = latestDiag != null
+                ? latestDiag.getRepairClassification().requiresManagerApproval()
+                : request.isMajorMaintenance();
+        if (!requiresApproval) {
+            throw new BusinessRuleException(
+                    "APPROVAL_NOT_REQUIRED",
+                    HttpStatus.BAD_REQUEST,
+                    "Manager approval is only required for MAJOR_REPLACEMENT diagnoses.");
+        }
+
         if (approvalRepository.existsByMaintenanceRequestIdAndApprovalStatus(requestId, ApprovalStatus.PENDING)) {
             throw new ResourceConflictException(
                     "PENDING_APPROVAL_EXISTS",
@@ -578,14 +638,14 @@ public class MaintenanceWorkflowService {
         }
 
         MaintenanceApproval saved = approvalRepository.saveAndFlush(
-                MaintenanceApproval.createPending(request, actorSubjectId, remarks));
+                MaintenanceApproval.createPendingForDiagnosis(request, latestDiag, actorSubjectId, remarks));
         request.submitForApproval();
         requestRepository.saveAndFlush(request);
 
         auditPublisher.publish("MAINTENANCE_APPROVAL", saved.getId(), "SUBMIT_MAINTENANCE_APPROVAL",
                 Map.of("maintenanceRequestId", requestId));
         logActivity("SUBMIT_MAINTENANCE_APPROVAL", actorSubjectId, request,
-                "Submitted " + request.getRequestReference() + " for major repair approval");
+                "Submitted " + request.getRequestReference() + " for major replacement approval");
 
         return toApprovalResponse(saved);
     }
@@ -594,7 +654,8 @@ public class MaintenanceWorkflowService {
     public PageResponse<MaintenanceApprovalResponse> listPendingApprovals(Pageable pageable) {
         Pageable validated = PageableValidator.validate(pageable, APPROVAL_SORT_FIELDS, APPROVAL_DEFAULT_SORT);
         return PageResponse.from(approvalRepository
-                .findByApprovalStatusOrderByRequestedAtAsc(ApprovalStatus.PENDING, validated)
+                .findByApprovalStatusAndMaintenanceRequestMajorMaintenanceTrueOrderByRequestedAtAsc(
+                        ApprovalStatus.PENDING, validated)
                 .map(this::toApprovalResponse));
     }
 
@@ -884,7 +945,8 @@ public class MaintenanceWorkflowService {
                     "An open maintenance request already exists for this asset.");
         }
 
-        String ref = "MNT-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase(Locale.ROOT);
+        String ref = identifierGenerator.nextId(
+                IdentifierConfig.PREFIX_MAINTENANCE, IdentifierConfig.SEQ_MAINTENANCE);
         MaintenanceRequest reopened = MaintenanceRequest.create(
                 ref,
                 previous.getAssetId(),
@@ -892,7 +954,7 @@ public class MaintenanceWorkflowService {
                 actor,
                 dto.reason().trim(),
                 dto.priority() != null ? dto.priority() : previous.getPriority(),
-                dto.majorMaintenance());
+                false);
         reopened.setOwnershipContext(
                 previous.getDepartmentId(),
                 previous.getDepartmentCode(),
@@ -938,16 +1000,35 @@ public class MaintenanceWorkflowService {
                     "TECHNICIAN_NOT_ASSIGNED",
                     "A technician must be assigned before repair work can proceed.");
         }
-        if (request.isMajorMaintenance()) {
-            List<MaintenanceApproval> approvals = approvalRepository
-                    .findByMaintenanceRequestIdOrderByRequestedAtDesc(request.getId());
-            boolean latestApproved = !approvals.isEmpty()
-                    && approvals.get(0).getApprovalStatus() == ApprovalStatus.APPROVED;
-            if (!latestApproved || request.getStatus() == MaintenanceStatus.PENDING_APPROVAL
+        List<MaintenanceDiagnosis> diagnoses =
+                diagnosisRepository.findByMaintenanceRequestIdOrderByDiagnosedAtDesc(request.getId());
+        MaintenanceDiagnosis latestDiag = diagnoses != null && !diagnoses.isEmpty() ? diagnoses.get(0) : null;
+        boolean requiresApproval = latestDiag != null
+                ? latestDiag.getRepairClassification().requiresManagerApproval()
+                : request.isMajorMaintenance();
+
+        if (requiresApproval) {
+            if (request.getStatus() == MaintenanceStatus.PENDING_APPROVAL
                     || request.getStatus() == MaintenanceStatus.APPROVAL_REJECTED) {
                 throw new ResourceConflictException(
                         "MAJOR_MAINTENANCE_APPROVAL_REQUIRED",
-                        "Major maintenance requires Authorized Manager approval before repair execution.");
+                        "Major replacement requires Authorized Manager approval before repair execution.");
+            }
+            List<MaintenanceApproval> approvals = approvalRepository
+                    .findByMaintenanceRequestIdOrderByRequestedAtDesc(request.getId());
+            if (approvals.isEmpty() || approvals.get(0).getApprovalStatus() != ApprovalStatus.APPROVED) {
+                throw new ResourceConflictException(
+                        "MAJOR_MAINTENANCE_APPROVAL_REQUIRED",
+                        "Major replacement requires Authorized Manager approval before repair execution.");
+            }
+            MaintenanceApproval latestApproval = approvals.get(0);
+            if (latestDiag != null
+                    && latestDiag.getId() != null
+                    && latestApproval.getDiagnosisId() != null
+                    && !latestApproval.getDiagnosisId().equals(latestDiag.getId())) {
+                throw new ResourceConflictException(
+                        "MAJOR_MAINTENANCE_APPROVAL_REQUIRED",
+                        "The proposed major replacement changed since the last approval; submit a new approval request.");
             }
         }
     }
@@ -1019,7 +1100,12 @@ public class MaintenanceWorkflowService {
         return new DiagnosisResponse(
                 d.getId(), d.getMaintenanceRequest().getId(), d.getDiagnosedBySubjectId(),
                 d.getFaultDescription(), d.getRootCause(), d.getRecommendedAction(),
-                d.isMajorRepairRequired(), d.getDiagnosedAt());
+                d.isMajorRepairRequired(),
+                d.getRepairClassification().name(),
+                d.getReplacementDetails(),
+                d.getRequiredParts(),
+                d.getEstimatedCost(),
+                d.getDiagnosedAt());
     }
 
     private MaintenanceApprovalResponse toApprovalResponse(MaintenanceApproval a) {
@@ -1052,7 +1138,17 @@ public class MaintenanceWorkflowService {
                 req.getTotalMaterialCost(),
                 latestInsp != null ? latestInsp.getFindings() : null,
                 latestInsp != null ? latestInsp.getConditionAssessment() : null,
-                latestInsp != null ? latestInsp.getRecommendation() : null);
+                latestInsp != null ? latestInsp.getRecommendation() : null,
+                a.getDiagnosisId(),
+                a.getRepairClassification() != null
+                        ? a.getRepairClassification().name()
+                        : (latestDiag != null ? latestDiag.getRepairClassification().name() : null),
+                a.getReplacementDetails() != null
+                        ? a.getReplacementDetails()
+                        : (latestDiag != null ? latestDiag.getReplacementDetails() : null),
+                a.getEstimatedCost() != null
+                        ? a.getEstimatedCost()
+                        : (latestDiag != null ? latestDiag.getEstimatedCost() : null));
     }
 
     private WorkRecordResponse toWorkRecordResponse(MaintenanceWorkRecord w) {

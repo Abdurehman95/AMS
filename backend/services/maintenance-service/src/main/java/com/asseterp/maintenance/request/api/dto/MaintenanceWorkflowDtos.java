@@ -1,5 +1,6 @@
 package com.asseterp.maintenance.request.api.dto;
 
+import com.asseterp.maintenance.diagnosis.domain.RepairClassification;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.PositiveOrZero;
@@ -49,8 +50,23 @@ public final class MaintenanceWorkflowDtos {
             @NotBlank @Size(max = 2000) String faultDescription,
             @Size(max = 2000) String rootCause,
             @Size(max = 2000) String recommendedAction,
-            boolean majorRepairRequired
+            boolean majorRepairRequired,
+            RepairClassification repairClassification,
+            @Size(max = 2000) String replacementDetails,
+            @Size(max = 2000) String requiredParts,
+            @PositiveOrZero BigDecimal estimatedCost
     ) {
+        public RecordDiagnosisDto(
+                String faultDescription,
+                String rootCause,
+                String recommendedAction,
+                boolean majorRepairRequired) {
+            this(faultDescription, rootCause, recommendedAction, majorRepairRequired,
+                    majorRepairRequired
+                            ? RepairClassification.MAJOR_REPLACEMENT
+                            : RepairClassification.ROUTINE_REPAIR,
+                    null, null, null);
+        }
     }
 
     public record DiagnosisResponse(
@@ -61,6 +77,10 @@ public final class MaintenanceWorkflowDtos {
             String rootCause,
             String recommendedAction,
             boolean majorRepairRequired,
+            String repairClassification,
+            String replacementDetails,
+            String requiredParts,
+            BigDecimal estimatedCost,
             Instant diagnosedAt
     ) {
     }
@@ -172,7 +192,11 @@ public final class MaintenanceWorkflowDtos {
             BigDecimal totalMaterialCost,
             String latestInspectionFindings,
             String latestInspectionCondition,
-            String latestInspectionRecommendation
+            String latestInspectionRecommendation,
+            Long diagnosisId,
+            String repairClassification,
+            String replacementDetails,
+            BigDecimal estimatedCost
     ) {
     }
 
