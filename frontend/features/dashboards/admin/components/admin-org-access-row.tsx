@@ -110,7 +110,7 @@ export function AdminOrgAccessRow({
       <div className="space-y-4">
         <DistributionChartWidget
           title="Users by Actor Category"
-          description="Distribution across all seven Asset-ERP Keycloak realm roles."
+          description="Distribution across all seven Assetra Keycloak realm roles."
           data={actorDistribution}
           variant="bar"
           showPercentages
@@ -128,9 +128,6 @@ export function AdminOrgAccessRow({
                 <Users className="size-4 text-primary" aria-hidden="true" />
                 <span>Access &amp; Recent Accounts</span>
               </CardTitle>
-              <CardDescription>
-                Recently registered Keycloak accounts (`asset-erp` realm).
-              </CardDescription>
             </div>
             <Link
               href="/admin/users"

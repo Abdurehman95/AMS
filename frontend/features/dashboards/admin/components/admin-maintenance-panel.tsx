@@ -5,7 +5,6 @@ import { ShieldCheck, Wrench } from "lucide-react";
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -76,9 +75,6 @@ export function AdminMaintenanceAndLifecyclePanel({
               <Wrench className="size-4 text-primary" aria-hidden="true" />
               <span>Maintenance Performance &amp; Recent Activity</span>
             </CardTitle>
-            <CardDescription>
-              Internal workshop completion rates and recent work orders.
-            </CardDescription>
           </div>
           <Link
             href="/maintenance/orders"
@@ -183,10 +179,6 @@ export function AdminMaintenanceAndLifecyclePanel({
             <ShieldCheck className="size-4 text-primary" aria-hidden="true" />
             <span>Enterprise Lifecycle Counters</span>
           </CardTitle>
-          <CardDescription>
-            Authoritative lifecycle workflow state separation across registration,
-            assignments, transfers, and disposals.
-          </CardDescription>
         </CardHeader>
         <CardContent className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div className="rounded-lg border p-3">

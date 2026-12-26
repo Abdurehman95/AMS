@@ -17,7 +17,6 @@ import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -90,10 +89,6 @@ export function AdminMonitoringRow({
               <ClipboardCheck className="size-4 text-brand-orange-text" aria-hidden="true" />
               <span>Pending Activities &amp; Approvals</span>
             </CardTitle>
-            <CardDescription>
-              Read-only governance queue. Operational approvals remain restricted
-              to AUTHORIZED_MANAGER and assigned custodians.
-            </CardDescription>
           </div>
           <Link
             href="/manager"
@@ -157,9 +152,6 @@ export function AdminMonitoringRow({
               <Bell className="size-4 text-primary" aria-hidden="true" />
               <span>Recent Notifications &amp; System Activities</span>
             </CardTitle>
-            <CardDescription>
-              Live immutable events from reporting-service.
-            </CardDescription>
           </div>
           <div className="flex items-center gap-2">
             {auditLogs.some((l) => !seenNotificationIds.has(l.id)) ? (
@@ -171,7 +163,7 @@ export function AdminMonitoringRow({
                 className="gap-1 text-primary"
               >
                 <CheckCheck className="size-3.5" aria-hidden="true" />
-                <span>Mark all read</span>
+                <span>Mark Read</span>
               </Button>
             ) : null}
             <Link
