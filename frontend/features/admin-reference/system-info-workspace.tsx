@@ -15,7 +15,6 @@ import type { SystemInformationPayload } from "@/app/api/admin/system-info/route
 import { resolveErrorMessage } from "@/features/dashboards/shared/format-error";
 import { StatusBadge } from "@/shared/components/data-display/status-badge";
 import { ErrorState } from "@/shared/components/feedback/error-state";
-import { FeedbackBanner } from "@/shared/components/feedback/feedback-banner";
 import { LoadingState } from "@/shared/components/feedback/loading-state";
 
 export function SystemInfoWorkspace() {
@@ -56,12 +55,6 @@ export function SystemInfoWorkspace() {
 
   return (
     <div className="space-y-6">
-      <FeedbackBanner
-        tone="info"
-        title="Authorized Health Telemetry Only"
-        description="Health status is queried securely server-side against permitted service health and OIDC discovery endpoints without exposing internal credentials or secrets."
-      />
-
       <Card>
         <CardHeader className="flex flex-wrap items-center justify-between gap-3 sm:flex-row">
           <div>

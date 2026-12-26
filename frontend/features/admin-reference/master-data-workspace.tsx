@@ -6,13 +6,11 @@ import { Badge } from "@/components/ui/badge";
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { SparePartsManager } from "@/features/receiving/spare-parts-manager";
-import { FeedbackBanner } from "@/shared/components/feedback/feedback-banner";
 import {
   useCategoriesQuery,
   useDepartmentsQuery,
@@ -93,12 +91,6 @@ export function MasterDataWorkspace() {
 
   return (
     <div className="space-y-6">
-      <FeedbackBanner
-        tone="info"
-        title="Backend Master Data Scope"
-        description="Asset-ERP persists three configurable master-data catalogs: Departments, Asset Classifications, and Workshop Spare Parts. System statuses and workflow enums below are fixed backend contracts."
-      />
-
       <Tabs defaultValue="spare-parts" className="space-y-4">
         <TabsList>
           <TabsTrigger value="spare-parts" className="gap-1.5">
@@ -130,9 +122,6 @@ export function MasterDataWorkspace() {
                 <CardTitle className="text-base">
                   Active & Inactive Departments Reference
                 </CardTitle>
-                <CardDescription>
-                  Create, edit, and deactivate records on the Departments page.
-                </CardDescription>
               </div>
               <Link
                 href="/admin/departments"
@@ -168,9 +157,6 @@ export function MasterDataWorkspace() {
                 <CardTitle className="text-base">
                   Asset Classifications Reference
                 </CardTitle>
-                <CardDescription>
-                  Create, edit, and deactivate records on the Asset Classifications page.
-                </CardDescription>
               </div>
               <Link
                 href="/admin/classifications"
@@ -206,9 +192,6 @@ export function MasterDataWorkspace() {
                 <Database className="size-4 text-primary" aria-hidden="true" />
                 <span>Backend Domain Lookup Constants (Read-Only)</span>
               </CardTitle>
-              <CardDescription>
-                Authoritative enum constants enforced by Java domain entities; not editable lookup tables.
-              </CardDescription>
             </CardHeader>
             <CardContent className="grid gap-4 md:grid-cols-2">
               {DOMAIN_ENUM_REFERENCE.map((item) => (

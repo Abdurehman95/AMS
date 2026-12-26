@@ -155,9 +155,6 @@ export function AuditOversightExplorer() {
             <FileSearch className="size-4 text-primary" aria-hidden="true" />
             <span>Immutable Cross-Service Audit Logs (Read-Only)</span>
           </CardTitle>
-          <CardDescription>
-            Immutable audit events.
-          </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -330,9 +327,6 @@ export function AuditOversightExplorer() {
               <UserSearch className="size-4 text-primary" aria-hidden="true" />
               <span>User Activity Investigation</span>
             </CardTitle>
-            <CardDescription>
-              Inspect actions executed by a specific user account ID.
-            </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="flex flex-wrap items-end gap-3">
@@ -357,7 +351,7 @@ export function AuditOversightExplorer() {
                   setActiveUserTrailSubject(userLookupInput.trim());
                 }}
               >
-                Query User Activity
+                Query Activity
               </Button>
             </div>
 

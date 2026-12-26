@@ -362,14 +362,6 @@ export function OrganizationManager({
 
   return (
     <div className="space-y-4">
-      {!canManage && !canDeactivate ? (
-        <FeedbackBanner
-          tone="info"
-          title="Read-Only Reference Directory"
-          description="Departments and asset categories are managed exclusively by System Administration (SYSTEM_ADMIN). You can view and select active records during asset registration, assignments, and transfers."
-        />
-      ) : null}
-
       {errorMsg ? (
         <FeedbackBanner
           tone="destructive"
@@ -399,9 +391,6 @@ export function OrganizationManager({
                     ? `Edit Department (${editingDept.code})`
                     : "Create Department"}
                 </CardTitle>
-                <CardDescription>
-                  Master department directory used for asset custody assignments and transfers.
-                </CardDescription>
               </CardHeader>
               <CardContent>
                 <form
@@ -468,9 +457,6 @@ export function OrganizationManager({
             <CardHeader className="gap-2 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <CardTitle className="text-base">Department Directory</CardTitle>
-                <CardDescription>
-                  Total records: {departmentsQuery.data?.totalElements ?? 0}
-                </CardDescription>
               </div>
               <SearchInput
                 value={deptSearch}
@@ -524,9 +510,6 @@ export function OrganizationManager({
                     ? `Edit Asset Category (${editingCat.code})`
                     : "Create Asset Category"}
                 </CardTitle>
-                <CardDescription>
-                  Classifications assigned to fixed assets during qualification and registration.
-                </CardDescription>
               </CardHeader>
               <CardContent>
                 <form
