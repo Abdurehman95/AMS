@@ -187,7 +187,7 @@ export function RoleManagementWorkspace() {
                 <Badge
                   variant="outline"
                   className="gap-0.5 text-[10px] font-medium"
-                  title="Protected Asset-ERP system role"
+                  title="Protected Assetra system role"
                 >
                   <Lock className="size-2.5" aria-hidden="true" />
                   System
@@ -227,7 +227,10 @@ export function RoleManagementWorkspace() {
       header: "Description",
       className: "sm:min-w-52 max-w-xs align-top",
       cell: (row) => (
-        <p className="whitespace-normal text-xs leading-relaxed text-muted-foreground">
+        <p
+          title={row.description || undefined}
+          className="line-clamp-2 max-w-xs whitespace-normal text-xs leading-relaxed text-muted-foreground"
+        >
           {row.description || "—"}
         </p>
       ),
@@ -240,7 +243,7 @@ export function RoleManagementWorkspace() {
         <PermissionBadgeList
           permissions={row.permissions}
           permissionDetails={row.permissionDetails}
-          initialLimit={6}
+          initialLimit={3}
         />
       ),
     },
@@ -343,7 +346,7 @@ export function RoleManagementWorkspace() {
           <Link href="/admin/role-assignments">
             <Button type="button" variant="outline">
               <Users className="size-4 text-primary" aria-hidden="true" />
-              <span>Assign Roles to Users</span>
+              <span>Assign Roles</span>
             </Button>
           </Link>
           <Button type="button" onClick={() => setCreateOpen(true)}>
@@ -433,7 +436,7 @@ export function RoleManagementWorkspace() {
         onRetry={() => void rolesQuery.refetch()}
         emptyTitle="No matching roles found"
         emptyDescription="Adjust your role name, actor category, or permission filter, or create a new custom role."
-        caption="Asset-ERP Roles and Permission Grants"
+        caption="Assetra Roles and Permission Grants"
       />
 
       <Pagination
@@ -492,7 +495,7 @@ export function RoleManagementWorkspace() {
           if (!open && !deleting) setDeleteCandidate(null);
         }}
         title={`Delete custom role ${deleteCandidate?.name ?? ""}?`}
-        description="This permanently deletes the custom role from Asset-ERP and removes the unassigned Keycloak realm role. Users with this role assigned must be unassigned first."
+        description="This permanently deletes the custom role from Assetra and removes the unassigned Keycloak realm role. Users with this role assigned must be unassigned first."
         confirmLabel={deleting ? "Deleting..." : "Delete Role"}
         destructive
         onConfirm={() => void handleConfirmDelete()}

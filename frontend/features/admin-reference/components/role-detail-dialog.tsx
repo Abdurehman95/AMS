@@ -116,7 +116,7 @@ export function RoleDetailDialog({
                 </div>
                 {roleDetail.assignedUsers.length === 0 ? (
                   <p className="text-muted-foreground">
-                    No users assigned via Asset-ERP role assignments table.
+                    No users assigned via Assetra role assignments table.
                   </p>
                 ) : (
                   <div className="flex flex-wrap gap-1.5">
