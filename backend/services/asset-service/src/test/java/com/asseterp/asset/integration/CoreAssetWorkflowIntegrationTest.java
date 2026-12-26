@@ -1,6 +1,7 @@
 package com.asseterp.asset.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.matchesPattern;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -190,7 +191,6 @@ class CoreAssetWorkflowIntegrationTest {
                         .content("""
                                 {
                                   "receivedItemId": %d,
-                                  "assetTag": "AST-E2E-001",
                                   "name": "ThinkPad X1 Carbon",
                                   "categoryId": %d,
                                   "serialNumber": "SN-X1-900",
@@ -202,7 +202,7 @@ class CoreAssetWorkflowIntegrationTest {
                                 }
                                 """.formatted(itemId.longValue(), categoryId.longValue())))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.data.assetTag").value("AST-E2E-001"))
+                .andExpect(jsonPath("$.data.assetTag").value(matchesPattern("AST-\\d{4,}")))
                 .andReturn();
         Number assetId = JsonPath.read(assetRes.getResponse().getContentAsString(), "$.data.id");
 
@@ -272,12 +272,12 @@ class CoreAssetWorkflowIntegrationTest {
         mockMvc.perform(post("/api/v1/transfers/" + transferId + "/processing")
                         .with(jwtFor("officer-1", "ASSET_OFFICER")))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.status").value("PROCESSED"));
+                .andExpect(jsonPath("$.data.status").value("AWAITING_RECEIPT"));
 
-        // Receiving custodian MUST see the incoming PROCESSED transfer in /api/v1/transfers
+        // Receiving custodian MUST see the incoming AWAITING_RECEIPT transfer in /api/v1/transfers
         mockMvc.perform(get("/api/v1/transfers")
                         .with(jwtFor("cust-ops-1", "DEPARTMENT_CUSTODIAN"))
-                        .param("status", "PROCESSED"))
+                        .param("status", "AWAITING_RECEIPT"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.totalElements").value(1))
                 .andExpect(jsonPath("$.data.content[0].id").value(transferId.longValue()));
@@ -426,14 +426,13 @@ class CoreAssetWorkflowIntegrationTest {
                         .content("""
                                 {
                                   "receivedItemId":%d,
-                                  "assetTag":"IT-BATCH-001",
                                   "name":"Dell Latitude 5440",
                                   "categoryId":%d,
                                   "serialNumber":"SN-BATCH-001"
                                 }
                                 """.formatted(receivedItemId.longValue(), categoryId.longValue())))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.data.assetTag").value("IT-BATCH-001"));
+                .andExpect(jsonPath("$.data.assetTag").value(matchesPattern("AST-\\d{4,}")));
 
         mockMvc.perform(get("/api/v1/received-items/" + receivedItemId)
                         .with(jwtFor("officer-1", "ASSET_OFFICER")))
@@ -448,14 +447,13 @@ class CoreAssetWorkflowIntegrationTest {
                         .content("""
                                 {
                                   "receivedItemId":%d,
-                                  "assetTag":"IT-BATCH-002",
                                   "name":"Dell Latitude 5440",
                                   "categoryId":%d,
                                   "serialNumber":"SN-BATCH-002"
                                 }
                                 """.formatted(receivedItemId.longValue(), categoryId.longValue())))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.data.assetTag").value("IT-BATCH-002"));
+                .andExpect(jsonPath("$.data.assetTag").value(matchesPattern("AST-\\d{4,}")));
 
         // Duplicate serial number across batch must be rejected
         mockMvc.perform(post("/api/v1/assets")
@@ -464,7 +462,6 @@ class CoreAssetWorkflowIntegrationTest {
                         .content("""
                                 {
                                   "receivedItemId":%d,
-                                  "assetTag":"IT-BATCH-DUP",
                                   "name":"Dell Latitude 5440",
                                   "categoryId":%d,
                                   "serialNumber":"SN-BATCH-002"
@@ -479,7 +476,6 @@ class CoreAssetWorkflowIntegrationTest {
                         .content("""
                                 {
                                   "receivedItemId":%d,
-                                  "assetTag":"IT-BATCH-003",
                                   "name":"Dell Latitude 5440",
                                   "categoryId":%d,
                                   "serialNumber":"SN-BATCH-003"
@@ -500,7 +496,6 @@ class CoreAssetWorkflowIntegrationTest {
                         .content("""
                                 {
                                   "receivedItemId":%d,
-                                  "assetTag":"IT-BATCH-004",
                                   "name":"Dell Latitude 5440",
                                   "categoryId":%d,
                                   "serialNumber":"SN-BATCH-004"

@@ -694,12 +694,11 @@ class ItamWorkflowIntegrationTest {
                 .andReturn().getResponse().getContentAsString(), "$.data.id");
 
         String expiry = LocalDate.now().plusDays(180).toString();
-        Number licId = JsonPath.read(mockMvc.perform(post("/api/v1/software-licenses")
+        MvcResult licRes = mockMvc.perform(post("/api/v1/software-licenses")
                         .with(jwtFor("officer-c", "ASSET_OFFICER"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
-                                  "licenseCode":"LIC-OFF-COMP",
                                   "softwareProductId":%d,
                                   "licenseName":"Office E3",
                                   "licenseType":"PER_USER",
@@ -709,7 +708,10 @@ class ItamWorkflowIntegrationTest {
                                 }
                                 """.formatted(prodId.longValue(), expiry)))
                 .andExpect(status().isCreated())
-                .andReturn().getResponse().getContentAsString(), "$.data.id");
+                .andReturn();
+        String licContent = licRes.getResponse().getContentAsString();
+        Number licId = JsonPath.read(licContent, "$.data.id");
+        String licCode = JsonPath.read(licContent, "$.data.licenseCode");
 
         Number allocId = JsonPath.read(mockMvc.perform(post("/api/v1/license-allocations")
                         .with(jwtFor("officer-c", "ASSET_OFFICER"))
@@ -738,7 +740,7 @@ class ItamWorkflowIntegrationTest {
                                 """.formatted(assetA.longValue(), prodId.longValue())))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.data.complianceStatus").value("COMPLIANT"))
-                .andExpect(jsonPath("$.data.licenseCode").value("LIC-OFF-COMP"))
+                .andExpect(jsonPath("$.data.licenseCode").value(licCode))
                 .andReturn().getResponse().getContentAsString(), "$.data.id");
 
         // 3. Wrong allocation (empId's seat linked to unassigned Laptop B) -> REVIEW_REQUIRED (never falsely COMPLIANT)
@@ -836,7 +838,8 @@ class ItamWorkflowIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.complianceStatus").value("COMPLIANT"));
 
-        // 9. Assigning pre-installed Laptop B (REVIEW_REQUIRED) to licensed custodian auto-upgrades to COMPLIANT
+        // 9. Assigning pre-installed Laptop B (REVIEW_REQUIRED) to licensed custodian only upgrades
+        // compliance once the custodian confirms receipt (PENDING_CONFIRMATION is not active custody)
         mockMvc.perform(get("/api/v1/software-installations")
                         .with(jwtFor("auditor-c", "AUDITOR"))
                         .param("assetId", assetB.toString()))
@@ -856,13 +859,20 @@ class ItamWorkflowIntegrationTest {
                         .with(jwtFor("auditor-c", "AUDITOR"))
                         .param("assetId", assetB.toString()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.content[0].complianceStatus").value("COMPLIANT"));
+                .andExpect(jsonPath("$.data.content[0].complianceStatus").value("REVIEW_REQUIRED"));
 
-        // Confirm receipt & return Laptop B -> unassigned -> automatically recalculates back to REVIEW_REQUIRED
+        // Confirm receipt activates custody -> automatically upgrades REVIEW_REQUIRED -> COMPLIANT
         mockMvc.perform(post("/api/v1/assignments/" + assignBId + "/confirmation")
                         .with(jwtFor("cust-comp-1", "DEPARTMENT_CUSTODIAN")))
                 .andExpect(status().isOk());
 
+        mockMvc.perform(get("/api/v1/software-installations")
+                        .with(jwtFor("auditor-c", "AUDITOR"))
+                        .param("assetId", assetB.toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content[0].complianceStatus").value("COMPLIANT"));
+
+        // Return Laptop B -> unassigned -> automatically recalculates back to REVIEW_REQUIRED
         Number returnBId = JsonPath.read(mockMvc.perform(post("/api/v1/asset-returns")
                         .with(jwtFor("cust-comp-1", "DEPARTMENT_CUSTODIAN"))
                         .contentType(MediaType.APPLICATION_JSON)

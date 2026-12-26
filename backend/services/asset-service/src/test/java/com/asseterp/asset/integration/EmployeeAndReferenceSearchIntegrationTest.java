@@ -1,5 +1,6 @@
 package com.asseterp.asset.integration;
 
+import static org.hamcrest.Matchers.matchesPattern;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -125,7 +126,6 @@ class EmployeeAndReferenceSearchIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
-                                  "employeeCode":"EMP-001",
                                   "fullName":"Abdurehman Seid",
                                   "email":"abdurehmanseid856@gmail.com",
                                   "phone":"+251-900-000-001",
@@ -135,7 +135,7 @@ class EmployeeAndReferenceSearchIntegrationTest {
                                 }
                                 """.formatted(deptId)))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.data.employeeCode").value("EMP-001"))
+                .andExpect(jsonPath("$.data.employeeCode").value(matchesPattern("EMP-\\d{4,}")))
                 .andExpect(jsonPath("$.data.departmentCode").value("ERRT445"))
                 .andReturn();
 
@@ -175,13 +175,31 @@ class EmployeeAndReferenceSearchIntegrationTest {
 
     @Test
     void supportsSelfServiceProfileEmployeeCodePhoneAndAvatarLifecycle() throws Exception {
-        // 1. Caller retrieves self profile and sets own employeeCode + phone
+        // 1. Admin provisions an employee record linked to the caller; employeeCode is system-generated
+        MvcResult linkedEmpRes = mockMvc.perform(post("/api/v1/employees")
+                        .with(jwtFor("admin-1", "SYSTEM_ADMIN"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "fullName":"Dagne Getahun",
+                                  "email":"custodian@gmail.com",
+                                  "keycloakUserId":"cust-self-1"
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.employeeCode").value(matchesPattern("EMP-\\d{4,}")))
+                .andReturn();
+        String employeeCode = JsonPath.read(linkedEmpRes.getResponse().getContentAsString(), "$.data.employeeCode");
+
+        // 2. Self profile exposes the linked employee's generated code
         mockMvc.perform(get("/api/v1/employees/me")
                         .with(jwtFor("cust-self-1", "DEPARTMENT_CUSTODIAN")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.keycloakUserId").value("cust-self-1"))
-                .andExpect(jsonPath("$.data.hasAvatar").value(false));
+                .andExpect(jsonPath("$.data.hasAvatar").value(false))
+                .andExpect(jsonPath("$.data.employee.employeeCode").value(employeeCode));
 
+        // 3. Self-service profile update cannot override the system-generated employeeCode
         mockMvc.perform(patch("/api/v1/employees/me")
                         .with(jwtFor("cust-self-1", "DEPARTMENT_CUSTODIAN"))
                         .contentType(MediaType.APPLICATION_JSON)
@@ -190,28 +208,21 @@ class EmployeeAndReferenceSearchIntegrationTest {
                                   "fullName":"Dagne Getahun",
                                   "email":"custodian@gmail.com",
                                   "phone":"+251911000222",
-                                  "employeeCode":"EMP-022"
+                                  "employeeCode":"EMP-9999"
                                 }
                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.phone").value("+251911000222"))
-                .andExpect(jsonPath("$.data.employee.employeeCode").value("EMP-022"));
+                .andExpect(jsonPath("$.data.employee.employeeCode").value(employeeCode));
 
-        // 2. Another user cannot claim the same employeeCode
-        mockMvc.perform(patch("/api/v1/employees/me")
-                        .with(jwtFor("cust-other-2", "DEPARTMENT_CUSTODIAN"))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "fullName":"Other User",
-                                  "email":"other@gmail.com",
-                                  "phone":"+251911999888",
-                                  "employeeCode":"EMP-022"
-                                }
-                                """))
-                .andExpect(status().isConflict());
+        // 4. Another user has no linked employee record and cannot claim the generated code
+        mockMvc.perform(get("/api/v1/employees/me")
+                        .with(jwtFor("cust-other-2", "DEPARTMENT_CUSTODIAN")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.keycloakUserId").value("cust-other-2"))
+                .andExpect(jsonPath("$.data.employee.employeeCode").doesNotExist());
 
-        // 3. Reject forged non-PNG upload even with image/png header
+        // 5. Reject forged non-PNG upload even with image/png header
         MockMultipartFile forgedFile = new MockMultipartFile(
                 "file", "bad.png", "image/png", "not-a-png-header".getBytes());
         mockMvc.perform(multipart("/api/v1/employees/me/avatar")
@@ -219,7 +230,7 @@ class EmployeeAndReferenceSearchIntegrationTest {
                         .with(jwtFor("cust-self-1", "DEPARTMENT_CUSTODIAN")))
                 .andExpect(status().isBadRequest());
 
-        // 4. Accept valid PNG header upload, serve image, and remove it cleanly
+        // 6. Accept valid PNG header upload, serve image, and remove it cleanly
         byte[] validPng = new byte[] {
                 (byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D
         };
@@ -241,7 +252,7 @@ class EmployeeAndReferenceSearchIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.hasAvatar").value(false));
 
-        // 5. Accept WebP image downloaded with a .jpg filename / image/jpeg MIME header
+        // 7. Accept WebP image downloaded with a .jpg filename / image/jpeg MIME header
         byte[] webpBytes = new byte[] {
                 'R', 'I', 'F', 'F', 0x10, 0x00, 0x00, 0x00, 'W', 'E', 'B', 'P', 'V', 'P', '8', ' '
         };

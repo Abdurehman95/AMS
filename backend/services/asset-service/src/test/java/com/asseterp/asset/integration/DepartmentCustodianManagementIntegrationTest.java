@@ -65,7 +65,7 @@ class DepartmentCustodianManagementIntegrationTest {
         return authentication(ROLE_CONVERTER.convert(jwt));
     }
 
-    private Number registerQualifiedFixedAsset(String tag, String name, Number categoryId) throws Exception {
+    private MvcResult registerQualifiedFixedAsset(String tag, String name, Number categoryId) throws Exception {
         MvcResult recRes = mockMvc.perform(post("/api/v1/receiving-records")
                         .with(jwtFor("store-1", "STORE_OFFICER"))
                         .contentType(MediaType.APPLICATION_JSON)
@@ -103,15 +103,14 @@ class DepartmentCustodianManagementIntegrationTest {
                         .content("""
                                 {
                                   "receivedItemId": %d,
-                                  "assetTag": "%s",
                                   "name": "%s",
                                   "categoryId": %d,
                                   "initialCondition": "NEW"
                                 }
-                                """.formatted(itemId.longValue(), tag, name, categoryId.longValue())))
+                                """.formatted(itemId.longValue(), name, categoryId.longValue())))
                 .andExpect(status().isCreated())
                 .andReturn();
-        return JsonPath.read(assetRes.getResponse().getContentAsString(), "$.data.id");
+        return assetRes;
     }
 
     @Test
@@ -252,9 +251,13 @@ class DepartmentCustodianManagementIntegrationTest {
                 .andReturn();
         Number catId = JsonPath.read(catRes.getResponse().getContentAsString(), "$.data.id");
 
-        Number abebeAssetId = registerQualifiedFixedAsset("AST-CS-ABE", "Abebe Desktop", catId);
-        Number hanaAssetId = registerQualifiedFixedAsset("AST-CS-HAN", "Hana Laptop", catId);
-        Number dawitAssetId = registerQualifiedFixedAsset("AST-CS-DAW", "Dawit Projector", catId);
+        MvcResult abebeAssetRes = registerQualifiedFixedAsset("AST-CS-ABE", "Abebe Desktop", catId);
+        Number abebeAssetId = JsonPath.read(abebeAssetRes.getResponse().getContentAsString(), "$.data.id");
+        String abebeAssetTag = JsonPath.read(abebeAssetRes.getResponse().getContentAsString(), "$.data.assetTag");
+        Number hanaAssetId = JsonPath.read(registerQualifiedFixedAsset("AST-CS-HAN", "Hana Laptop", catId)
+                .getResponse().getContentAsString(), "$.data.id");
+        Number dawitAssetId = JsonPath.read(registerQualifiedFixedAsset("AST-CS-DAW", "Dawit Projector", catId)
+                .getResponse().getContentAsString(), "$.data.id");
 
         // 5. Backend assignment validations: inactive dept, wrong dept custodian, non-custodian
         mockMvc.perform(post("/api/v1/assignments")
@@ -336,7 +339,7 @@ class DepartmentCustodianManagementIntegrationTest {
                         .param("departmentId", csDeptId.toString()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.totalElements").value(1))
-                .andExpect(jsonPath("$.data.content[0].assetTag").value("AST-CS-ABE"));
+                .andExpect(jsonPath("$.data.content[0].assetTag").value(abebeAssetTag));
 
         mockMvc.perform(get("/api/v1/assets/" + hanaAssetId.longValue())
                         .with(jwtFor("abebe-sub", "DEPARTMENT_CUSTODIAN")))
@@ -488,7 +491,8 @@ class DepartmentCustodianManagementIntegrationTest {
                 .andExpect(status().isCreated())
                 .andReturn();
         Number catId = JsonPath.read(catRes.getResponse().getContentAsString(), "$.data.id");
-        Number assetId = registerQualifiedFixedAsset("AST-UA-1", "Oscilloscope", catId);
+        Number assetId = JsonPath.read(registerQualifiedFixedAsset("AST-UA-1", "Oscilloscope", catId)
+                .getResponse().getContentAsString(), "$.data.id");
 
         Number asgId = ((Number) JsonPath.read(mockMvc.perform(post("/api/v1/assignments")
                         .with(jwtFor("officer-1", "ASSET_OFFICER"))
@@ -533,7 +537,8 @@ class DepartmentCustodianManagementIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.length()").value(0));
 
-        Number asset2Id = registerQualifiedFixedAsset("AST-UA-2", "Bench Meter", catId);
+        Number asset2Id = JsonPath.read(registerQualifiedFixedAsset("AST-UA-2", "Bench Meter", catId)
+                .getResponse().getContentAsString(), "$.data.id");
         mockMvc.perform(post("/api/v1/assignments")
                         .with(jwtFor("officer-1", "ASSET_OFFICER"))
                         .contentType(MediaType.APPLICATION_JSON)

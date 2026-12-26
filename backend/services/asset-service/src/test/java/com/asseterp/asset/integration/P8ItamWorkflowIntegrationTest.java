@@ -215,16 +215,19 @@ class P8ItamWorkflowIntegrationTest {
                             .content("""
                                     {
                                       "receivedItemId":%d,
-                                      "assetTag":"ITAM-P8-%d",
                                       "name":"Latitude 5440 Unit %d",
                                       "categoryId":%d,
                                       "acquisitionDate":"2026-12-01",
                                       "acquisitionCost":1200.00,
                                       "currencyCode":"USD",
+                                      "processor":"Intel Core i7",
+                                      "ramSpec":"16GB",
+                                      "storageSpec":"512GB NVMe",
+                                      "operatingSystem":"Windows 11 Pro",
                                       "hardwareModelId":%d,
                                       "locationId":%d
                                     }
-                                    """.formatted(riId.longValue(), idx + 1, idx + 1, hwCatId.longValue(), modelId.longValue(), campusId.longValue())))
+                                    """.formatted(riId.longValue(), idx + 1, hwCatId.longValue(), modelId.longValue(), campusId.longValue())))
                     .andExpect(status().isCreated())
                     .andExpect(jsonPath("$.data.hardwareModelId").value(modelId.longValue()))
                     .andExpect(jsonPath("$.data.locationId").value(campusId.longValue()))
@@ -542,11 +545,13 @@ class P8ItamWorkflowIntegrationTest {
                         .with(jwtFor("officer-ml", "ASSET_OFFICER"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"receivedItemId":%d,"assetTag":"ML-AST-01","name":"Legacy Laptop","categoryId":%d,"location":"HQ"}
+                                {"receivedItemId":%d,"name":"Legacy Laptop","categoryId":%d,"location":"HQ"}
                                 """.formatted(riId.longValue(), lapCatId.longValue())))
                 .andExpect(status().isCreated())
                 .andReturn();
-        Long assetId = ((Number) JsonPath.read(assetRes.getResponse().getContentAsString(), "$.data.id")).longValue();
+        String legacyAssetContent = assetRes.getResponse().getContentAsString();
+        Long assetId = ((Number) JsonPath.read(legacyAssetContent, "$.data.id")).longValue();
+        String legacyAssetTag = JsonPath.read(legacyAssetContent, "$.data.assetTag");
 
         // Reject inactive model (409) and category mismatch (422)
         mockMvc.perform(patch("/api/v1/assets/{id}", assetId)
@@ -573,7 +578,7 @@ class P8ItamWorkflowIntegrationTest {
                                 """.formatted(lapModelId.longValue())))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.hardwareModelId").value(lapModelId.longValue()))
-                .andExpect(jsonPath("$.data.assetTag").value("ML-AST-01"))
+                .andExpect(jsonPath("$.data.assetTag").value(legacyAssetTag))
                 .andExpect(jsonPath("$.data.serialNumber").value("SN-ML-LEGACY-1"))
                 .andExpect(jsonPath("$.data.location").value("HQ"))
                 .andExpect(jsonPath("$.data.status").value("AVAILABLE"));
@@ -583,7 +588,7 @@ class P8ItamWorkflowIntegrationTest {
                         .with(jwtFor("officer-ml", "ASSET_OFFICER")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.totalElements").value(1))
-                .andExpect(jsonPath("$.data.content[0].assetTag").value("ML-AST-01"));
+                .andExpect(jsonPath("$.data.content[0].assetTag").value(legacyAssetTag));
 
         // Onboarding Kit referencing that model sees 1 AVAILABLE device & cannot be deleted
         MvcResult kitRes = mockMvc.perform(post("/api/v1/onboarding-kits")

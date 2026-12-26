@@ -132,7 +132,7 @@ class AssetDatabaseIntegrationTest {
 
         // Transfer check constraint prevents same source and destination department
         AssetTransferRequest invalidTransfer = AssetTransferRequest.submit(
-                asset, deptA, deptA, "custodian-1", "custodian-2", "custodian-1", "Same dept");
+                "TRF-0001", asset, deptA, deptA, "custodian-1", "custodian-2", "custodian-1", "Same dept");
         assertThatThrownBy(() -> transferRepository.saveAndFlush(invalidTransfer))
                 .isInstanceOf(DataIntegrityViolationException.class);
 
