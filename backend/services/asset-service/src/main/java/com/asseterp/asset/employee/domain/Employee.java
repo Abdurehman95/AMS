@@ -23,7 +23,7 @@ public class Employee extends AuditableEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "employee_code", nullable = false, unique = true, length = 30)
+    @Column(name = "employee_code", nullable = false, unique = true, length = 30, updatable = false)
     private String employeeCode;
 
     @Column(name = "full_name", nullable = false, length = 150)

@@ -2,6 +2,7 @@ package com.asseterp.asset.user.application;
 
 import com.asseterp.asset.assignment.domain.AssignmentStatus;
 import com.asseterp.asset.assignment.persistence.AssetAssignmentRepository;
+import com.asseterp.asset.config.IdentifierConfig;
 import com.asseterp.asset.audit.AuditPublisher;
 import com.asseterp.asset.department.application.DepartmentService;
 import com.asseterp.asset.department.domain.Department;
@@ -19,10 +20,10 @@ import com.asseterp.asset.user.domain.UserAccount;
 import com.asseterp.asset.user.domain.UserAccountStatus;
 import com.asseterp.asset.user.persistence.UserAccountRepository;
 import com.asseterp.common.error.BusinessRuleException;
+import com.asseterp.common.identifier.BusinessIdentifierGenerator;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -39,6 +40,7 @@ public class UserAccountAdminService {
     private final UserRoleAssignmentRepository userRoleAssignmentRepository;
     private final AssetAssignmentRepository assignmentRepository;
     private final AuditPublisher auditPublisher;
+    private final BusinessIdentifierGenerator identifierGenerator;
 
     public UserAccountAdminService(
             UserAccountRepository userAccountRepository,
@@ -48,7 +50,8 @@ public class UserAccountAdminService {
             UserRoleAssignmentService userRoleAssignmentService,
             UserRoleAssignmentRepository userRoleAssignmentRepository,
             AssetAssignmentRepository assignmentRepository,
-            AuditPublisher auditPublisher) {
+            AuditPublisher auditPublisher,
+            BusinessIdentifierGenerator identifierGenerator) {
         this.userAccountRepository = userAccountRepository;
         this.employeeRepository = employeeRepository;
         this.departmentHistoryRepository = departmentHistoryRepository;
@@ -57,6 +60,7 @@ public class UserAccountAdminService {
         this.userRoleAssignmentRepository = userRoleAssignmentRepository;
         this.assignmentRepository = assignmentRepository;
         this.auditPublisher = auditPublisher;
+        this.identifierGenerator = identifierGenerator;
     }
 
     @Transactional(readOnly = true)
@@ -199,8 +203,9 @@ public class UserAccountAdminService {
                     targetDept,
                     actorSubjectId,
                     nonBlankOrDefault(request.reason(), "Updated via User Accounts management"));
-        } else if (targetDept != null) {
-            String code = generateUniqueEmployeeCode(savedAccount.getUsername());
+        } else if (targetDept != null || "Initial account provisioning".equals(request.reason())) {
+            String code = identifierGenerator.nextId(
+                    IdentifierConfig.PREFIX_EMPLOYEE, IdentifierConfig.SEQ_EMPLOYEE);
             String empName = nonBlankOrDefault(savedAccount.getFullName(), savedAccount.getUsername());
             Employee created = Employee.create(
                     code,
@@ -263,26 +268,6 @@ public class UserAccountAdminService {
             departmentHistoryRepository.saveAndFlush(
                     EmployeeDepartmentHistory.open(employee, nextDept, actorSubjectId, reason));
         }
-    }
-
-    private String generateUniqueEmployeeCode(String username) {
-        String cleaned = username != null
-                ? username.replaceAll("[^a-zA-Z0-9]", "").toUpperCase(Locale.ROOT)
-                : "USR";
-        if (cleaned.isBlank()) {
-            cleaned = "USR";
-        }
-        String prefix = "USR-" + cleaned.substring(0, Math.min(cleaned.length(), 18));
-        if (!employeeRepository.existsByEmployeeCodeIgnoreCase(prefix)) {
-            return prefix;
-        }
-        for (int i = 2; i <= 9999; i++) {
-            String candidate = prefix.substring(0, Math.min(prefix.length(), 22)) + "-" + i;
-            if (!employeeRepository.existsByEmployeeCodeIgnoreCase(candidate)) {
-                return candidate;
-            }
-        }
-        return "USR-" + Long.toHexString(System.currentTimeMillis()).toUpperCase(Locale.ROOT);
     }
 
     private static String nonBlankOrDefault(String candidate, String fallback) {

@@ -20,7 +20,6 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Map;
-import java.util.Optional;
 import java.util.UUID;
 import javax.imageio.ImageIO;
 import org.springframework.core.io.Resource;
@@ -80,13 +79,7 @@ public class SelfProfileService {
         account = userAccountRepository.saveAndFlush(account);
 
         Employee linked = employeeRepository.findWithDepartmentByKeycloakUserId(subject).orElse(null);
-        String cleanCode = request.employeeCode() != null && !request.employeeCode().isBlank()
-                ? Employee.normalizeCode(request.employeeCode())
-                : null;
-
-        if (cleanCode != null) {
-            linked = linkOrUpdateEmployeeCode(authentication, subject, linked, cleanCode, request, account);
-        } else if (linked != null) {
+        if (linked != null) {
             linked.updateSelfProfile(request.fullName(), request.email(), request.phone());
             linked = employeeRepository.saveAndFlush(linked);
         }
@@ -208,70 +201,6 @@ public class SelfProfileService {
         return userAccountRepository.findByKeycloakUserId(subject)
                 .orElseGet(() -> userAccountRepository.saveAndFlush(
                         UserAccount.create(subject, subject, null, null)));
-    }
-
-    private Employee linkOrUpdateEmployeeCode(
-            Authentication authentication,
-            String subject,
-            Employee linked,
-            String normalizedCode,
-            UpdateSelfProfileRequest request,
-            UserAccount account) {
-        boolean canManageEmployees = authorizationService.hasPermission(authentication, "EMPLOYEE_MANAGE");
-        try {
-            if (linked != null) {
-                if (!linked.getEmployeeCode().equalsIgnoreCase(normalizedCode)) {
-                    employeeRepository.findByEmployeeCodeIgnoreCase(normalizedCode)
-                            .filter(other -> !other.getId().equals(linked.getId()))
-                            .ifPresent(other -> {
-                                throw new ResourceConflictException(
-                                        "EMPLOYEE_CODE_EXISTS",
-                                        "Employee ID '" + normalizedCode + "' is already assigned to another employee.");
-                            });
-                    linked.updateEmployeeCode(normalizedCode);
-                }
-                linked.updateSelfProfile(request.fullName(), request.email(), request.phone());
-                return employeeRepository.saveAndFlush(linked);
-            }
-
-            Optional<Employee> existingByCode = employeeRepository.findByEmployeeCodeIgnoreCase(normalizedCode);
-            if (existingByCode.isPresent()) {
-                Employee target = existingByCode.get();
-                if (target.getKeycloakUserId() != null && !target.getKeycloakUserId().equals(subject)) {
-                    throw new ResourceConflictException(
-                            "EMPLOYEE_CODE_EXISTS",
-                            "Employee ID '" + normalizedCode + "' is already linked to another user.");
-                }
-                boolean emailMatches = target.getEmail() != null
-                        && account.getEmail() != null
-                        && target.getEmail().equalsIgnoreCase(account.getEmail());
-                boolean nameMatches = target.getFullName() != null
-                        && account.getFullName() != null
-                        && target.getFullName().equalsIgnoreCase(account.getFullName());
-                if (!canManageEmployees && !emailMatches && !nameMatches) {
-                    throw new ResourceConflictException(
-                            "EMPLOYEE_CODE_EXISTS",
-                            "Employee ID '" + normalizedCode + "' belongs to an existing employee record.");
-                }
-                target.linkKeycloakUser(subject);
-                target.updateSelfProfile(request.fullName(), request.email(), request.phone());
-                return employeeRepository.saveAndFlush(target);
-            }
-
-            Employee created = Employee.create(
-                    normalizedCode,
-                    request.fullName(),
-                    request.email() != null ? request.email() : account.getEmail(),
-                    request.phone() != null ? request.phone() : account.getPhone(),
-                    null,
-                    null,
-                    subject);
-            return employeeRepository.saveAndFlush(created);
-        } catch (DataIntegrityViolationException ex) {
-            throw new ResourceConflictException(
-                    "EMPLOYEE_CONFLICT",
-                    "Employee ID '" + normalizedCode + "' conflicts with an existing employee record.");
-        }
     }
 
     private static String detectSafeImageContentType(byte[] bytes) {

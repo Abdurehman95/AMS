@@ -1,6 +1,7 @@
 package com.asseterp.asset.employee.application;
 
 import com.asseterp.asset.assignment.persistence.AssetAssignmentRepository;
+import com.asseterp.asset.config.IdentifierConfig;
 import com.asseterp.asset.audit.AuditPublisher;
 import com.asseterp.asset.department.application.DepartmentService;
 import com.asseterp.asset.department.domain.Department;
@@ -16,6 +17,7 @@ import com.asseterp.asset.transfer.persistence.AssetTransferRequestRepository;
 import com.asseterp.common.error.BusinessRuleException;
 import com.asseterp.common.error.ResourceConflictException;
 import com.asseterp.common.error.ResourceNotFoundException;
+import com.asseterp.common.identifier.BusinessIdentifierGenerator;
 import com.asseterp.common.pagination.PageResponse;
 import com.asseterp.common.pagination.PageableValidator;
 import jakarta.persistence.criteria.Predicate;
@@ -46,6 +48,7 @@ public class EmployeeService {
     private final AssetAssignmentRepository assignmentRepository;
     private final AssetTransferRequestRepository transferRepository;
     private final AuditPublisher auditPublisher;
+    private final BusinessIdentifierGenerator identifierGenerator;
 
     public EmployeeService(
             EmployeeRepository employeeRepository,
@@ -53,23 +56,21 @@ public class EmployeeService {
             DepartmentService departmentService,
             AssetAssignmentRepository assignmentRepository,
             AssetTransferRequestRepository transferRepository,
-            AuditPublisher auditPublisher) {
+            AuditPublisher auditPublisher,
+            BusinessIdentifierGenerator identifierGenerator) {
         this.employeeRepository = employeeRepository;
         this.departmentHistoryRepository = departmentHistoryRepository;
         this.departmentService = departmentService;
         this.assignmentRepository = assignmentRepository;
         this.transferRepository = transferRepository;
         this.auditPublisher = auditPublisher;
+        this.identifierGenerator = identifierGenerator;
     }
 
     @Transactional
     public EmployeeResponse create(CreateEmployeeRequest request) {
-        String normalizedCode = Employee.normalizeCode(request.employeeCode());
-        if (employeeRepository.existsByEmployeeCodeIgnoreCase(normalizedCode)) {
-            throw new ResourceConflictException(
-                    "EMPLOYEE_CODE_EXISTS",
-                    "Employee with code '" + normalizedCode + "' already exists.");
-        }
+        String normalizedCode = identifierGenerator.nextId(
+                IdentifierConfig.PREFIX_EMPLOYEE, IdentifierConfig.SEQ_EMPLOYEE);
 
         String cleanKeycloakId = trimToNull(request.keycloakUserId());
         if (cleanKeycloakId != null && employeeRepository.existsByKeycloakUserId(cleanKeycloakId)) {
