@@ -20,7 +20,6 @@ import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -34,6 +33,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import type { AssetCondition } from "@/entities/asset/model/asset.types";
+import type { RepairClassification } from "@/entities/maintenance/model/maintenance.types";
 import { useAuth } from "@/features/authentication/hooks/use-auth";
 import { hasUserPermission } from "@/features/authentication/utils/roles";
 import { resolveErrorMessage } from "@/features/dashboards/shared/format-error";
@@ -125,7 +125,11 @@ export function MaintenanceRequestDetail({ requestId }: { requestId: number }) {
   const [faultDesc, setFaultDesc] = useState("");
   const [rootCause, setRootCause] = useState("");
   const [diagAction, setDiagAction] = useState("");
-  const [majorRepair, setMajorRepair] = useState(false);
+  const [repairClassification, setRepairClassification] =
+    useState<RepairClassification>("ROUTINE_REPAIR");
+  const [replacementDetails, setReplacementDetails] = useState("");
+  const [requiredParts, setRequiredParts] = useState("");
+  const [estimatedCost, setEstimatedCost] = useState("");
   const [savingDiagnosis, setSavingDiagnosis] = useState(false);
 
   // Approval submission
@@ -193,16 +197,28 @@ export function MaintenanceRequestDetail({ requestId }: { requestId: number }) {
     req.status === "COMPLETED" ||
     req.status === "CANCELLED";
   const isAssigned = req.status !== "REQUESTED";
-  const hasApprovedApproval = (approvalsQuery.data ?? []).some(
-    (a) => a.approvalStatus === "APPROVED",
-  );
+  const latestDiagnosis = (diagnosesQuery.data ?? [])[0] ?? null;
+  const requiresMajorApproval = latestDiagnosis
+    ? (latestDiagnosis.repairClassification ??
+        (latestDiagnosis.majorRepairRequired
+          ? "MAJOR_REPLACEMENT"
+          : "ROUTINE_REPAIR")) === "MAJOR_REPLACEMENT"
+    : req.majorMaintenance;
+  const latestApproval = (approvalsQuery.data ?? [])[0] ?? null;
+  const approvalMatchesLatestDiagnosis =
+    Boolean(latestApproval) &&
+    latestApproval?.approvalStatus === "APPROVED" &&
+    (!latestDiagnosis ||
+      !latestApproval.diagnosisId ||
+      latestApproval.diagnosisId === latestDiagnosis.id);
+  const hasApprovedApproval = approvalMatchesLatestDiagnosis;
   const hasPendingApproval = (approvalsQuery.data ?? []).some(
     (a) => a.approvalStatus === "PENDING",
   );
   const executableForRepair =
     !finalized &&
     isAssigned &&
-    (!req.majorMaintenance ||
+    (!requiresMajorApproval ||
       (hasApprovedApproval &&
         req.status !== "PENDING_APPROVAL" &&
         req.status !== "APPROVAL_REJECTED"));
@@ -263,6 +279,11 @@ export function MaintenanceRequestDetail({ requestId }: { requestId: number }) {
 
   const handleRecordDiagnosis = async (e: FormEvent) => {
     e.preventDefault();
+    const isMajor = repairClassification === "MAJOR_REPLACEMENT";
+    if (isMajor && !replacementDetails.trim() && !diagAction.trim()) {
+      setErrorMsg("Enter replacement details or recommended action for a major replacement.");
+      return;
+    }
     setErrorMsg(null);
     setSavingDiagnosis(true);
     try {
@@ -270,19 +291,28 @@ export function MaintenanceRequestDetail({ requestId }: { requestId: number }) {
         faultDescription: faultDesc.trim(),
         rootCause: rootCause.trim() || undefined,
         recommendedAction: diagAction.trim() || undefined,
-        majorRepairRequired: majorRepair,
+        majorRepairRequired: isMajor,
+        repairClassification,
+        replacementDetails: replacementDetails.trim() || undefined,
+        requiredParts: requiredParts.trim() || undefined,
+        estimatedCost: estimatedCost.trim()
+          ? Number.parseFloat(estimatedCost)
+          : undefined,
       });
       setFaultDesc("");
       setRootCause("");
       setDiagAction("");
+      setReplacementDetails("");
+      setRequiredParts("");
+      setEstimatedCost("");
       notify({
         tone: "success",
-        title: majorRepair
-          ? "Diagnosis recorded & submitted for approval"
+        title: isMajor
+          ? "Major replacement diagnosis submitted for approval"
           : "Diagnosis recorded",
-        description: majorRepair
-          ? "Automatically routed to Authorized Manager (/manager/maintenance) for approval."
-          : "Minor repair diagnosis saved. You may proceed directly to repair work.",
+        description: isMajor
+          ? "Automatically routed to Authorized Manager for approval."
+          : `${repairClassification.replaceAll("_", " ")} saved — no manager approval required. Click Start Repair to proceed.`,
       });
       await invalidateAll();
     } catch (err) {
@@ -501,14 +531,6 @@ export function MaintenanceRequestDetail({ requestId }: { requestId: number }) {
         />
       ) : null}
 
-      {req.status === "REQUESTED" && !canAssign ? (
-        <FeedbackBanner
-          tone="info"
-          title="Awaiting Technician Assignment by System Administrator"
-          description="This maintenance request is in REQUESTED status. A System Administrator must assign an available Workshop Technician before inspection, diagnosis, and repair execution unlock."
-        />
-      ) : null}
-
       {!finalized &&
       isAssigned &&
       canWork &&
@@ -650,9 +672,6 @@ export function MaintenanceRequestDetail({ requestId }: { requestId: number }) {
                   <UserCheck className="size-4 text-primary" aria-hidden="true" />
                   <span>Assign Internal Workshop Technician</span>
                 </CardTitle>
-                <CardDescription>
-                  (`SYSTEM_ADMIN` only). Use System Administration → Maintenance Requests for technician availability and workload.
-                </CardDescription>
               </CardHeader>
               <CardContent>
                 <form onSubmit={handleAssign} className="space-y-3">
@@ -682,9 +701,6 @@ export function MaintenanceRequestDetail({ requestId }: { requestId: number }) {
                   <XCircle className="size-4 text-destructive" aria-hidden="true" />
                   <span>Cancel / Manage Execution Status</span>
                 </CardTitle>
-                <CardDescription>
-                  Start repair work when ready, or cancel request returning workshop asset to `AVAILABLE`.
-                </CardDescription>
               </CardHeader>
               <CardContent className="space-y-3">
                 {executableForRepair && req.status !== "IN_PROGRESS" ? (
@@ -694,7 +710,7 @@ export function MaintenanceRequestDetail({ requestId }: { requestId: number }) {
                     onClick={() => void handleStartWork()}
                   >
                     <Play className="size-4" aria-hidden="true" />
-                    <span>Mark IN_PROGRESS</span>
+                    <span>Start Repair</span>
                   </Button>
                 ) : null}
 
@@ -719,7 +735,7 @@ export function MaintenanceRequestDetail({ requestId }: { requestId: number }) {
                       variant="destructive"
                       disabled={updatingStatus}
                     >
-                      Cancel Maintenance Request
+                      Cancel Request
                     </Button>
                   }
                 />
@@ -804,7 +820,7 @@ export function MaintenanceRequestDetail({ requestId }: { requestId: number }) {
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            {canWork && !finalized && isAssigned ? (
+            {canWork && !finalized && isAssigned && req.status !== "PENDING_APPROVAL" ? (
               <form onSubmit={handleRecordDiagnosis} className="space-y-3">
                 <FormField htmlFor="diag-fault" label="Fault Description" required>
                   <Textarea
@@ -831,16 +847,80 @@ export function MaintenanceRequestDetail({ requestId }: { requestId: number }) {
                     />
                   </FormField>
                 </div>
-                <label className="flex items-center gap-2 text-xs font-medium">
-                  <input
-                    type="checkbox"
-                    checked={majorRepair}
-                    onChange={(e) => setMajorRepair(e.target.checked)}
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <FormField htmlFor="diag-class" label="Repair Classification" required>
+                    <Select
+                      value={repairClassification}
+                      onValueChange={(v) =>
+                        v && setRepairClassification(v as RepairClassification)
+                      }
+                    >
+                      <SelectTrigger id="diag-class">
+                        <SelectValue>
+                          {(val: string | null) =>
+                            val === "MINOR_REPLACEMENT"
+                              ? "Minor Replacement (No Approval)"
+                              : val === "MAJOR_REPLACEMENT"
+                                ? "Major Replacement (Approval Required)"
+                                : "Routine Repair (No Approval)"
+                          }
+                        </SelectValue>
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="ROUTINE_REPAIR">
+                          Routine Repair (No Approval)
+                        </SelectItem>
+                        <SelectItem value="MINOR_REPLACEMENT">
+                          Minor Replacement (No Approval)
+                        </SelectItem>
+                        <SelectItem value="MAJOR_REPLACEMENT">
+                          Major Replacement (Approval Required)
+                        </SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </FormField>
+                  <FormField htmlFor="diag-cost" label="Estimated Cost">
+                    <Input
+                      id="diag-cost"
+                      type="number"
+                      min={0}
+                      step="0.01"
+                      value={estimatedCost}
+                      onChange={(e) => setEstimatedCost(e.target.value)}
+                      placeholder="0.00"
+                    />
+                  </FormField>
+                </div>
+                <FormField htmlFor="diag-parts" label="Required Spare Parts">
+                  <Input
+                    id="diag-parts"
+                    value={requiredParts}
+                    onChange={(e) => setRequiredParts(e.target.value)}
+                    placeholder="Optional part list"
                   />
-                  <span>Major repair required (automatically submits to Authorized Manager for approval)</span>
-                </label>
+                </FormField>
+                {repairClassification === "MAJOR_REPLACEMENT" ? (
+                  <FormField
+                    htmlFor="diag-replacement"
+                    label="Major Replacement Details & Justification"
+                    required
+                  >
+                    <Textarea
+                      id="diag-replacement"
+                      value={replacementDetails}
+                      onChange={(e) => setReplacementDetails(e.target.value)}
+                      rows={2}
+                      placeholder="Specify major component (e.g. motherboard, CPU) and why replacement is required..."
+                      required
+                    />
+                  </FormField>
+                ) : null}
                 <Button type="submit" size="sm" disabled={savingDiagnosis}>
-                  {savingDiagnosis ? "Saving..." : "Record Diagnosis"}
+                  {savingDiagnosis
+                    ? "Saving..."
+                    : repairClassification === "MAJOR_REPLACEMENT"
+                      ? "Record & Submit for Approval"
+                      : "Record Diagnosis"}
                 </Button>
               </form>
             ) : null}
@@ -851,15 +931,26 @@ export function MaintenanceRequestDetail({ requestId }: { requestId: number }) {
               ) : (
                 diagnosesQuery.data?.map((d) => (
                   <div key={d.id} className="rounded-lg border p-3">
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <p className="font-medium text-foreground">{d.faultDescription}</p>
-                      {d.majorRepairRequired ? (
-                        <WorkflowStatusBadge status="MAJOR_REPAIR" />
-                      ) : null}
+                      <WorkflowStatusBadge
+                        status={
+                          d.repairClassification ??
+                          (d.majorRepairRequired ? "MAJOR_REPLACEMENT" : "ROUTINE_REPAIR")
+                        }
+                      />
                     </div>
                     <p className="mt-1 text-muted-foreground">
                       {[d.rootCause, d.recommendedAction].filter(Boolean).join(" · ")}
                     </p>
+                    {d.replacementDetails ? (
+                      <p className="mt-1 text-foreground">
+                        Replacement: {d.replacementDetails}
+                        {d.estimatedCost != null
+                          ? ` · Est. ${d.estimatedCost.toLocaleString()}`
+                          : ""}
+                      </p>
+                    ) : null}
                     <p className="mt-1 font-mono text-[11px] text-muted-foreground">
                       {new Date(d.diagnosedAt).toLocaleString()} · {d.diagnosedBySubjectId}
                     </p>
@@ -871,29 +962,26 @@ export function MaintenanceRequestDetail({ requestId }: { requestId: number }) {
         </Card>
       </div>
 
-      {/* Major Repair Approval Gate */}
-      {(req.majorMaintenance || (approvalsQuery.data?.length ?? 0) > 0) ? (
+      {/* Major Replacement Approval Gate */}
+      {(requiresMajorApproval || (approvalsQuery.data?.length ?? 0) > 0) ? (
         <Card>
           <CardHeader>
             <CardTitle className="text-base">
-              Major Maintenance Approval History & Submission
+              Major Replacement Approval History
             </CardTitle>
-            <CardDescription>
-              Authorized Manager approval is required before repair execution when `majorMaintenance` is active.
-            </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            {req.majorMaintenance &&
+            {requiresMajorApproval &&
             !finalized &&
             !hasPendingApproval &&
             !hasApprovedApproval ? (
               <FeedbackBanner
                 tone="warning"
-                title="Manager Approval Required Before Repair Execution"
-                description="Because major repair is flagged, submit this work order for Authorized Manager review below before logging repair work or completing maintenance."
+                title="Manager Approval Required Before Major Replacement"
+                description="Submit this major replacement diagnosis for Authorized Manager review below before executing the replacement."
               />
             ) : null}
-            {canSubmitApproval && !finalized && !hasPendingApproval && !hasApprovedApproval ? (
+            {requiresMajorApproval && canSubmitApproval && !finalized && !hasPendingApproval && !hasApprovedApproval ? (
               <form
                 onSubmit={handleSubmitApproval}
                 className="flex flex-wrap items-end gap-3"
@@ -915,7 +1003,7 @@ export function MaintenanceRequestDetail({ requestId }: { requestId: number }) {
                   <span>
                     {submittingApproval
                       ? "Submitting..."
-                      : "Submit for Manager Approval"}
+                      : "Submit Approval"}
                   </span>
                 </Button>
               </form>
@@ -1054,7 +1142,7 @@ export function MaintenanceRequestDetail({ requestId }: { requestId: number }) {
                   </FormField>
                 </div>
                 <Button type="submit" size="sm" disabled={savingMaterial || !sparePartId}>
-                  {savingMaterial ? "Recording..." : "Record Material Consumption"}
+                  {savingMaterial ? "Recording..." : "Log Material"}
                 </Button>
               </form>
             ) : null}
@@ -1118,9 +1206,6 @@ export function MaintenanceRequestDetail({ requestId }: { requestId: number }) {
               <CheckCircle2 className="size-4 text-success" aria-hidden="true" />
               <span>Complete Repair (Ready for Collection)</span>
             </CardTitle>
-            <CardDescription>
-              Requires at least 1 repair work record ({workCount} logged). Moves request to `READY_FOR_COLLECTION` while preserving custodian assignment until receipt is confirmed.
-            </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
             <div className="grid gap-3 md:grid-cols-2">
@@ -1215,7 +1300,7 @@ export function MaintenanceRequestDetail({ requestId }: { requestId: number }) {
                     completing || workCount === 0 || !collectionLocationId
                   }
                 >
-                  {completing ? "Saving..." : "Complete Repair & Mark Ready for Collection"}
+                  {completing ? "Saving..." : "Complete Repair"}
                 </Button>
               }
             />

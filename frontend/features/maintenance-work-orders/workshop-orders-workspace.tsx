@@ -8,7 +8,6 @@ import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -253,9 +252,6 @@ export function WorkshopOrdersWorkspace() {
               <Wrench className="size-4 text-primary" aria-hidden="true" />
               <span>Open Internal Maintenance Request</span>
             </CardTitle>
-            <CardDescription>
-              Log a maintenance request for execution by internal workshop technicians only.
-            </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             {!assetsQuery.isLoading && eligibleAssets.length === 0 ? (
@@ -360,9 +356,6 @@ export function WorkshopOrdersWorkspace() {
               <CardTitle className="text-base">
                 Internal Workshop Requests & Work Orders
               </CardTitle>
-              <CardDescription>
-                Open any request to assign an internal technician, record inspections/diagnoses, log repair work, consume spare parts, or complete maintenance.
-              </CardDescription>
             </div>
             {user?.id ? (
               <label className="flex items-center gap-2 rounded-md border px-3 py-1.5 text-xs font-medium">

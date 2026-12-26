@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Eye, UserCheck, Users } from "lucide-react";
+import { Eye, Laptop, UserCheck, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -34,12 +34,15 @@ import type {
   MaintenanceStatus,
   TechnicianAvailability,
 } from "@/entities/maintenance/model/maintenance.types";
+import type { SoftwareRequest } from "@/entities/software/model/software-request.types";
 import {
   formatQueryError,
   formatTimestamp,
   resolveErrorMessage,
 } from "@/features/dashboards/shared/format-error";
+import { SoftwareRequestStatusBadge } from "@/features/software/software-request-timeline";
 import { maintenanceServiceClient } from "@/services/maintenance-service";
+import { softwareRequestClient } from "@/services/software-service/software-requests";
 import {
   DataTable,
   type DataTableColumn,
@@ -100,10 +103,30 @@ export function AdminMaintenanceWorkspace() {
   const [assigning, setAssigning] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  const [activeSwTask, setActiveSwTask] = useState<SoftwareRequest | null>(null);
+  const [swTechId, setSwTechId] = useState("");
+  const [swReason, setSwReason] = useState("");
+  const [swAssigning, setSwAssigning] = useState(false);
+  const [swErrorMsg, setSwErrorMsg] = useState<string | null>(null);
+
   const departmentsQuery = useDepartmentsQuery({ page: 0, size: 100 });
   const techniciansQuery = useQuery({
     queryKey: ["dashboard", "maintenance", "technicians"],
     queryFn: async () => (await maintenanceServiceClient.listTechnicians()).data,
+  });
+
+  const softwareTasksQuery = useQuery({
+    queryKey: ["software-requests", "admin-tasks"],
+    queryFn: async () => {
+      const res = await softwareRequestClient.search({ page: 0, size: 50 });
+      return res.data.content.filter(
+        (r) =>
+          r.status === "APPROVED_FOR_INSTALLATION" ||
+          r.status === "INSTALLATION_IN_PROGRESS" ||
+          r.status === "INSTALLED_PENDING_LICENSE" ||
+          r.status === "ACTIVATION_PENDING",
+      );
+    },
   });
 
   const requestsQuery = useQuery({
@@ -161,6 +184,123 @@ export function AdminMaintenanceWorkspace() {
   );
 
   const isReassignment = Boolean(activeRequest?.assignedTechnicianSubjectId);
+  const isSwReassignment = Boolean(activeSwTask?.assignedTechnicianSubjectId);
+  const softwareTasks = softwareTasksQuery.data ?? [];
+
+  const openSwAssignDialog = (task: SoftwareRequest) => {
+    setSwErrorMsg(null);
+    setActiveSwTask(task);
+    setSwTechId("");
+    setSwReason("");
+  };
+
+  const handleSwAssignSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!activeSwTask || !swTechId) {
+      setSwErrorMsg("Select an active WORKSHOP_TECHNICIAN account.");
+      return;
+    }
+    if (isSwReassignment && !swReason.trim()) {
+      setSwErrorMsg("A reason is required when reassigning a technician.");
+      return;
+    }
+    setSwErrorMsg(null);
+    setSwAssigning(true);
+    try {
+      await softwareRequestClient.assignTechnician(activeSwTask.id, {
+        technicianSubjectId: swTechId,
+        reason: swReason.trim() || undefined,
+      });
+      notify({
+        tone: "success",
+        title: isSwReassignment ? "Technician reassigned" : "Technician assigned",
+        description: `${activeSwTask.requestNumber} updated successfully.`,
+      });
+      setActiveSwTask(null);
+      await queryClient.invalidateQueries({ queryKey: ["software-requests"] });
+    } catch (err) {
+      const msg = resolveErrorMessage(err);
+      setSwErrorMsg(msg);
+      notify({ tone: "destructive", title: "Assignment failed", description: msg });
+    } finally {
+      setSwAssigning(false);
+    }
+  };
+
+  const swTaskColumns: readonly DataTableColumn<SoftwareRequest>[] = [
+    {
+      key: "ref",
+      header: "Request",
+      cell: (row) => (
+        <div>
+          <p className="font-mono text-xs font-semibold text-[#0756A5]">
+            {row.requestNumber}
+          </p>
+          <p className="text-xs text-muted-foreground">
+            {row.assetTag} · {row.departmentCode}
+          </p>
+        </div>
+      ),
+    },
+    {
+      key: "software",
+      header: "Software",
+      cell: (row) => (
+        <div>
+          <p className="text-xs font-medium">{row.productName}</p>
+          <p className="text-[11px] text-muted-foreground">
+            {row.employeeName ?? row.requesterSubjectId}
+          </p>
+        </div>
+      ),
+    },
+    {
+      key: "status",
+      header: "Status",
+      cell: (row) => (
+        <div className="flex flex-wrap gap-1">
+          <SoftwareRequestStatusBadge status={row.status} />
+          {row.installationTaskStatus ? (
+            <StatusBadge
+              tone="neutral"
+              label={row.installationTaskStatus.replaceAll("_", " ")}
+            />
+          ) : null}
+        </div>
+      ),
+    },
+    {
+      key: "technician",
+      header: "Assigned Technician",
+      cell: (row) =>
+        row.assignedTechnicianSubjectId ? (
+          <span className="text-xs font-medium">
+            {techNameById.get(row.assignedTechnicianSubjectId) ??
+              row.assignedTechnicianSubjectId}
+          </span>
+        ) : (
+          <span className="text-xs text-muted-foreground">Unassigned</span>
+        ),
+    },
+    {
+      key: "actions",
+      header: "Actions",
+      cell: (row) =>
+        row.status === "APPROVED_FOR_INSTALLATION" ||
+        row.status === "INSTALLATION_IN_PROGRESS" ? (
+          <Button
+            type="button"
+            size="xs"
+            onClick={() => openSwAssignDialog(row)}
+          >
+            <UserCheck className="size-3" aria-hidden="true" />
+            <span>{row.assignedTechnicianSubjectId ? "Reassign" : "Assign"}</span>
+          </Button>
+        ) : (
+          <span className="text-xs text-muted-foreground">—</span>
+        ),
+    },
+  ];
 
   const openAssignDialog = (req: MaintenanceRequest) => {
     setErrorMsg(null);
@@ -487,6 +627,145 @@ export function AdminMaintenanceWorkspace() {
           />
         </CardContent>
       </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Laptop className="size-4 text-[#0756A5]" aria-hidden="true" />
+            <span>Software Installation Tasks ({softwareTasks.length})</span>
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <DataTable
+            columns={swTaskColumns}
+            data={softwareTasks}
+            rowKey={(row) => String(row.id)}
+            isLoading={softwareTasksQuery.isLoading}
+            errorMessage={
+              softwareTasksQuery.isError
+                ? formatQueryError(softwareTasksQuery.error)
+                : null
+            }
+            onRetry={() => void softwareTasksQuery.refetch()}
+            emptyTitle="No software installation tasks"
+            emptyDescription="Approved software requests appear here for technician assignment."
+          />
+        </CardContent>
+      </Card>
+
+      <Dialog
+        open={Boolean(activeSwTask)}
+        onOpenChange={(open) => {
+          if (!open) setActiveSwTask(null);
+        }}
+      >
+        <DialogContent className="w-[calc(100vw-2rem)] overflow-x-hidden rounded-3xl sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>
+              {isSwReassignment ? "Reassign Technician" : "Assign Technician"} —{" "}
+              {activeSwTask?.requestNumber}
+            </DialogTitle>
+            <DialogDescription>
+              {activeSwTask?.productName} on {activeSwTask?.assetTag}
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleSwAssignSubmit} className="space-y-4">
+            {swErrorMsg ? (
+              <FeedbackBanner
+                tone="destructive"
+                title="Assignment error"
+                description={swErrorMsg}
+              />
+            ) : null}
+            <FormField
+              htmlFor="admin-sw-tech-select"
+              label="Active Workshop Technician"
+              required
+            >
+              <Select
+                value={swTechId}
+                onValueChange={(v) => setSwTechId(v ?? "")}
+              >
+                <SelectTrigger
+                  id="admin-sw-tech-select"
+                  aria-label="Active Workshop Technician"
+                >
+                  <SelectValue placeholder="Select active technician...">
+                    {(val: string | null) => {
+                      const t = activeTechnicians.find(
+                        (item) => item.keycloakUserId === val,
+                      );
+                      return t
+                        ? `${t.fullName} (${t.activeWorkloadCount} open)`
+                        : "Select active technician...";
+                    }}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  {activeTechnicians.filter(
+                    (t) =>
+                      t.keycloakUserId !==
+                      activeSwTask?.assignedTechnicianSubjectId,
+                  ).length === 0 ? (
+                    <SelectItem value="__none__" disabled>
+                      No other active WORKSHOP_TECHNICIAN accounts available
+                    </SelectItem>
+                  ) : (
+                    activeTechnicians
+                      .filter(
+                        (t) =>
+                          t.keycloakUserId !==
+                          activeSwTask?.assignedTechnicianSubjectId,
+                      )
+                      .map((t) => (
+                        <SelectItem
+                          key={t.keycloakUserId}
+                          value={t.keycloakUserId}
+                        >
+                          {t.fullName} ({t.username}) · {t.activeWorkloadCount}{" "}
+                          open
+                        </SelectItem>
+                      ))
+                  )}
+                </SelectContent>
+              </Select>
+            </FormField>
+            <FormField
+              htmlFor="admin-sw-assign-reason"
+              label={isSwReassignment ? "Reassignment Reason" : "Notes"}
+              required={isSwReassignment}
+            >
+              <Textarea
+                id="admin-sw-assign-reason"
+                value={swReason}
+                onChange={(e) => setSwReason(e.target.value)}
+                placeholder={
+                  isSwReassignment
+                    ? "Reason for reassignment..."
+                    : "Optional notes"
+                }
+                rows={2}
+              />
+            </FormField>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setActiveSwTask(null)}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" disabled={swAssigning || !swTechId}>
+                {swAssigning
+                  ? "Saving..."
+                  : isSwReassignment
+                    ? "Confirm Reassignment"
+                    : "Assign Technician"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       <Dialog
         open={Boolean(activeRequest)}
