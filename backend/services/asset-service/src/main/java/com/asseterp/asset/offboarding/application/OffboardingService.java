@@ -28,10 +28,12 @@ import com.asseterp.asset.offboarding.api.dto.OffboardingDtos.ResolveOffboarding
 import com.asseterp.asset.offboarding.domain.OffboardingChecklist;
 import com.asseterp.asset.offboarding.domain.OffboardingChecklistItem;
 import com.asseterp.asset.offboarding.domain.OffboardingChecklistStatus;
+import com.asseterp.asset.offboarding.domain.OffboardingDeactivationTask;
 import com.asseterp.asset.offboarding.domain.OffboardingItemStatus;
 import com.asseterp.asset.offboarding.domain.OffboardingResourceType;
 import com.asseterp.asset.offboarding.persistence.OffboardingChecklistItemRepository;
 import com.asseterp.asset.offboarding.persistence.OffboardingChecklistRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import com.asseterp.asset.software.api.dto.DeallocateLicenseRequest;
 import com.asseterp.asset.software.application.LicenseAllocationService;
 import com.asseterp.asset.software.domain.LicenseAllocation;
@@ -69,6 +71,12 @@ public class OffboardingService {
     private final InventoryService inventoryService;
     private final EmployeeRepository employeeRepository;
     private final OperationalActivityService activityService;
+    private OffboardingDeactivationTaskService deactivationTaskService;
+
+    @Autowired(required = false)
+    public void setDeactivationTaskService(OffboardingDeactivationTaskService deactivationTaskService) {
+        this.deactivationTaskService = deactivationTaskService;
+    }
 
     public OffboardingService(
             OffboardingChecklistRepository checklistRepository,
@@ -349,6 +357,9 @@ public class OffboardingService {
         String actor = SecuritySubjectUtils.requireSubject(auth);
         checklist.close(actor, request != null ? request.notes() : null);
         checklistRepository.saveAndFlush(checklist);
+        if (deactivationTaskService != null) {
+            deactivationTaskService.createForClosedChecklist(checklist, actor);
+        }
         activityService.record("CLOSE_OFFBOARDING", ActivityScope.ASSET, "OFFBOARDING_CHECKLIST",
                 checklist.getId(), checklist.getChecklistReference(), checklist.getEmployeeSubjectId(),
                 "Closed offboarding checklist " + checklist.getChecklistReference());
@@ -380,12 +391,20 @@ public class OffboardingService {
                 .toList();
         int total = itemDtos.size();
         int resolved = (int) c.getItems().stream().filter(OffboardingChecklistItem::isTerminalResolved).count();
+        OffboardingDeactivationTask task = deactivationTaskService != null && c.getId() != null
+                ? deactivationTaskService.findByChecklistId(c.getId()).orElse(null)
+                : null;
         return new OffboardingChecklistResponse(
                 c.getId(), c.getChecklistReference(), c.getEmployeeSubjectId(),
                 c.getDepartment() != null ? c.getDepartment().getId() : null,
                 c.getDepartment() != null ? c.getDepartment().getCode() : null,
                 c.getInitiatedBySubjectId(), c.getStatus(), c.getInitiatedAt(),
                 c.getClosedAt(), c.getClosedBySubjectId(), c.getNotes(),
-                total, resolved, total - resolved, itemDtos);
+                total, resolved, total - resolved, itemDtos,
+                task != null ? task.getId() : null,
+                task != null ? task.getTaskReference() : null,
+                task != null ? task.getStatus().name() : null,
+                task != null ? task.getCompletedBySubjectId() : null,
+                task != null ? task.getCompletedAt() : null);
     }
 }

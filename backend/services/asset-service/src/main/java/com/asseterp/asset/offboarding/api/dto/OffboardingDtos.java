@@ -71,7 +71,33 @@ public final class OffboardingDtos {
             int totalItems,
             int resolvedItems,
             int outstandingItems,
-            List<OffboardingItemResponse> items) {
+            List<OffboardingItemResponse> items,
+            Long deactivationTaskId,
+            String deactivationTaskReference,
+            String deactivationTaskStatus,
+            String deactivationCompletedBy,
+            Instant deactivationCompletedAt) {
+        public OffboardingChecklistResponse(
+                Long id,
+                String checklistReference,
+                String employeeSubjectId,
+                Long departmentId,
+                String departmentCode,
+                String initiatedBySubjectId,
+                OffboardingChecklistStatus status,
+                Instant initiatedAt,
+                Instant closedAt,
+                String closedBySubjectId,
+                String notes,
+                int totalItems,
+                int resolvedItems,
+                int outstandingItems,
+                List<OffboardingItemResponse> items) {
+            this(id, checklistReference, employeeSubjectId, departmentId, departmentCode,
+                    initiatedBySubjectId, status, initiatedAt, closedAt, closedBySubjectId,
+                    notes, totalItems, resolvedItems, outstandingItems, items,
+                    null, null, null, null, null);
+        }
     }
 }
 
