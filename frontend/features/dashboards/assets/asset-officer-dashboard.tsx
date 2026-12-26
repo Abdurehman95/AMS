@@ -12,7 +12,6 @@ import {
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -314,9 +313,6 @@ export function AssetOfficerDashboard() {
               <ClipboardList className="size-4 text-primary" aria-hidden="true" />
               <span>Recent Assignments</span>
             </CardTitle>
-            <CardDescription>
-              Latest custodian asset allocations.
-            </CardDescription>
           </CardHeader>
           <CardContent>
             <DataTable
@@ -336,9 +332,6 @@ export function AssetOfficerDashboard() {
         <Card>
           <CardHeader>
             <CardTitle>Recent Transfers</CardTitle>
-            <CardDescription>
-              Departmental asset transfer activity.
-            </CardDescription>
           </CardHeader>
           <CardContent>
             <DataTable
@@ -367,9 +360,6 @@ export function AssetOfficerDashboard() {
                   {pendingMaintRequestsQuery.data?.totalElements ?? 0})
                 </span>
               </CardTitle>
-              <CardDescription>
-                Custodian-reported defects in `REQUESTED` status waiting for internal Workshop Technician assignment.
-              </CardDescription>
             </div>
             <Link
               href="/maintenance/orders"

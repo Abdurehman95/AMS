@@ -5,7 +5,6 @@ import { CheckCircle2, Clock, Gift, PackageCheck, ShoppingBag } from "lucide-rea
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -321,9 +320,6 @@ export function StoreDashboard() {
                 <PackageCheck className="size-4 text-primary" aria-hidden="true" />
                 <span>Recent Receiving Records</span>
               </CardTitle>
-              <CardDescription>
-                Filter purchase and donation vouchers recorded by Store Officers.
-              </CardDescription>
             </div>
             <Tabs
               value={typeFilter}
@@ -372,9 +368,6 @@ export function StoreDashboard() {
         <Card>
           <CardHeader>
             <CardTitle>Items Awaiting Verification</CardTitle>
-            <CardDescription>
-              Pending verification items awaiting store inspection.
-            </CardDescription>
           </CardHeader>
           <CardContent>
             <DataTable
@@ -394,9 +387,6 @@ export function StoreDashboard() {
         <Card id="spare-parts">
           <CardHeader>
             <CardTitle>Spare Parts Stock Overview</CardTitle>
-            <CardDescription>
-              Internal workshop spare parts inventory.
-            </CardDescription>
           </CardHeader>
           <CardContent>
             <DataTable

@@ -12,7 +12,6 @@ import {
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -350,9 +349,6 @@ export function ManagerDashboard() {
             <CardHeader className="gap-2 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <CardTitle>Recent Asset Transfers</CardTitle>
-                <CardDescription>
-                  Inter-departmental asset transfer requests.
-                </CardDescription>
               </div>
               <Link
                 href="/manager/transfers"
@@ -391,9 +387,6 @@ export function ManagerDashboard() {
             <CardHeader className="gap-2 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <CardTitle>Recent Disposal Requests</CardTitle>
-                <CardDescription>
-                  Retirement & disposal requests awaiting review.
-                </CardDescription>
               </div>
               <Link
                 href="/manager/disposals"
