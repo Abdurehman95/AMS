@@ -1,8 +1,12 @@
 package com.asseterp.asset.transfer.api;
 
+import com.asseterp.asset.transfer.api.dto.AssetTransferHistoryResponse;
 import com.asseterp.asset.transfer.api.dto.AssetTransferResponse;
+import com.asseterp.asset.transfer.api.dto.ConfirmTransferReceiptRequest;
 import com.asseterp.asset.transfer.api.dto.SubmitTransferRequest;
+import com.asseterp.asset.transfer.api.dto.TransferActionReasonRequest;
 import com.asseterp.asset.transfer.api.dto.TransferDecisionRequest;
+import java.util.List;
 import com.asseterp.asset.transfer.application.AssetTransferService;
 import com.asseterp.asset.transfer.domain.TransferStatus;
 import com.asseterp.common.api.ApiResponse;
@@ -98,10 +102,46 @@ public class AssetTransferController {
     @PreAuthorize("@authz.hasPermission(authentication, 'TRANSFER_RECEIPT_CONFIRM')")
     public ApiResponse<AssetTransferResponse> confirmReceipt(
             @PathVariable Long id,
+            @RequestBody(required = false) ConfirmTransferReceiptRequest request,
             Authentication authentication) {
         return ApiResponse.ok(
                 "Transfer receipt confirmed",
-                transferService.confirmReceipt(id, authentication),
+                transferService.confirmReceipt(id, request, authentication),
+                CorrelationIdHolder.getCurrentCorrelationId());
+    }
+
+    @PostMapping("/{id}/cancel")
+    @PreAuthorize("@authz.hasAnyPermission(authentication, 'TRANSFER_PROCESS','TRANSFER_SUBMIT')")
+    public ApiResponse<AssetTransferResponse> cancel(
+            @PathVariable Long id,
+            @Valid @RequestBody TransferActionReasonRequest request,
+            Authentication authentication) {
+        return ApiResponse.ok(
+                "Transfer cancelled",
+                transferService.cancel(id, request.reason(), authentication),
+                CorrelationIdHolder.getCurrentCorrelationId());
+    }
+
+    @PostMapping("/{id}/report-problem")
+    @PreAuthorize("@authz.hasAnyPermission(authentication, 'TRANSFER_RECEIPT_CONFIRM','TRANSFER_PROCESS')")
+    public ApiResponse<AssetTransferResponse> reportProblem(
+            @PathVariable Long id,
+            @Valid @RequestBody TransferActionReasonRequest request,
+            Authentication authentication) {
+        return ApiResponse.ok(
+                "Handover problem recorded",
+                transferService.reportProblem(id, request.reason(), authentication),
+                CorrelationIdHolder.getCurrentCorrelationId());
+    }
+
+    @GetMapping("/{id}/history")
+    @PreAuthorize("@authz.hasPermission(authentication, 'TRANSFER_READ')")
+    public ApiResponse<List<AssetTransferHistoryResponse>> getHistory(
+            @PathVariable Long id,
+            Authentication authentication) {
+        return ApiResponse.ok(
+                "Transfer history retrieved",
+                transferService.getHistory(id, authentication),
                 CorrelationIdHolder.getCurrentCorrelationId());
     }
 }
