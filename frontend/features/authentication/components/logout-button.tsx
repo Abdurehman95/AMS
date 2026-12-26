@@ -81,7 +81,7 @@ export function LogoutButton({
       <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Sign out of Asset-ERP?</AlertDialogTitle>
+            <AlertDialogTitle>Sign out of Assetra?</AlertDialogTitle>
             <AlertDialogDescription>
               This will end your local session and terminate your Keycloak
               Single Sign-On session.

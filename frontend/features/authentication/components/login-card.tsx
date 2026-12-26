@@ -48,7 +48,7 @@ const COPY: Record<
   }
 > = {
   en: {
-    title: "Asset-ERP",
+    title: "Assetra",
     subtitle: "Secure access to your asset management system.",
     usernameLabel: "Username",
     usernamePlaceholder: "Enter your username",
@@ -61,12 +61,12 @@ const COPY: Record<
     footerText: "Secure • Reliable • Enterprise Ready",
     loggedOutTitle: "Signed out cleanly",
     loggedOutDesc:
-      "Your local Asset-ERP session and Keycloak SSO state were cleared.",
+      "Your local Assetra session and Keycloak SSO state were cleared.",
     showPasswordAria: "Show password",
     hidePasswordAria: "Hide password",
   },
   am: {
-    title: "Asset-ERP",
+    title: "Assetra",
     subtitle: "ወደ ንብረት አስተዳደር ስርዓትዎ ደህንነቱ የተጠበቀ መግቢያ።",
     usernameLabel: "የተጠቃሚ ስም",
     usernamePlaceholder: "የተጠቃሚ ስምዎን ያስገቡ",

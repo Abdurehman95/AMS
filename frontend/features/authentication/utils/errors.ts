@@ -58,7 +58,7 @@ const MESSAGES_EN: Record<AuthErrorCode, Omit<AuthErrorMessage, "code">> = {
   NoAssignedRole: {
     title: "No application role assigned",
     description:
-      "Your Keycloak account authenticated successfully, but no Asset-ERP role is mapped.",
+      "Your Keycloak account authenticated successfully, but no Assetra role is mapped.",
   },
   KeycloakUnavailable: {
     title: "Keycloak server unavailable",
@@ -126,7 +126,7 @@ const MESSAGES_AM: Record<AuthErrorCode, Omit<AuthErrorMessage, "code">> = {
   NoAssignedRole: {
     title: "የተመደበ ሚና የለም",
     description:
-      "መለያዎ ተረጋግጧል ነገር ግን ምንም የAsset-ERP ሚና አልተሰጠውም።",
+      "መለያዎ ተረጋግጧል ነገር ግን ምንም የAssetra ሚና አልተሰጠውም።",
   },
   KeycloakUnavailable: {
     title: "Keycloak አገልጋይ አይገኝም",
