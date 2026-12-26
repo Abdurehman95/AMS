@@ -267,10 +267,6 @@ export function RecentActivityWorkspace({
                 {maintActivityQuery.data?.totalElements ?? 0})
               </span>
             </CardTitle>
-            <CardDescription>
-              Role-scoped maintenance work orders, inspections, diagnoses,
-              approvals, and spare-part events.
-            </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <DataTable

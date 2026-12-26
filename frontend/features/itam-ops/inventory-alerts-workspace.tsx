@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -92,7 +91,6 @@ export function InventoryAlertsWorkspace({
   } | null>(null);
 
   const [createForm, setCreateForm] = useState({
-    sku: "",
     name: "",
     itemType: "ACCESSORY" as InventoryItemType,
     locationId: "",
@@ -169,19 +167,18 @@ export function InventoryAlertsWorkspace({
 
   const handleCreateItem = async (e: FormEvent) => {
     e.preventDefault();
-    if (!canManage || !createForm.sku.trim() || !createForm.name.trim()) {
+    if (!canManage || !createForm.name.trim()) {
       setFeedback({
         tone: "destructive",
         title: "Missing item details",
-        message: "SKU and item name are required.",
+        message: "Item name is required.",
       });
       return;
     }
     setSubmitting(true);
     setFeedback(null);
     try {
-      await itamOpsServiceClient.createInventoryItem({
-        sku: createForm.sku.trim().toUpperCase(),
+      const created = await itamOpsServiceClient.createInventoryItem({
         name: createForm.name.trim(),
         itemType: createForm.itemType,
         locationId: createForm.locationId
@@ -194,11 +191,10 @@ export function InventoryAlertsWorkspace({
       });
       notify({
         tone: "success",
-        title: "Inventory item created",
+        title: `Inventory item ${created.data.sku} created`,
         description: `${createForm.name} registered with threshold monitoring.`,
       });
       setCreateForm({
-        sku: "",
         name: "",
         itemType: "ACCESSORY",
         locationId: "",
@@ -462,22 +458,21 @@ export function InventoryAlertsWorkspace({
                   <Boxes className="size-4 text-[#0756A5]" />
                   <span>Register Quantity-Managed Accessory / Consumable</span>
                 </CardTitle>
-                <CardDescription>
-                  Thresholds monitor available stock (never negative) and trigger
-                  deduplicated low-stock alerts without converting individual
-                  fixed assets into bulk inventory.
-                </CardDescription>
               </CardHeader>
               <CardContent>
                 <form onSubmit={handleCreateItem} className="space-y-4">
                   <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                    <FormField label="SKU" required>
+                    <FormField
+                      htmlFor="inv-sku"
+                      label="Item Code / SKU (System Generated)"
+                    >
                       <Input
-                        value={createForm.sku}
-                        onChange={(e) =>
-                          setCreateForm((p) => ({ ...p, sku: e.target.value }))
-                        }
-                        placeholder="e.g. ACC-MOUSE-01"
+                        id="inv-sku"
+                        value="Auto-generated (INV-XXXX)"
+                        readOnly
+                        disabled
+                        aria-readonly="true"
+                        className="bg-muted font-mono text-muted-foreground"
                       />
                     </FormField>
                     <FormField label="Item Name" required>
@@ -588,10 +583,6 @@ export function InventoryAlertsWorkspace({
                 <CardTitle className="text-base">
                   Quantity Inventory ({itemsQuery.data?.totalElements ?? 0})
                 </CardTitle>
-                <CardDescription>
-                  Track available, reserved, damaged quantities and alert
-                  thresholds.
-                </CardDescription>
               </div>
               <div className="flex flex-wrap gap-2">
                 <Button
@@ -669,10 +660,6 @@ export function InventoryAlertsWorkspace({
                 <CardTitle className="text-base">
                   Threshold Alerts ({alertsQuery.data?.totalElements ?? 0})
                 </CardTitle>
-                <CardDescription>
-                  Automatically triggered when available stock hits or drops below
-                  minimum threshold and auto-resolved on replenishment.
-                </CardDescription>
               </div>
               <Select
                 value={alertStatus}
