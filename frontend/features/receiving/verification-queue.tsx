@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -239,9 +238,6 @@ export function VerificationQueue() {
         <CardHeader className="gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <CardTitle className="text-base">Received Item Verification Queue</CardTitle>
-            <CardDescription>
-              Verify intake quantity and quality before Fixed Asset qualification.
-            </CardDescription>
           </div>
           <div className="flex flex-wrap gap-2">
             <Select

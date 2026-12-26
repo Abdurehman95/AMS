@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -397,14 +396,6 @@ export function ReceivingWorkspace() {
         />
       ) : null}
 
-      {!canCreate ? (
-        <FeedbackBanner
-          tone="info"
-          title="Read-Only Oversight View"
-          description="Your account can view store intake records, while recording new receipts and items requires the STORE_OFFICER role."
-        />
-      ) : null}
-
       {canCreate ? (
         <Card>
           <CardHeader>
@@ -412,9 +403,6 @@ export function ReceivingWorkspace() {
               <PackageCheck className="size-4 text-primary" aria-hidden="true" />
               <span>Record Purchase or Donation Intake</span>
             </CardTitle>
-            <CardDescription>
-              Saves a receiving header and initial items into the Store verification queue.
-            </CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleCreateRecord} className="space-y-4">
@@ -764,9 +752,6 @@ export function ReceivingWorkspace() {
         <CardHeader className="gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <CardTitle className="text-base">Receiving Records Directory</CardTitle>
-            <CardDescription>
-              Select any record to inspect its received items or append new lines.
-            </CardDescription>
           </div>
           <div className="flex flex-wrap gap-2">
             <Select
@@ -828,9 +813,6 @@ export function ReceivingWorkspace() {
             <CardTitle className="text-base">
               Selected Receipt Details (#{selectedRecordId})
             </CardTitle>
-            <CardDescription>
-              Line items belonging to this receiving record and next verification handoff.
-            </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             {detailQuery.isLoading ? (

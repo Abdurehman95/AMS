@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -188,9 +187,6 @@ export function SparePartsManager() {
               <Cog className="size-4 text-primary" aria-hidden="true" />
               <span>Register Internal Spare Part</span>
             </CardTitle>
-            <CardDescription>
-              Adds workshop spare parts available for technician material consumption.
-            </CardDescription>
           </CardHeader>
           <CardContent>
             <form
@@ -285,9 +281,6 @@ export function SparePartsManager() {
         <CardHeader className="gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <CardTitle className="text-base">Internal Spare Parts Stock</CardTitle>
-            <CardDescription>
-              Authoritative quantities decremented automatically when workshop technicians record material consumption.
-            </CardDescription>
           </div>
           <div className="flex flex-wrap gap-2">
             <Select
