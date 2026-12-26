@@ -182,18 +182,30 @@ export function MaintenanceApprovalsWorkspace() {
     },
     {
       key: "remarks",
-      header: "Diagnosis, Recommendation & Cost",
+      header: "Diagnosis, Replacement & Cost",
       cell: (row) => (
         <div className="max-w-sm space-y-1 text-xs">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {row.repairClassification ? (
+              <WorkflowStatusBadge status={row.repairClassification} />
+            ) : null}
+          </div>
           <p className="font-medium text-foreground">
             {row.faultDescription ?? row.approvalRemarks ?? "No diagnosis summary"}
           </p>
-          {row.recommendedAction ? (
+          {row.replacementDetails ? (
+            <p className="text-foreground">
+              Replacement: {row.replacementDetails}
+            </p>
+          ) : row.recommendedAction ? (
             <p className="text-muted-foreground">
               Recommended: {row.recommendedAction}
             </p>
           ) : null}
           <p className="text-muted-foreground">
+            {row.estimatedCost != null && row.estimatedCost > 0
+              ? `Est. cost: ${row.estimatedCost.toLocaleString()} · `
+              : ""}
             {row.totalMaterialCost != null && row.totalMaterialCost > 0
               ? `Recorded material cost: ${row.totalMaterialCost.toLocaleString()} · `
               : ""}
@@ -314,9 +326,6 @@ export function MaintenanceApprovalsWorkspace() {
           <CardTitle className="text-base">
             Pending Major Maintenance Approvals ({pendingCount})
           </CardTitle>
-          <CardDescription>
-            Major repairs flagged during technician diagnosis appear here automatically. Remarks are required when rejecting.
-          </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <DataTable

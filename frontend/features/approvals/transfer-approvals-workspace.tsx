@@ -114,7 +114,7 @@ export function TransferApprovalsWorkspace() {
       cell: (row) => (
         <div>
           <p className="font-mono text-xs font-semibold">
-            #{row.id} · {row.assetTag}
+            {row.transferReference} · {row.assetTag}
           </p>
           <p className="text-xs text-muted-foreground">
             {row.fromDepartmentCode} → {row.toDepartmentCode}
@@ -169,8 +169,8 @@ export function TransferApprovalsWorkspace() {
             ) : null}
             <div className="flex flex-wrap gap-1.5">
               <ConfirmationDialog
-                title={`Approve Transfer #${row.id} (${row.assetTag})?`}
-                description={`Approving moves Transfer #${row.id} to Asset Officer for physical handover processing.`}
+                title={`Approve Transfer ${row.transferReference} (${row.assetTag})?`}
+                description={`Approving moves Transfer ${row.transferReference} to Asset Officer for physical handover processing.`}
                 confirmLabel="Approve Transfer"
                 onConfirm={() => void handleDecision(row, true)}
                 trigger={
@@ -181,7 +181,7 @@ export function TransferApprovalsWorkspace() {
                 }
               />
               <ConfirmationDialog
-                title={`Reject Transfer #${row.id}?`}
+                title={`Reject Transfer ${row.transferReference}?`}
                 description="Rejection closes this transfer request without changing department custody. Ensure decision notes are entered."
                 confirmLabel="Reject Transfer"
                 destructive
@@ -211,7 +211,7 @@ export function TransferApprovalsWorkspace() {
       header: "Transfer",
       cell: (row) => (
         <span className="font-mono text-xs font-semibold">
-          #{row.id} · {row.assetTag} ({row.fromDepartmentCode} → {row.toDepartmentCode})
+          {row.transferReference} · {row.assetTag} ({row.fromDepartmentCode} → {row.toDepartmentCode})
         </span>
       ),
     },

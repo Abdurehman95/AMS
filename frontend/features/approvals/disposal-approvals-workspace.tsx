@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -113,7 +112,7 @@ export function DisposalApprovalsWorkspace() {
       cell: (row) => (
         <div>
           <p className="font-mono text-xs font-semibold">
-            #{row.id} · {row.assetTag}
+            {row.disposalReference} · {row.assetTag}
           </p>
           <p className="text-xs text-muted-foreground">{row.assetName}</p>
           <p className="font-mono text-[11px] text-muted-foreground">
@@ -165,7 +164,7 @@ export function DisposalApprovalsWorkspace() {
             ) : null}
             <div className="flex flex-wrap gap-1.5">
               <ConfirmationDialog
-                title={`Approve Disposal #${row.id} (${row.assetTag})?`}
+                title={`Approve Disposal ${row.disposalReference} (${row.assetTag})?`}
                 description="Approving authorizes the Asset Officer to complete disposal and transition the asset to DISPOSED."
                 confirmLabel="Approve Disposal"
                 onConfirm={() => void handleDecision(row, true)}
@@ -177,7 +176,7 @@ export function DisposalApprovalsWorkspace() {
                 }
               />
               <ConfirmationDialog
-                title={`Reject Disposal #${row.id}?`}
+                title={`Reject Disposal ${row.disposalReference}?`}
                 description="Rejecting returns the asset from PENDING_DISPOSAL back to ASSIGNED or AVAILABLE."
                 confirmLabel="Reject Disposal"
                 destructive
@@ -207,7 +206,7 @@ export function DisposalApprovalsWorkspace() {
       header: "Disposal Request",
       cell: (row) => (
         <span className="font-mono text-xs font-semibold">
-          #{row.id} · {row.assetTag} — {row.assetName}
+          {row.disposalReference} · {row.assetTag} — {row.assetName}
         </span>
       ),
     },
@@ -246,9 +245,6 @@ export function DisposalApprovalsWorkspace() {
           <CardTitle className="text-base">
             Pending Disposal Approvals ({pendingQuery.data?.totalElements ?? 0})
           </CardTitle>
-          <CardDescription>
-            Inspect disposal details and reason before approving or rejecting.
-          </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <DataTable
