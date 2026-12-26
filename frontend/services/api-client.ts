@@ -100,7 +100,7 @@ export function normalizeApiError(error: unknown): ApiClientError {
           ? "Authentication is required to access this resource."
           : status === 403
             ? "You do not have permission to perform this operation."
-            : "Unable to complete request to Asset-ERP API Gateway.",
+            : "Unable to complete request to Assetra API Gateway.",
       errorCode:
         status === 401
           ? "UNAUTHENTICATED"

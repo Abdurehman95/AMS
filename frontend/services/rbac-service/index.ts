@@ -129,7 +129,7 @@ export async function syncCreateKeycloakRole(
   } catch {
     return {
       synced: false,
-      message: "Keycloak Admin BFF was unreachable; role saved in Asset-ERP database.",
+      message: "Keycloak Admin BFF was unreachable; role saved in Assetra database.",
     };
   }
 }

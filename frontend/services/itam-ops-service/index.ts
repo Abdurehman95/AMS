@@ -24,6 +24,11 @@ import type {
   MoveAssetLocationPayload,
   OffboardingChecklist,
   OffboardingChecklistStatus,
+  OffboardingDeactivationSummary,
+  OffboardingDeactivationTask,
+  OffboardingDeactivationTaskDetail,
+  AdminNotification,
+  DeactivationTaskStatus,
   OnboardingKit,
   OnboardingKitIssue,
   OperationalActivity,
@@ -295,6 +300,62 @@ export const itamOpsServiceClient = {
       notes ? { notes } : {},
     );
     return response.data;
+  },
+
+  // 5b. System Admin Offboarding Account Deactivation Tasks
+  async listDeactivationTasks(
+    params?: PaginationParams & {
+      status?: DeactivationTaskStatus;
+      departmentId?: number;
+      query?: string;
+      from?: string;
+      to?: string;
+    },
+  ) {
+    const response = await apiClient.get<
+      ApiResponse<PageResponse<OffboardingDeactivationTask>>
+    >("/api/v1/offboarding-checklists/deactivation-tasks", { params });
+    return response.data;
+  },
+
+  async getDeactivationSummary() {
+    const response = await apiClient.get<
+      ApiResponse<OffboardingDeactivationSummary>
+    >("/api/v1/offboarding-checklists/deactivation-tasks/summary");
+    return response.data;
+  },
+
+  async getDeactivationTaskDetail(taskId: number) {
+    const response = await apiClient.get<
+      ApiResponse<OffboardingDeactivationTaskDetail>
+    >(`/api/v1/offboarding-checklists/deactivation-tasks/${taskId}`);
+    return response.data;
+  },
+
+  async listAdminNotifications() {
+    const response = await apiClient.get<ApiResponse<AdminNotification[]>>(
+      "/api/v1/offboarding-checklists/deactivation-tasks/notifications",
+    );
+    return response.data;
+  },
+
+  async markAdminNotificationRead(notifId: number) {
+    const response = await apiClient.post<ApiResponse<AdminNotification>>(
+      `/api/v1/offboarding-checklists/deactivation-tasks/notifications/${notifId}/read`,
+    );
+    return response.data;
+  },
+
+  async executeAccountDeactivation(taskId: number) {
+    const res = await fetch(`/api/admin/offboarding-tasks/${taskId}/deactivate`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+    });
+    const json = await res.json();
+    if (!res.ok) {
+      throw new Error(json?.detail || json?.data?.failureReason || "Account deactivation failed.");
+    }
+    return json as ApiResponse<OffboardingDeactivationTask>;
   },
 
   // 6. Consolidated Employee Asset Summary & Recent Activity

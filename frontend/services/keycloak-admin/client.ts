@@ -410,6 +410,17 @@ export async function createKeycloakActorUser(input: {
   return loadSingleUser(keycloakUrl, realm, token, rawUser);
 }
 
+export async function getKeycloakUserById(
+  userId: string,
+): Promise<KeycloakActorUser> {
+  const { token, keycloakUrl, realm } = await fetchAdminToken();
+  const rawUser = await kcJson<RawKeycloakUser>(
+    `${keycloakUrl}/admin/realms/${encodeURIComponent(realm)}/users/${encodeURIComponent(userId)}`,
+    token,
+  );
+  return loadSingleUser(keycloakUrl, realm, token, rawUser);
+}
+
 export async function setKeycloakUserEnabled(
   userId: string,
   enabled: boolean,

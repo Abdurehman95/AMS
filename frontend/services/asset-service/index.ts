@@ -9,6 +9,7 @@ import type {
   CategoryType,
   ChangeConditionPayload,
   LifecycleEvent,
+  RegisterAssetBatchPayload,
   RegisterAssetPayload,
   UpdateAssetMetadataPayload,
 } from "@/entities/asset";
@@ -55,6 +56,8 @@ import type {
 } from "@/entities/receiving/model/receiving.types";
 import type {
   AssetTransfer,
+  AssetTransferHistory,
+  ConfirmTransferReceiptPayload,
   SubmitTransferPayload,
   TransferDecisionPayload,
   TransferStatus,
@@ -133,6 +136,14 @@ export const assetServiceClient = {
   async registerAsset(payload: RegisterAssetPayload) {
     const response = await apiClient.post<ApiResponse<Asset>>(
       "/api/v1/assets",
+      payload,
+    );
+    return response.data;
+  },
+
+  async registerAssetBatch(payload: RegisterAssetBatchPayload) {
+    const response = await apiClient.post<ApiResponse<Asset[]>>(
+      "/api/v1/assets/batch",
       payload,
     );
     return response.data;
@@ -585,9 +596,36 @@ export const assetServiceClient = {
     return response.data;
   },
 
-  async confirmTransferReceipt(id: number) {
+  async confirmTransferReceipt(
+    id: number,
+    payload?: ConfirmTransferReceiptPayload,
+  ) {
     const response = await apiClient.post<ApiResponse<AssetTransfer>>(
       `/api/v1/transfers/${id}/receipt-confirmation`,
+      payload ?? {},
+    );
+    return response.data;
+  },
+
+  async cancelTransfer(id: number, reason: string) {
+    const response = await apiClient.post<ApiResponse<AssetTransfer>>(
+      `/api/v1/transfers/${id}/cancel`,
+      { reason },
+    );
+    return response.data;
+  },
+
+  async reportTransferProblem(id: number, reason: string) {
+    const response = await apiClient.post<ApiResponse<AssetTransfer>>(
+      `/api/v1/transfers/${id}/report-problem`,
+      { reason },
+    );
+    return response.data;
+  },
+
+  async getTransferHistory(id: number) {
+    const response = await apiClient.get<ApiResponse<AssetTransferHistory[]>>(
+      `/api/v1/transfers/${id}/history`,
     );
     return response.data;
   },
