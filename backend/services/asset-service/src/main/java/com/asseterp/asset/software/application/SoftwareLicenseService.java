@@ -2,6 +2,7 @@ package com.asseterp.asset.software.application;
 
 import com.asseterp.asset.assetreturn.domain.AssetReturnStatus;
 import com.asseterp.asset.assetreturn.persistence.AssetReturnRepository;
+import com.asseterp.asset.config.IdentifierConfig;
 import com.asseterp.asset.audit.AuditPublisher;
 import com.asseterp.asset.receiving.application.ReceivingService;
 import com.asseterp.asset.receiving.domain.QualificationStatus;
@@ -26,6 +27,7 @@ import com.asseterp.asset.software.persistence.SoftwareProductRepository;
 import com.asseterp.common.error.BusinessRuleException;
 import com.asseterp.common.error.ResourceConflictException;
 import com.asseterp.common.error.ResourceNotFoundException;
+import com.asseterp.common.identifier.BusinessIdentifierGenerator;
 import com.asseterp.common.pagination.PageResponse;
 import com.asseterp.common.pagination.PageableValidator;
 import jakarta.persistence.criteria.Predicate;
@@ -60,6 +62,7 @@ public class SoftwareLicenseService {
     private final ReceivingService receivingService;
     private final SoftwareComplianceService complianceService;
     private final AuditPublisher auditPublisher;
+    private final BusinessIdentifierGenerator identifierGenerator;
 
     public SoftwareLicenseService(
             SoftwareLicenseRepository licenseRepository,
@@ -71,7 +74,8 @@ public class SoftwareLicenseService {
             AssetReturnRepository assetReturnRepository,
             ReceivingService receivingService,
             SoftwareComplianceService complianceService,
-            AuditPublisher auditPublisher) {
+            AuditPublisher auditPublisher,
+            BusinessIdentifierGenerator identifierGenerator) {
         this.licenseRepository = licenseRepository;
         this.productService = productService;
         this.productRepository = productRepository;
@@ -82,16 +86,13 @@ public class SoftwareLicenseService {
         this.receivingService = receivingService;
         this.complianceService = complianceService;
         this.auditPublisher = auditPublisher;
+        this.identifierGenerator = identifierGenerator;
     }
 
     @Transactional
     public SoftwareLicenseResponse create(CreateSoftwareLicenseRequest request) {
-        String code = SoftwareLicense.normalizeCode(request.licenseCode());
-        if (licenseRepository.existsByLicenseCodeIgnoreCase(code)) {
-            throw new ResourceConflictException(
-                    "LICENSE_CODE_EXISTS",
-                    "Software license with code '" + code + "' already exists.");
-        }
+        String code = identifierGenerator.nextId(
+                IdentifierConfig.PREFIX_LICENSE, IdentifierConfig.SEQ_LICENSE);
 
         SoftwareProduct product = productService.requireProduct(request.softwareProductId());
         if (!product.isActive()) {

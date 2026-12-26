@@ -27,7 +27,7 @@ public class SoftwareLicense extends AuditableEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "license_code", nullable = false, unique = true, length = 50)
+    @Column(name = "license_code", nullable = false, unique = true, length = 50, updatable = false)
     private String licenseCode;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)

@@ -29,7 +29,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class SoftwareComplianceService {
 
     private static final List<AssignmentStatus> ACTIVE_CUSTODY_STATUSES =
-            List.of(AssignmentStatus.ACTIVE, AssignmentStatus.PENDING_CONFIRMATION);
+            List.of(AssignmentStatus.ACTIVE);
 
     private final SoftwareInstallationRepository installationRepository;
     private final LicenseAllocationRepository allocationRepository;

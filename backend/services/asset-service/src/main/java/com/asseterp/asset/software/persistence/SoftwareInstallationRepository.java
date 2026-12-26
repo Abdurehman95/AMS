@@ -25,6 +25,10 @@ public interface SoftwareInstallationRepository
     @EntityGraph(attributePaths = {"asset", "softwareProduct", "licenseAllocation", "licenseAllocation.softwareLicense"})
     Optional<SoftwareInstallation> findWithDetailsById(Long id);
 
+    @EntityGraph(attributePaths = {"asset", "softwareProduct", "licenseAllocation", "licenseAllocation.softwareLicense"})
+    Optional<SoftwareInstallation> findFirstByAssetIdAndSoftwareProductIdAndStatusOrderByIdDesc(
+            Long assetId, Long softwareProductId, InstallationStatus status);
+
     @Override
     @EntityGraph(attributePaths = {"asset", "softwareProduct", "licenseAllocation", "licenseAllocation.softwareLicense"})
     Page<SoftwareInstallation> findAll(Specification<SoftwareInstallation> spec, Pageable pageable);
