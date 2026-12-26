@@ -12,10 +12,6 @@ public record HardwareModelResponse(
         String categoryCode,
         String categoryName,
         String productNumber,
-        String defaultProcessor,
-        String defaultRamSpec,
-        String defaultStorageSpec,
-        String defaultOperatingSystem,
         Integer defaultWarrantyMonths,
         String description,
         boolean active,
@@ -33,10 +29,6 @@ public record HardwareModelResponse(
                 m.getCategory().getCode(),
                 m.getCategory().getName(),
                 m.getProductNumber(),
-                m.getDefaultProcessor(),
-                m.getDefaultRamSpec(),
-                m.getDefaultStorageSpec(),
-                m.getDefaultOperatingSystem(),
                 m.getDefaultWarrantyMonths(),
                 m.getDescription(),
                 m.isActive(),
@@ -45,4 +37,3 @@ public record HardwareModelResponse(
                 m.getUpdatedAt());
     }
 }
-

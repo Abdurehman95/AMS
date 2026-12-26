@@ -109,10 +109,10 @@ public class HardwareModelService {
                 request.manufacturer(),
                 category,
                 request.productNumber(),
-                request.defaultProcessor(),
-                request.defaultRamSpec(),
-                request.defaultStorageSpec(),
-                request.defaultOperatingSystem(),
+                null,
+                null,
+                null,
+                null,
                 request.defaultWarrantyMonths(),
                 request.description()));
         activityService.record("CREATE_HARDWARE_MODEL", ActivityScope.ASSET, "HARDWARE_MODEL",
@@ -124,11 +124,17 @@ public class HardwareModelService {
     @Transactional
     public HardwareModelResponse update(Long id, UpdateHardwareModelRequest request) {
         HardwareModel model = require(id);
+        long linkedCount = assetRepository.countByHardwareModelId(model.getId());
         AssetCategory category = request.categoryId() != null
                 ? categoryRepository.findById(request.categoryId())
                         .orElseThrow(() -> new ResourceNotFoundException("Category not found: " + request.categoryId()))
                 : null;
         if (category != null) {
+            if (linkedCount > 0 && !category.getId().equals(model.getCategory().getId())) {
+                throw new ResourceConflictException(
+                        "HARDWARE_MODEL_CATEGORY_LOCKED",
+                        "Cannot change the category of a hardware model already linked to " + linkedCount + " asset(s).");
+            }
             validateHardwareCategory(category);
         }
         model.update(
@@ -136,16 +142,16 @@ public class HardwareModelService {
                 request.manufacturer(),
                 category,
                 request.productNumber(),
-                request.defaultProcessor(),
-                request.defaultRamSpec(),
-                request.defaultStorageSpec(),
-                request.defaultOperatingSystem(),
+                null,
+                null,
+                null,
+                null,
                 request.defaultWarrantyMonths(),
                 request.description());
         activityService.record("UPDATE_HARDWARE_MODEL", ActivityScope.ASSET, "HARDWARE_MODEL",
                 model.getId(), model.getModelCode(), null,
-                "Updated hardware model template " + model.getModelName());
-        return HardwareModelResponse.from(model, assetRepository.countByHardwareModelId(model.getId()));
+                "Updated hardware model " + model.getModelName());
+        return HardwareModelResponse.from(model, linkedCount);
     }
 
     @Transactional
