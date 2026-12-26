@@ -56,7 +56,10 @@ export function SidebarNavigation({
   }
 
   return (
-    <nav aria-label="Primary navigation" className="space-y-4 px-2 py-3">
+    <nav
+      aria-label="Primary navigation"
+      className={cn("space-y-4 py-3", collapsed ? "px-2" : "px-3.5")}
+    >
       {groups.map((group) => {
         const isOpen = openGroups[group.id] ?? true;
 
@@ -90,8 +93,8 @@ export function SidebarNavigation({
                       onClick={onNavigate}
                       aria-current={isActive ? "page" : undefined}
                       className={cn(
-                        "flex items-center gap-3 rounded-lg px-2.5 py-2 text-[14.5px] leading-[1.4] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                        collapsed && "justify-center px-2",
+                        "flex items-center gap-3 rounded-xl px-3 py-2 text-[14.5px] leading-[1.4] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        collapsed && "mx-auto size-10 justify-center rounded-full p-0",
                         isActive
                           ? "bg-sidebar-primary text-sidebar-primary-foreground shadow-xs"
                           : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",

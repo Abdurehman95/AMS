@@ -1,19 +1,29 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import {
+  ArrowRight,
+  ChevronDown,
   Lock,
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
+  Search,
   ShieldCheck,
   UserCircle,
 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -23,22 +33,18 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
 import { LogoutButton } from "@/features/authentication/components/logout-button";
 import type { AuthenticatedUser } from "@/features/authentication/types/auth.types";
 import { getDefaultDashboardRoute } from "@/features/authentication/utils/roles";
 import { ChangePasswordDialog } from "@/features/profile/components/change-password-dialog";
 import { profileServiceClient } from "@/services/profile-service/client";
-import {
-  AppBreadcrumbs,
-  type BreadcrumbEntry,
-} from "@/shared/components/navigation/app-breadcrumbs";
 import { ThemeToggle } from "@/shared/components/ui/theme-toggle";
 import {
-  getRouteBreadcrumbLabel,
+  getNavigationForPath,
   getWorkspaceForPath,
 } from "@/shared/constants/navigation";
 import {
-  ROLE_DASHBOARD_ROUTES,
   ROLE_LABELS,
   type ApplicationRole,
 } from "@/shared/constants/roles";
@@ -72,7 +78,41 @@ export function AppHeader({
   user,
   roles,
 }: AppHeaderProps) {
+  const router = useRouter();
   const [changePasswordOpen, setChangePasswordOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setSearchOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  const searchableItems = useMemo(() => {
+    const groups = getNavigationForPath(pathname, roles);
+    const items = groups.flatMap((group) =>
+      group.items.map((item) => ({
+        id: item.id,
+        label: item.label,
+        href: item.href,
+        groupLabel: group.label,
+      })),
+    );
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return items;
+    return items.filter(
+      (item) =>
+        item.label.toLowerCase().includes(q) ||
+        item.groupLabel.toLowerCase().includes(q) ||
+        item.href.toLowerCase().includes(q),
+    );
+  }, [pathname, roles, searchQuery]);
 
   const selfProfileQuery = useQuery({
     queryKey: ["user", "self-profile"],
@@ -81,12 +121,6 @@ export function AppHeader({
     staleTime: 60_000,
     retry: false,
   });
-
-  const pageLabel = getRouteBreadcrumbLabel(pathname);
-  const breadcrumbs: BreadcrumbEntry[] = [
-    { label: "ITAM", href: "/" },
-    { label: pageLabel },
-  ];
 
   const displayName =
     selfProfileQuery.data?.fullName ??
@@ -107,7 +141,7 @@ export function AppHeader({
       : "/profile";
 
   return (
-    <header className="sticky top-0 z-30 flex min-h-(--header-height) shrink-0 items-center justify-between gap-2 border-b border-border bg-surface px-3 py-1.5 shadow-[0_1px_2px_rgba(37,43,53,0.04)] sm:gap-3 sm:px-6">
+    <header className="sticky top-3 z-30 mx-2 my-3 flex min-h-(--header-height) shrink-0 items-center justify-between gap-2 rounded-[50px] border border-[#e5e7eb] bg-surface px-4 py-1.5 shadow-[0_2px_12px_rgba(0,0,0,0.04)] sm:mx-4 sm:gap-3 sm:px-6 dark:border-border dark:shadow-[0_4px_16px_rgba(0,0,0,0.3)]">
       <div className="flex min-w-0 items-center gap-2 sm:gap-3">
         {/* Mobile Drawer Trigger */}
         <Button
@@ -137,9 +171,25 @@ export function AppHeader({
           )}
         </Button>
 
-        <div className="min-w-0">
-          <AppBreadcrumbs items={breadcrumbs} />
-        </div>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            setSearchQuery("");
+            setSearchOpen(true);
+          }}
+          aria-label="Search workspace"
+          className="h-9 gap-2 rounded-[20px] border-border bg-muted/40 px-3 text-xs font-normal text-muted-foreground hover:bg-muted hover:text-foreground sm:w-56 sm:justify-between md:w-64"
+        >
+          <span className="flex items-center gap-2">
+            <Search className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
+            <span className="hidden sm:inline">Search...</span>
+          </span>
+          <kbd className="hidden rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground sm:inline">
+            Ctrl K
+          </kbd>
+        </Button>
       </div>
 
       <div className="flex items-center gap-2">
@@ -174,6 +224,10 @@ export function AppHeader({
                 {displaySub}
               </span>
             </span>
+            <ChevronDown
+              className="hidden size-3.5 shrink-0 text-muted-foreground sm:block"
+              aria-hidden="true"
+            />
           </DropdownMenuTrigger>
           <DropdownMenuContent
             align="end"
@@ -201,47 +255,6 @@ export function AppHeader({
                   </p>
                 ) : null}
               </DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              <div className="px-2 py-1.5">
-                <p className="mb-1.5 text-[11px] font-medium text-muted-foreground">
-                  Assigned Roles
-                </p>
-                {roles.length > 0 ? (
-                  <div className="flex flex-wrap gap-1">
-                    {roles.map((role) => (
-                      <Badge
-                        key={role}
-                        variant="secondary"
-                        className="text-[10px]"
-                      >
-                        {ROLE_LABELS[role]}
-                      </Badge>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="text-xs text-muted-foreground">
-                    No application role assigned
-                  </p>
-                )}
-              </div>
-
-              {roles.length > 0 ? (
-                <>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuLabel className="text-[11px] font-medium text-muted-foreground">
-                    Authorized Workspaces
-                  </DropdownMenuLabel>
-                  {roles.map((role) => (
-                    <DropdownMenuItem
-                      key={role}
-                      render={<Link href={ROLE_DASHBOARD_ROUTES[role]} />}
-                    >
-                      {ROLE_LABELS[role]}
-                    </DropdownMenuItem>
-                  ))}
-                </>
-              ) : null}
-
               {primaryWorkspace ? (
                 <>
                   <DropdownMenuSeparator />
@@ -274,6 +287,75 @@ export function AppHeader({
         open={changePasswordOpen}
         onOpenChange={setChangePasswordOpen}
       />
+
+      <Dialog
+        open={searchOpen}
+        onOpenChange={(open) => {
+          setSearchOpen(open);
+          if (!open) setSearchQuery("");
+        }}
+      >
+        <DialogContent className="max-w-md gap-3 p-4">
+          <DialogHeader>
+            <DialogTitle className="text-base">Search</DialogTitle>
+          </DialogHeader>
+          <div className="relative">
+            <Search
+              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <Input
+              autoFocus
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search pages in this workspace..."
+              aria-label="Search pages in this workspace"
+              className="pl-9"
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && searchableItems.length > 0) {
+                  e.preventDefault();
+                  router.push(searchableItems[0].href);
+                  setSearchOpen(false);
+                  setSearchQuery("");
+                }
+              }}
+            />
+          </div>
+          <div className="max-h-72 space-y-1 overflow-y-auto">
+            {searchableItems.length === 0 ? (
+              <p className="py-6 text-center text-xs text-muted-foreground">
+                No matching pages found.
+              </p>
+            ) : (
+              searchableItems.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    router.push(item.href);
+                    setSearchOpen(false);
+                    setSearchQuery("");
+                  }}
+                  className="flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate font-medium text-foreground">
+                      {item.label}
+                    </p>
+                    <p className="truncate text-[11px] text-muted-foreground">
+                      {item.groupLabel}
+                    </p>
+                  </div>
+                  <ArrowRight
+                    className="size-3.5 shrink-0 text-muted-foreground"
+                    aria-hidden="true"
+                  />
+                </button>
+              ))
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </header>
   );
 }

@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { Badge } from "@/components/ui/badge";
 import {
   AppBreadcrumbs,
   type BreadcrumbEntry,
@@ -16,12 +15,11 @@ interface PageHeaderProps {
 export function PageHeader({
   title,
   description,
-  badge,
   breadcrumbs,
   actions,
 }: PageHeaderProps) {
   return (
-    <div className="flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-start sm:justify-between">
+    <div className="sticky top-[calc(var(--header-height)+1.25rem)] z-20 -mx-3 -mt-5 flex flex-col gap-3 border-b border-border bg-background/95 px-3 py-3 backdrop-blur-sm sm:-mx-6 sm:-mt-6 sm:flex-row sm:items-start sm:justify-between sm:px-6 sm:py-4 lg:-mx-8 lg:px-8">
       <div className="min-w-0 flex-1 space-y-1.5">
         {breadcrumbs && breadcrumbs.length > 0 ? (
           <AppBreadcrumbs items={breadcrumbs} />
@@ -30,14 +28,6 @@ export function PageHeader({
           <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
             {title}
           </h1>
-          {badge ? (
-            <Badge
-              variant="outline"
-              className="border-primary/25 bg-primary/10 font-mono text-xs font-semibold text-primary"
-            >
-              {badge}
-            </Badge>
-          ) : null}
         </div>
         {description ? (
           <p className="max-w-3xl text-sm text-muted-foreground">

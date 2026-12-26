@@ -105,6 +105,8 @@ export function AppShell({
         onMobileOpenChange={(open) => setMobileNavRoute(open ? pathname : null)}
         workspaceTitle={workspace?.title}
         workspaceDescription={workspace?.description}
+        user={effectiveUser}
+        roles={effectiveRoles}
       />
 
       <div className="flex min-w-0 flex-1 flex-col">
