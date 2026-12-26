@@ -6,6 +6,7 @@ import java.time.Instant;
 
 public record AssetTransferResponse(
         Long id,
+        String transferReference,
         Long assetId,
         String assetTag,
         Long fromDepartmentId,
@@ -23,11 +24,30 @@ public record AssetTransferResponse(
         Instant processedAt,
         Instant receivedAt,
         TransferStatus status,
-        long version
+        long version,
+        Long sourceAssignmentId,
+        Long pendingAssignmentId,
+        String processedBySubjectId,
+        String receivedBySubjectId,
+        String receiptRemarks,
+        Long confirmedLocationId,
+        String confirmedLocationName,
+        String previousLocationSnapshot,
+        String additionalNotes,
+        String observedCondition,
+        String cancelledBySubjectId,
+        Instant cancelledAt,
+        String cancellationReason,
+        String problemReportedBySubjectId,
+        Instant problemReportedAt,
+        String problemReportReason,
+        String complianceSyncStatus,
+        String complianceSyncError
 ) {
     public static AssetTransferResponse from(AssetTransferRequest tr) {
         return new AssetTransferResponse(
                 tr.getId(),
+                tr.getTransferReference(),
                 tr.getAsset().getId(),
                 tr.getAsset().getAssetTag(),
                 tr.getFromDepartment().getId(),
@@ -45,7 +65,25 @@ public record AssetTransferResponse(
                 tr.getProcessedAt(),
                 tr.getReceivedAt(),
                 tr.getStatus(),
-                tr.getVersion());
+                tr.getVersion(),
+                tr.getSourceAssignmentId(),
+                tr.getPendingAssignmentId(),
+                tr.getProcessedBySubjectId(),
+                tr.getReceivedBySubjectId(),
+                tr.getReceiptRemarks(),
+                tr.getConfirmedLocationId(),
+                tr.getConfirmedLocationName(),
+                tr.getPreviousLocationSnapshot(),
+                tr.getAdditionalNotes(),
+                tr.getObservedCondition(),
+                tr.getCancelledBySubjectId(),
+                tr.getCancelledAt(),
+                tr.getCancellationReason(),
+                tr.getProblemReportedBySubjectId(),
+                tr.getProblemReportedAt(),
+                tr.getProblemReportReason(),
+                tr.getComplianceSyncStatus(),
+                tr.getComplianceSyncError());
     }
 }
 
