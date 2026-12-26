@@ -17,6 +17,10 @@ public interface MaintenanceApprovalRepository extends JpaRepository<Maintenance
     @EntityGraph(attributePaths = "maintenanceRequest")
     Page<MaintenanceApproval> findByApprovalStatusOrderByRequestedAtAsc(ApprovalStatus status, Pageable pageable);
 
+    @EntityGraph(attributePaths = "maintenanceRequest")
+    Page<MaintenanceApproval> findByApprovalStatusAndMaintenanceRequestMajorMaintenanceTrueOrderByRequestedAtAsc(
+            ApprovalStatus status, Pageable pageable);
+
     List<MaintenanceApproval> findByMaintenanceRequestIdOrderByRequestedAtDesc(Long maintenanceRequestId);
 
     boolean existsByMaintenanceRequestIdAndApprovalStatus(Long maintenanceRequestId, ApprovalStatus approvalStatus);

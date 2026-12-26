@@ -1,6 +1,8 @@
 package com.asseterp.maintenance.approval.domain;
 
 import com.asseterp.common.persistence.AuditableEntity;
+import com.asseterp.maintenance.diagnosis.domain.MaintenanceDiagnosis;
+import com.asseterp.maintenance.diagnosis.domain.RepairClassification;
 import com.asseterp.maintenance.request.domain.MaintenanceRequest;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -14,6 +16,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Objects;
 
@@ -48,6 +51,19 @@ public class MaintenanceApproval extends AuditableEntity {
     @Column(name = "decided_at")
     private Instant decidedAt;
 
+    @Column(name = "diagnosis_id")
+    private Long diagnosisId;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "repair_classification", length = 30)
+    private RepairClassification repairClassification;
+
+    @Column(name = "replacement_details")
+    private String replacementDetails;
+
+    @Column(name = "estimated_cost", precision = 19, scale = 2)
+    private BigDecimal estimatedCost;
+
     @Version
     @Column(name = "version", nullable = false)
     private long version;
@@ -62,6 +78,23 @@ public class MaintenanceApproval extends AuditableEntity {
         approval.approvalStatus = ApprovalStatus.PENDING;
         approval.approvalRemarks = remarks != null ? remarks.trim() : null;
         approval.requestedAt = Instant.now();
+        return approval;
+    }
+
+    public static MaintenanceApproval createPendingForDiagnosis(
+            MaintenanceRequest request,
+            MaintenanceDiagnosis diagnosis,
+            String requestedBySubjectId,
+            String remarks) {
+        MaintenanceApproval approval = createPending(request, requestedBySubjectId, remarks);
+        if (diagnosis != null) {
+            approval.diagnosisId = diagnosis.getId();
+            approval.repairClassification = diagnosis.getRepairClassification();
+            approval.replacementDetails = diagnosis.getReplacementDetails() != null
+                    ? diagnosis.getReplacementDetails()
+                    : diagnosis.getRecommendedAction();
+            approval.estimatedCost = diagnosis.getEstimatedCost();
+        }
         return approval;
     }
 
@@ -117,6 +150,22 @@ public class MaintenanceApproval extends AuditableEntity {
 
     public Instant getDecidedAt() {
         return decidedAt;
+    }
+
+    public Long getDiagnosisId() {
+        return diagnosisId;
+    }
+
+    public RepairClassification getRepairClassification() {
+        return repairClassification;
+    }
+
+    public String getReplacementDetails() {
+        return replacementDetails;
+    }
+
+    public BigDecimal getEstimatedCost() {
+        return estimatedCost;
     }
 
     public long getVersion() {
