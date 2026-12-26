@@ -8,7 +8,6 @@ import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -422,9 +421,6 @@ export function AssignmentsWorkspace() {
               <ClipboardList className="size-4 text-primary" aria-hidden="true" />
               <span>Assign Asset to Department Custodian</span>
             </CardTitle>
-            <CardDescription>
-              Eligible assets in `REGISTERED` or `AVAILABLE` status transition to `ASSIGNED` pending custodian receipt confirmation.
-            </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             {!assetsLoading && assignableAssets.length === 0 ? (
@@ -660,9 +656,6 @@ export function AssignmentsWorkspace() {
         <CardHeader className="gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <CardTitle className="text-base">Asset Assignments Register</CardTitle>
-            <CardDescription>
-              Inspect assignment handoffs (`PENDING_CONFIRMATION`, `ACTIVE`, `ENDED`).
-            </CardDescription>
           </div>
           <Select
             value={statusFilter}

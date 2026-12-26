@@ -8,7 +8,6 @@ import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -246,7 +245,7 @@ export function DisposalsWorkspace() {
       cell: (row) => (
         <div>
           <p className="font-mono text-xs font-semibold">
-            #{row.id} · {row.assetTag}
+            {row.disposalReference} · {row.assetTag}
           </p>
           <p className="text-xs text-muted-foreground">{row.assetName}</p>
         </div>
@@ -326,7 +325,7 @@ export function DisposalsWorkspace() {
 
       {inspected ? (
         <WorkflowStepper
-          title={`Disposal Request #${inspected.id} · ${inspected.assetTag}`}
+          title={`Disposal Request ${inspected.disposalReference} · ${inspected.assetTag}`}
           reference={inspected.assetName}
           currentStatusLabel={inspected.status}
           nextStepSummary={
@@ -392,9 +391,6 @@ export function DisposalsWorkspace() {
               <AlertOctagon className="size-4 text-primary" aria-hidden="true" />
               <span>Initiate Asset Disposal Request</span>
             </CardTitle>
-            <CardDescription>
-              Assets are never marked `DISPOSED` until Authorized Manager approves and final disposal details are recorded.
-            </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             {!assetsQuery.isLoading && eligibleAssets.length === 0 ? (
@@ -512,9 +508,6 @@ export function DisposalsWorkspace() {
             <CardTitle className="text-base">
               Complete Approved Disposal #{completingRequest.id} ({completingRequest.assetTag})
             </CardTitle>
-            <CardDescription>
-              Ends open custody assignment and marks asset `DISPOSED`.
-            </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="grid gap-3 sm:grid-cols-3">
@@ -589,9 +582,6 @@ export function DisposalsWorkspace() {
         <CardHeader className="gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <CardTitle className="text-base">Disposal Requests</CardTitle>
-            <CardDescription>
-              Track disposal lifecycle from Draft through Manager Approval and final Disposal Record.
-            </CardDescription>
           </div>
           <Select
             value={statusFilter}

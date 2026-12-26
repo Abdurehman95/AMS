@@ -804,9 +804,6 @@ export function AssetDetailView({
                 <FileText className="size-4 text-primary" aria-hidden="true" />
                 <span>Asset Documents</span>
               </CardTitle>
-              <CardDescription>
-                Authorized supporting documents stored in asset-service (PDF, PNG, JPEG, TXT, DOCX, XLSX up to 10 MB).
-              </CardDescription>
             </div>
           </div>
         </CardHeader>
