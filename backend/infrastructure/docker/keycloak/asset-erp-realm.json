@@ -1,7 +1,7 @@
 {
   "realm": "asset-erp",
   "enabled": true,
-  "displayName": "Asset-ERP",
+  "displayName": "Assetra",
   "sslRequired": "external",
   "registrationAllowed": false,
   "roles": {
@@ -19,7 +19,7 @@
   "clients": [
     {
       "clientId": "asset-erp-web",
-      "name": "Asset-ERP Web Client",
+      "name": "Assetra Web Client",
       "enabled": true,
       "protocol": "openid-connect",
       "publicClient": true,
