@@ -2,6 +2,7 @@ package com.asseterp.asset.asset.api;
 
 import com.asseterp.asset.asset.api.dto.AssetDocumentResponse;
 import com.asseterp.asset.asset.api.dto.AssetResponse;
+import com.asseterp.asset.asset.api.dto.RegisterAssetBatchRequest;
 import com.asseterp.asset.asset.api.dto.RegisterAssetRequest;
 import com.asseterp.asset.asset.api.dto.UpdateAssetMetadataRequest;
 import com.asseterp.asset.asset.application.AssetDocumentService;
@@ -58,6 +59,19 @@ public class AssetController {
         return ApiResponse.ok(
                 "Asset registered",
                 assetService.register(request, actor),
+                CorrelationIdHolder.getCurrentCorrelationId());
+    }
+
+    @PostMapping("/batch")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("@authz.hasPermission(authentication, 'ASSET_REGISTER_UPDATE')")
+    public ApiResponse<List<AssetResponse>> registerBatch(
+            @Valid @RequestBody RegisterAssetBatchRequest request,
+            Authentication authentication) {
+        String actor = SecuritySubjectUtils.requireSubject(authentication);
+        return ApiResponse.ok(
+                "Assets registered",
+                assetService.registerBatch(request, actor),
                 CorrelationIdHolder.getCurrentCorrelationId());
     }
 

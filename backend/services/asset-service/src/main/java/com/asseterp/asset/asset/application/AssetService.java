@@ -10,6 +10,7 @@ import com.asseterp.asset.location.persistence.LocationRepository;
 import com.asseterp.asset.model.domain.HardwareModel;
 import com.asseterp.asset.model.persistence.HardwareModelRepository;
 import org.springframework.beans.factory.annotation.Autowired;
+import com.asseterp.asset.asset.api.dto.RegisterAssetBatchRequest;
 import com.asseterp.asset.asset.api.dto.RegisterAssetRequest;
 import com.asseterp.asset.asset.api.dto.UpdateAssetMetadataRequest;
 import com.asseterp.asset.asset.domain.Asset;
@@ -19,6 +20,7 @@ import com.asseterp.asset.asset.persistence.AssetRepository;
 import com.asseterp.asset.assignment.domain.AssetAssignment;
 import com.asseterp.asset.assignment.domain.AssignmentStatus;
 import com.asseterp.asset.assignment.persistence.AssetAssignmentRepository;
+import com.asseterp.asset.config.IdentifierConfig;
 import com.asseterp.asset.audit.AuditPublisher;
 import com.asseterp.asset.category.application.AssetCategoryService;
 import com.asseterp.asset.category.domain.AssetCategory;
@@ -34,13 +36,17 @@ import com.asseterp.common.error.BusinessRuleException;
 import com.asseterp.common.error.ForbiddenOperationException;
 import com.asseterp.common.error.ResourceConflictException;
 import com.asseterp.common.error.ResourceNotFoundException;
+import com.asseterp.common.identifier.BusinessIdentifierGenerator;
 import com.asseterp.common.pagination.PageResponse;
 import com.asseterp.common.pagination.PageableValidator;
 import com.asseterp.common.security.CommonRoles;
 import com.asseterp.common.security.DefaultRolePermissions;
 import com.asseterp.common.security.SecuritySubjectUtils;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -69,6 +75,7 @@ public class AssetService {
     private final AssetAssignmentRepository assignmentRepository;
     private final AssetConditionHistoryRepository conditionHistoryRepository;
     private final AuditPublisher auditPublisher;
+    private final BusinessIdentifierGenerator identifierGenerator;
     private HardwareModelRepository hardwareModelRepository;
     private LocationRepository locationRepository;
     private AssetLocationHistoryRepository locationHistoryRepository;
@@ -93,7 +100,8 @@ public class AssetService {
             AssetCategoryService categoryService,
             AssetAssignmentRepository assignmentRepository,
             AssetConditionHistoryRepository conditionHistoryRepository,
-            AuditPublisher auditPublisher) {
+            AuditPublisher auditPublisher,
+            BusinessIdentifierGenerator identifierGenerator) {
         this.assetRepository = assetRepository;
         this.receivedItemRepository = receivedItemRepository;
         this.receivingService = receivingService;
@@ -101,6 +109,7 @@ public class AssetService {
         this.assignmentRepository = assignmentRepository;
         this.conditionHistoryRepository = conditionHistoryRepository;
         this.auditPublisher = auditPublisher;
+        this.identifierGenerator = identifierGenerator;
     }
 
     @Transactional
@@ -117,7 +126,7 @@ public class AssetService {
         if (registeredCount >= verifiedQuantity) {
             throw new ResourceConflictException(
                     "ITEM_ALREADY_REGISTERED",
-                    "All " + verifiedQuantity + " verified unit(s) of this received item have already been registered as assets.");
+                    "This received item has already been fully registered.");
         }
 
         AssetCategory category = categoryService.requireCategory(request.categoryId());
@@ -134,12 +143,8 @@ public class AssetService {
                     "Hardware assets must be registered under a HARDWARE category, not SOFTWARE.");
         }
 
-        String normalizedTag = Asset.normalizeTag(request.assetTag());
-        if (assetRepository.existsByAssetTagIgnoreCase(normalizedTag)) {
-            throw new ResourceConflictException(
-                    "ASSET_TAG_EXISTS",
-                    "Asset tag '" + normalizedTag + "' is already registered.");
-        }
+        String normalizedTag = identifierGenerator.nextId(
+                IdentifierConfig.PREFIX_ASSET, IdentifierConfig.SEQ_ASSET);
 
         String resolvedSerial = request.serialNumber() != null && !request.serialNumber().isBlank()
                 ? request.serialNumber().trim()
@@ -148,7 +153,7 @@ public class AssetService {
                 && assetRepository.existsBySerialNumberIgnoreCase(resolvedSerial.trim())) {
             throw new ResourceConflictException(
                     "SERIAL_NUMBER_EXISTS",
-                    "Hardware asset with serial number '" + resolvedSerial.trim() + "' is already registered.");
+                    "Serial number already exists.");
         }
         HardwareModel linkedModel = null;
         if (request.hardwareModelId() != null && hardwareModelRepository != null) {
@@ -156,7 +161,7 @@ public class AssetService {
                     .orElseThrow(() -> new ResourceNotFoundException("Hardware model not found: " + request.hardwareModelId()));
             if (!linkedModel.isActive()) {
                 throw new BusinessRuleException("HARDWARE_MODEL_INACTIVE", HttpStatus.CONFLICT,
-                        "Cannot register new assets against an inactive hardware model.");
+                        "Hardware model is inactive and cannot be selected for new registrations.");
             }
             if (!linkedModel.getCategory().getId().equals(category.getId())) {
                 throw new BusinessRuleException("HARDWARE_MODEL_CATEGORY_MISMATCH", HttpStatus.UNPROCESSABLE_ENTITY,
@@ -183,22 +188,17 @@ public class AssetService {
         AssetCondition resolvedCondition = request.initialCondition() != null
                 ? request.initialCondition()
                 : receivedItem.getItemCondition();
-        String resolvedProcessor = request.processor() != null && !request.processor().isBlank()
-                ? request.processor()
-                : (linkedModel != null ? linkedModel.getDefaultProcessor() : null);
-        String resolvedRam = request.ramSpec() != null && !request.ramSpec().isBlank()
-                ? request.ramSpec()
-                : (linkedModel != null ? linkedModel.getDefaultRamSpec() : null);
-        String resolvedStorage = request.storageSpec() != null && !request.storageSpec().isBlank()
-                ? request.storageSpec()
-                : (linkedModel != null ? linkedModel.getDefaultStorageSpec() : null);
-        String resolvedOs = request.operatingSystem() != null && !request.operatingSystem().isBlank()
-                ? request.operatingSystem()
-                : (linkedModel != null ? linkedModel.getDefaultOperatingSystem() : null);
+        String resolvedProcessor = request.processor();
+        String resolvedRam = request.ramSpec();
+        String resolvedStorage = request.storageSpec();
+        String resolvedOs = request.operatingSystem();
+        LocalDate warrantyStartBase = request.warrantyStartDate() != null
+                ? request.warrantyStartDate()
+                : request.acquisitionDate();
         LocalDate resolvedWarranty = request.warrantyExpiryDate() != null
                 ? request.warrantyExpiryDate()
-                : (linkedModel != null && linkedModel.getDefaultWarrantyMonths() != null && request.acquisitionDate() != null
-                        ? request.acquisitionDate().plusMonths(linkedModel.getDefaultWarrantyMonths())
+                : (linkedModel != null && linkedModel.getDefaultWarrantyMonths() != null && warrantyStartBase != null
+                        ? warrantyStartBase.plusMonths(linkedModel.getDefaultWarrantyMonths())
                         : null);
 
         try {
@@ -225,6 +225,7 @@ public class AssetService {
                     request.ipAddress(),
                     request.macAddress(),
                     request.hostname());
+            asset.setDeviceExtendedSpecs(request.warrantyStartDate(), request.otherSpecs());
             if (linkedModel != null) {
                 asset.setHardwareModel(linkedModel);
             }
@@ -268,8 +269,106 @@ public class AssetService {
         } catch (DataIntegrityViolationException ex) {
             throw new ResourceConflictException(
                     "ASSET_TAG_EXISTS",
-                    "Asset tag '" + normalizedTag + "' or received item registration conflicts with an existing asset.");
+                    "Asset tag or serial number already exists.");
         }
+    }
+
+    @Transactional
+    public List<AssetResponse> registerBatch(RegisterAssetBatchRequest request, String actorSubjectId) {
+        if (request.hardwareModelId() == null) {
+            throw new BusinessRuleException(
+                    "HARDWARE_MODEL_REQUIRED",
+                    HttpStatus.BAD_REQUEST,
+                    "Please select a hardware model.");
+        }
+        ReceivedItem receivedItem = receivedItemRepository.findByIdForUpdate(request.receivedItemId())
+                .orElseGet(() -> receivingService.requireReceivedItem(request.receivedItemId()));
+        if (receivedItem.getQualificationStatus() != QualificationStatus.FIXED_ASSET) {
+            throw new ResourceConflictException(
+                    "ITEM_NOT_QUALIFIED",
+                    "Only items qualified as FIXED_ASSET can be registered.");
+        }
+
+        long registeredCount = assetRepository.countByReceivedItemId(receivedItem.getId());
+        int verifiedQuantity = receivedItem.getQuantity() != null ? receivedItem.getQuantity() : 1;
+        int remaining = (int) Math.max(0, verifiedQuantity - registeredCount);
+        if (remaining == 0) {
+            throw new ResourceConflictException(
+                    "ITEM_ALREADY_REGISTERED",
+                    "This received item has already been fully registered.");
+        }
+        if (request.devices().size() > remaining) {
+            throw new ResourceConflictException(
+                    "REGISTRATION_QUANTITY_EXCEEDED",
+                    "Registration quantity exceeds the remaining quantity.");
+        }
+
+        HardwareModel linkedModel = null;
+        if (hardwareModelRepository != null) {
+            linkedModel = hardwareModelRepository.findWithCategoryById(request.hardwareModelId())
+                    .orElseThrow(() -> new ResourceNotFoundException(
+                            "Hardware model not found: " + request.hardwareModelId()));
+            if (!linkedModel.isActive()) {
+                throw new BusinessRuleException(
+                        "HARDWARE_MODEL_INACTIVE",
+                        HttpStatus.CONFLICT,
+                        "Hardware model is inactive and cannot be selected for new registrations.");
+            }
+        }
+
+        Long effectiveCategoryId = request.categoryId() != null
+                ? request.categoryId()
+                : (linkedModel != null ? linkedModel.getCategory().getId() : null);
+        if (effectiveCategoryId == null) {
+            throw new BusinessRuleException(
+                    "HARDWARE_MODEL_REQUIRED",
+                    HttpStatus.BAD_REQUEST,
+                    "Please select a hardware model.");
+        }
+
+        Set<String> seenSerials = new HashSet<>();
+        for (RegisterAssetBatchRequest.DeviceEntry entry : request.devices()) {
+            if (entry.serialNumber() != null && !entry.serialNumber().isBlank()) {
+                String normalizedSerial = entry.serialNumber().trim().toLowerCase(Locale.ROOT);
+                if (!seenSerials.add(normalizedSerial)) {
+                    throw new ResourceConflictException(
+                            "SERIAL_NUMBER_EXISTS",
+                            "Serial number already exists.");
+                }
+            }
+        }
+
+        List<AssetResponse> created = new ArrayList<>(request.devices().size());
+        for (RegisterAssetBatchRequest.DeviceEntry entry : request.devices()) {
+            RegisterAssetRequest single = new RegisterAssetRequest(
+                    request.receivedItemId(),
+                    entry.name(),
+                    entry.description(),
+                    effectiveCategoryId,
+                    entry.serialNumber(),
+                    linkedModel != null ? linkedModel.getModelName() : null,
+                    linkedModel != null ? linkedModel.getManufacturer() : null,
+                    entry.acquisitionDate(),
+                    entry.acquisitionCost(),
+                    entry.currencyCode(),
+                    entry.initialCondition(),
+                    entry.location(),
+                    entry.notes(),
+                    entry.warrantyStartDate(),
+                    entry.warrantyExpiryDate(),
+                    entry.processor(),
+                    entry.ramSpec(),
+                    entry.storageSpec(),
+                    entry.operatingSystem(),
+                    entry.otherSpecs(),
+                    entry.ipAddress(),
+                    entry.macAddress(),
+                    entry.hostname(),
+                    request.hardwareModelId(),
+                    entry.locationId());
+            created.add(register(single, actorSubjectId));
+        }
+        return created;
     }
 
     @Transactional(readOnly = true)
@@ -414,6 +513,11 @@ public class AssetService {
                         asset, prevLoc, prevName, nextLoc, nextLoc.getName(),
                         "Updated via asset metadata", actor, null));
             }
+        }
+        if (request.warrantyStartDate() != null || request.otherSpecs() != null) {
+            asset.setDeviceExtendedSpecs(
+                    request.warrantyStartDate() != null ? request.warrantyStartDate() : asset.getWarrantyStartDate(),
+                    request.otherSpecs() != null ? request.otherSpecs() : asset.getOtherSpecs());
         }
         Asset saved = assetRepository.saveAndFlush(asset);
         AssetAssignment current = assignmentRepository
