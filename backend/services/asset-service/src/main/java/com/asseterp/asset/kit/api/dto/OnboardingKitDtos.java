@@ -113,6 +113,7 @@ public final class OnboardingKitDtos {
 
     public record OnboardingKitIssueResponse(
             Long id,
+            String issueReference,
             Long kitId,
             String kitNameSnapshot,
             String employeeSubjectId,

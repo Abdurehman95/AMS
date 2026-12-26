@@ -27,6 +27,9 @@ public class OnboardingKitIssue {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(name = "issue_reference", nullable = false, unique = true, length = 50, updatable = false)
+    private String issueReference;
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "kit_id", nullable = false)
     private OnboardingKit kit;
@@ -64,6 +67,7 @@ public class OnboardingKitIssue {
     }
 
     public static OnboardingKitIssue create(
+            String issueReference,
             OnboardingKit kit,
             String employeeSubjectId,
             Department department,
@@ -72,6 +76,7 @@ public class OnboardingKitIssue {
             String issuedBySubjectId,
             String notes) {
         OnboardingKitIssue issue = new OnboardingKitIssue();
+        issue.issueReference = Objects.requireNonNull(issueReference, "issueReference").trim();
         issue.kit = Objects.requireNonNull(kit, "kit");
         issue.kitNameSnapshot = kit.getName();
         issue.employeeSubjectId = Objects.requireNonNull(employeeSubjectId, "employeeSubjectId").trim();
@@ -89,6 +94,7 @@ public class OnboardingKitIssue {
     }
 
     public Long getId() { return id; }
+    public String getIssueReference() { return issueReference; }
     public OnboardingKit getKit() { return kit; }
     public String getKitNameSnapshot() { return kitNameSnapshot; }
     public String getEmployeeSubjectId() { return employeeSubjectId; }

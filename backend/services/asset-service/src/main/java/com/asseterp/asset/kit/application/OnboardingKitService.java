@@ -8,6 +8,7 @@ import com.asseterp.asset.asset.persistence.AssetRepository;
 import com.asseterp.asset.assignment.api.dto.AssetAssignmentResponse;
 import com.asseterp.asset.assignment.api.dto.CreateAssignmentRequest;
 import com.asseterp.asset.assignment.application.AssetAssignmentService;
+import com.asseterp.asset.config.IdentifierConfig;
 import com.asseterp.asset.department.application.DepartmentService;
 import com.asseterp.asset.department.domain.Department;
 import com.asseterp.asset.inventory.application.InventoryService;
@@ -39,6 +40,7 @@ import com.asseterp.asset.model.persistence.HardwareModelRepository;
 import com.asseterp.common.error.BusinessRuleException;
 import com.asseterp.common.error.ResourceConflictException;
 import com.asseterp.common.error.ResourceNotFoundException;
+import com.asseterp.common.identifier.BusinessIdentifierGenerator;
 import com.asseterp.common.pagination.PageResponse;
 import com.asseterp.common.security.CommonRoles;
 import com.asseterp.common.security.SecuritySubjectUtils;
@@ -68,6 +70,7 @@ public class OnboardingKitService {
     private final InventoryService inventoryService;
     private final DepartmentService departmentService;
     private final OperationalActivityService activityService;
+    private final BusinessIdentifierGenerator identifierGenerator;
 
     public OnboardingKitService(
             OnboardingKitRepository kitRepository,
@@ -78,7 +81,8 @@ public class OnboardingKitService {
             AssetAssignmentService assignmentService,
             InventoryService inventoryService,
             DepartmentService departmentService,
-            OperationalActivityService activityService) {
+            OperationalActivityService activityService,
+            BusinessIdentifierGenerator identifierGenerator) {
         this.kitRepository = kitRepository;
         this.issueRepository = issueRepository;
         this.hardwareModelRepository = hardwareModelRepository;
@@ -88,6 +92,7 @@ public class OnboardingKitService {
         this.inventoryService = inventoryService;
         this.departmentService = departmentService;
         this.activityService = activityService;
+        this.identifierGenerator = identifierGenerator;
     }
 
     @Transactional(readOnly = true)
@@ -192,8 +197,10 @@ public class OnboardingKitService {
 
         boolean allowPartial = Boolean.TRUE.equals(request.allowPartial());
         boolean hadShortage = false;
+        String issueReference = identifierGenerator.nextId(
+                IdentifierConfig.PREFIX_KIT_ISSUE, IdentifierConfig.SEQ_KIT_ISSUE);
         OnboardingKitIssue draft = OnboardingKitIssue.create(
-                kit, request.employeeSubjectId(), department, request.idempotencyKey(),
+                issueReference, kit, request.employeeSubjectId(), department, request.idempotencyKey(),
                 KitIssueStatus.ISSUED, actor, request.notes());
 
         Set<Long> usedAssets = new HashSet<>();
@@ -268,7 +275,7 @@ public class OnboardingKitService {
             throw new ResourceConflictException("KIT_NO_ITEMS_ISSUED", "No eligible items could be issued for this kit.");
         }
         OnboardingKitIssue finalIssue = hadShortage
-                ? OnboardingKitIssue.create(kit, request.employeeSubjectId(), department, request.idempotencyKey(),
+                ? OnboardingKitIssue.create(issueReference, kit, request.employeeSubjectId(), department, request.idempotencyKey(),
                         KitIssueStatus.PARTIAL, actor, request.notes())
                 : draft;
         if (hadShortage) {
@@ -280,8 +287,8 @@ public class OnboardingKitService {
         }
         OnboardingKitIssue saved = issueRepository.saveAndFlush(finalIssue);
         activityService.record("ISSUE_ONBOARDING_KIT", ActivityScope.CUSTODIAN, "ONBOARDING_KIT_ISSUE",
-                saved.getId(), kit.getCode(), request.employeeSubjectId(),
-                "Issued kit " + kit.getName() + " (" + saved.getLines().size() + " lines) to custodian",
+                saved.getId(), saved.getIssueReference(), request.employeeSubjectId(),
+                "Issued kit " + kit.getName() + " (" + saved.getIssueReference() + ", " + saved.getLines().size() + " lines) to custodian",
                 saved.getStatus().name());
         return toIssueResponse(saved);
     }
@@ -361,7 +368,7 @@ public class OnboardingKitService {
                         l.getQuantityIssued(), l.getNotes()))
                 .toList();
         return new OnboardingKitIssueResponse(
-                issue.getId(), issue.getKit().getId(), issue.getKitNameSnapshot(),
+                issue.getId(), issue.getIssueReference(), issue.getKit().getId(), issue.getKitNameSnapshot(),
                 issue.getEmployeeSubjectId(), issue.getDepartment().getId(), issue.getDepartment().getCode(),
                 issue.getStatus(), issue.getIssuedBySubjectId(), issue.getIssuedAt(),
                 issue.getNotes(), lineDtos);
