@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -251,9 +250,6 @@ export function ManagerRenewalsWorkspace() {
               <KeyRound className="size-4 text-primary" aria-hidden="true" />
               <span>Software License Renewal Approvals</span>
             </CardTitle>
-            <CardDescription>
-              Approve or reject pending software license renewal requests with separation-of-duties checks.
-            </CardDescription>
           </div>
           <Select
             value={statusFilter}

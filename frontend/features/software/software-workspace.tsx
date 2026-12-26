@@ -15,7 +15,6 @@ import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -253,7 +252,6 @@ export function SoftwareWorkspace({ mode }: SoftwareWorkspaceProps) {
   const [savingProd, setSavingProd] = useState(false);
 
   // Forms: License
-  const [licCode, setLicCode] = useState("");
   const [licProductId, setLicProductId] = useState("");
   const [licName, setLicName] = useState("");
   const [licVendor, setLicVendor] = useState("");
@@ -413,8 +411,7 @@ export function SoftwareWorkspace({ mode }: SoftwareWorkspaceProps) {
     setErrorMsg(null);
     setSavingLic(true);
     try {
-      await softwareServiceClient.createLicense({
-        licenseCode: licCode.trim().toUpperCase(),
+      const created = await softwareServiceClient.createLicense({
         softwareProductId: Number(licProductId),
         licenseName: licName.trim(),
         vendor: licVendor.trim() || undefined,
@@ -433,7 +430,6 @@ export function SoftwareWorkspace({ mode }: SoftwareWorkspaceProps) {
             ? Number(licReceivedItemId)
             : undefined,
       });
-      setLicCode("");
       setLicName("");
       setLicVendor("");
       setLicContract("");
@@ -441,7 +437,7 @@ export function SoftwareWorkspace({ mode }: SoftwareWorkspaceProps) {
       setLicReceivedItemId("NONE");
       notify({
         tone: "success",
-        title: "Software license registered",
+        title: `Software license ${created.data.licenseCode} registered`,
         description: "License entitlement persisted with masked key protection.",
       });
       await invalidateAllSoftware();
@@ -1061,19 +1057,20 @@ export function SoftwareWorkspace({ mode }: SoftwareWorkspaceProps) {
                 <CardTitle className="text-base">
                   Register Software License Entitlement
                 </CardTitle>
-                <CardDescription>
-                  Supports PER_USER, PER_DEVICE, SUBSCRIPTION, and PERPETUAL (no expiry required) licenses with masked key protection.
-                </CardDescription>
               </CardHeader>
               <CardContent>
                 <form onSubmit={handleCreateLicense} className="grid gap-3 md:grid-cols-4">
-                  <FormField htmlFor="lic-code" label="License Code" required>
+                  <FormField
+                    htmlFor="lic-code"
+                    label="License Code (System Generated)"
+                  >
                     <Input
                       id="lic-code"
-                      value={licCode}
-                      onChange={(e) => setLicCode(e.target.value)}
-                      placeholder="LIC-M365-2026"
-                      required
+                      value="Auto-generated (LIC-XXXX)"
+                      readOnly
+                      disabled
+                      aria-readonly="true"
+                      className="bg-muted font-mono text-muted-foreground"
                     />
                   </FormField>
                   <FormField htmlFor="lic-prod" label="Software Product" required>
@@ -1247,9 +1244,6 @@ export function SoftwareWorkspace({ mode }: SoftwareWorkspaceProps) {
             <CardHeader className="gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <CardTitle className="text-base">Software Licenses</CardTitle>
-                <CardDescription>
-                  Track purchased seats, allocated seats, availability, and expiry lifecycle.
-                </CardDescription>
               </div>
               <div className="flex flex-wrap gap-2">
                 <Select
@@ -1314,9 +1308,6 @@ export function SoftwareWorkspace({ mode }: SoftwareWorkspaceProps) {
             <Card>
               <CardHeader>
                 <CardTitle className="text-base">Add Software Product</CardTitle>
-                <CardDescription>
-                  Maintain software catalog entries separately from purchased license agreements.
-                </CardDescription>
               </CardHeader>
               <CardContent>
                 <form onSubmit={handleCreateProduct} className="grid gap-3 md:grid-cols-3">
@@ -1449,9 +1440,6 @@ export function SoftwareWorkspace({ mode }: SoftwareWorkspaceProps) {
             <Card>
               <CardHeader>
                 <CardTitle className="text-base">Allocate License Seat</CardTitle>
-                <CardDescription>
-                  Enforces seat availability (`purchased - allocated`), target type validation, and blocks expired licenses.
-                </CardDescription>
               </CardHeader>
               <CardContent>
                 <form onSubmit={handleAllocateSeat} className="grid gap-3 md:grid-cols-4">
@@ -1562,9 +1550,6 @@ export function SoftwareWorkspace({ mode }: SoftwareWorkspaceProps) {
           <Card>
             <CardHeader>
               <CardTitle className="text-base">License Allocation Ledger</CardTitle>
-              <CardDescription>
-                Active seats and preserved deallocation history.
-              </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <DataTable
@@ -1644,9 +1629,6 @@ export function SoftwareWorkspace({ mode }: SoftwareWorkspaceProps) {
                 <CardTitle className="text-base">
                   Submit Software License Renewal Request
                 </CardTitle>
-                <CardDescription>
-                  Routes to Authorized Manager for approval. Once approved, return here to complete and update the license entitlement.
-                </CardDescription>
               </CardHeader>
               <CardContent>
                 <form onSubmit={handleSubmitRenewal} className="grid gap-3 md:grid-cols-4">
@@ -1781,9 +1763,6 @@ export function SoftwareWorkspace({ mode }: SoftwareWorkspaceProps) {
                 <CardTitle className="text-base">
                   Custodian Hardware Return Confirmations
                 </CardTitle>
-                <CardDescription>
-                  Confirm physical return from custodians to close active assignments and return hardware to AVAILABLE inventory.
-                </CardDescription>
               </div>
               <Select
                 value={returnStatusFilter}
