@@ -66,7 +66,7 @@ describe("Dual Credential & Keycloak Login UI and Authentication", () => {
     );
 
     expect(
-      screen.getByRole("heading", { name: "Asset-ERP" }),
+      screen.getByRole("heading", { name: "Assetra" }),
     ).toBeInTheDocument();
     expect(
       screen.getByText("Secure access to your asset management system."),

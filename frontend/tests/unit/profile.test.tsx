@@ -391,9 +391,8 @@ describe("Shared User Profile (/profile) & /api/profile security", () => {
     fireEvent.change(screen.getByLabelText(/Phone Number/i), {
       target: { value: "+251922334455" },
     });
-    fireEvent.change(screen.getByLabelText(/Employee ID/i), {
-      target: { value: "EMP-099" },
-    });
+    expect(screen.getByLabelText(/Employee ID/i)).toBeDisabled();
+    expect(screen.getByLabelText(/Employee ID/i)).toHaveAttribute("readonly");
     fireEvent.click(screen.getByRole("button", { name: /Save Changes/i }));
 
     await waitFor(() => {
@@ -402,7 +401,6 @@ describe("Shared User Profile (/profile) & /api/profile security", () => {
         lastName: "Tesfaye",
         email: "amina@asseterp.local",
         phone: "+251922334455",
-        employeeCode: "EMP-099",
       });
     });
     expect(refreshSessionMock).toHaveBeenCalled();

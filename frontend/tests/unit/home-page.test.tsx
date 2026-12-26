@@ -76,7 +76,7 @@ describe("ITAM Root Page (/) & Public Landing Experience", () => {
     expect(
       screen.getByText(
         new RegExp(
-          `© ${currentYear} ITAM — IT Asset Management System\\. Authorized personnel only\\.`,
+          `© ${currentYear} Assetra — IT Asset Management System\\. Authorized personnel only\\.`,
         ),
       ),
     ).toBeInTheDocument();
@@ -102,7 +102,7 @@ describe("ITAM Root Page (/) & Public Landing Experience", () => {
     // Verify all 5 Sign In CTAs invoke the same login handler
     const signInButtons = [
       ...screen.getAllByRole("button", { name: /^Sign In$/i }),
-      ...screen.getAllByRole("button", { name: /Sign In to ITAM/i }),
+      ...screen.getAllByRole("button", { name: /Sign In to Assetra/i }),
       screen.getByRole("button", { name: /Access Your Workspace/i }),
     ];
     // Includes navbar + footer "Sign In" -> ensure exact count matches 5 visible CTAs
@@ -199,7 +199,7 @@ describe("ITAM Root Page (/) & Public Landing Experience", () => {
       ),
     ).toHaveAttribute("aria-current", "page");
     expect(
-      screen.getByRole("heading", { level: 1, name: "ITAM Core Features" }),
+      screen.getByRole("heading", { level: 1, name: "Assetra Core Features" }),
     ).toBeInTheDocument();
 
     mockPathname = "/lifecycle";
@@ -226,7 +226,7 @@ describe("ITAM Root Page (/) & Public Landing Experience", () => {
       ),
     ).toHaveAttribute("aria-current", "page");
     expect(
-      screen.getByRole("heading", { level: 1, name: "About the ITAM Platform" }),
+      screen.getByRole("heading", { level: 1, name: "About the Assetra Platform" }),
     ).toBeInTheDocument();
   });
 });

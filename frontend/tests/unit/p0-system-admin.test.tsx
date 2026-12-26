@@ -117,7 +117,7 @@ describe("P0 System Administration Workspace", () => {
     });
   });
 
-  it("lists and registers employees via assetServiceClient", async () => {
+  it("lists and edits employees without rendering a separate Register Employee form", async () => {
     mockAdminAuth();
     vi.spyOn(assetServiceClient, "listDepartments").mockResolvedValue({
       success: true,
@@ -192,26 +192,26 @@ describe("P0 System Administration Workspace", () => {
         last: true,
       },
     });
-    const createEmpSpy = vi
-      .spyOn(assetServiceClient, "createEmployee")
+    const updateEmpSpy = vi
+      .spyOn(assetServiceClient, "updateEmployee")
       .mockResolvedValue({
         success: true,
-        message: "Created",
+        message: "Updated",
         timestamp: "2026-12-15T00:00:00Z",
         correlationId: "cid-2",
         data: {
-          id: 11,
-          employeeCode: "EMP-002",
-          fullName: "Hana Bekele",
-          email: "hana@asseterp.com",
+          id: 10,
+          employeeCode: "EMP-001",
+          fullName: "Abdurehman Seid Updated",
+          email: "abdurehmanseid856@gmail.com",
           phone: null,
-          jobTitle: "Asset Officer",
+          jobTitle: "System Administrator",
           departmentId: 1,
           departmentCode: "ERRT445",
           departmentName: "Engineering Ops",
-          keycloakUserId: null,
+          keycloakUserId: "admin-sub-1",
           active: true,
-          version: 1,
+          version: 2,
           createdAt: "2026-12-15T00:00:00Z",
           updatedAt: "2026-12-15T00:00:00Z",
         },
@@ -224,25 +224,29 @@ describe("P0 System Administration Workspace", () => {
     );
 
     expect(await screen.findByText("Abdurehman Seid")).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText(/Employee Code/i), {
-      target: { value: "emp-002" },
-    });
+    expect(
+      screen.queryByRole("button", { name: /Register Employee/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: /Add via User Accounts/i }),
+    ).toHaveAttribute("href", "/admin/users");
+
+    fireEvent.click(screen.getByRole("button", { name: /^Edit$/i }));
     fireEvent.change(screen.getByLabelText(/Full Name/i), {
-      target: { value: "Hana Bekele" },
+      target: { value: "Abdurehman Seid Updated" },
     });
     fireEvent.click(
-      screen.getByRole("button", { name: /Register Employee/i }),
+      screen.getByRole("button", { name: /Update Employee/i }),
     );
 
     await waitFor(() => {
-      expect(createEmpSpy).toHaveBeenCalledWith({
-        employeeCode: "EMP-002",
-        fullName: "Hana Bekele",
-        email: undefined,
+      expect(updateEmpSpy).toHaveBeenCalledWith(10, {
+        fullName: "Abdurehman Seid Updated",
+        email: "abdurehmanseid856@gmail.com",
         phone: undefined,
-        jobTitle: undefined,
-        departmentId: undefined,
-        keycloakUserId: undefined,
+        jobTitle: "System Administrator",
+        departmentId: 1,
+        keycloakUserId: "admin-sub-1",
       });
     });
   });
@@ -371,7 +375,7 @@ describe("P0 System Administration Workspace", () => {
     }
 
     fireEvent.click(
-      screen.getByRole("button", { name: /Refresh Session Claims/i }),
+      screen.getByRole("button", { name: /Refresh Session/i }),
     );
     await waitFor(() => {
       expect(refreshMock).toHaveBeenCalledTimes(1);
@@ -450,7 +454,7 @@ describe("P0 System Administration Workspace", () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
       new Response(
         JSON.stringify({
-          applicationName: "Asset-ERP Web Platform",
+          applicationName: "Assetra Web Platform",
           frontendVersion: "0.1.0",
           keycloakRealm: "asset-erp",
           checkedAt: "2026-12-15T12:00:00Z",

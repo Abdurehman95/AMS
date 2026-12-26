@@ -208,8 +208,8 @@ describe("System Admin: Roles & Permissions Management", () => {
     expect(await screen.findByText("JUNIOR_STORE_CLERK")).toBeInTheDocument();
     expect(screen.getAllByText("SYSTEM_ADMIN").length).toBeGreaterThanOrEqual(1);
 
-    // Long permission list collapses at 6 pills and expands via Show More (+2)
-    const showMoreBtn = screen.getByRole("button", { name: /Show More \(\+2\)/i });
+    // Long permission list collapses at 3 pills and expands via Show More (+5)
+    const showMoreBtn = screen.getByRole("button", { name: /Show More \(\+5\)/i });
     expect(screen.queryByText("TRANSFER_APPROVE")).not.toBeInTheDocument();
     fireEvent.click(showMoreBtn);
     expect(screen.getByText("TRANSFER_APPROVE")).toBeInTheDocument();
