@@ -11,17 +11,22 @@ import static org.mockito.Mockito.when;
 import com.asseterp.common.error.BusinessRuleException;
 import com.asseterp.common.error.ForbiddenOperationException;
 import com.asseterp.common.error.ResourceConflictException;
+import com.asseterp.common.identifier.BusinessIdentifierGenerator;
 import com.asseterp.maintenance.approval.domain.ApprovalStatus;
 import com.asseterp.maintenance.approval.domain.MaintenanceApproval;
 import com.asseterp.maintenance.approval.persistence.MaintenanceApprovalRepository;
 import com.asseterp.maintenance.audit.AuditPublisher;
 import com.asseterp.maintenance.diagnosis.domain.MaintenanceDiagnosis;
+import com.asseterp.maintenance.diagnosis.domain.RepairClassification;
 import com.asseterp.maintenance.diagnosis.persistence.MaintenanceDiagnosisRepository;
 import com.asseterp.maintenance.inspection.persistence.MaintenanceInspectionRepository;
 import com.asseterp.maintenance.integration.AssetServiceClient;
+import com.asseterp.maintenance.request.api.dto.CreateMaintenanceRequestDto;
 import com.asseterp.maintenance.request.api.dto.MaintenanceWorkflowDtos.CompleteMaintenanceDto;
 import com.asseterp.maintenance.request.api.dto.MaintenanceWorkflowDtos.RecordDiagnosisDto;
 import com.asseterp.maintenance.request.api.dto.MaintenanceWorkflowDtos.RecordWorkDto;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
 import com.asseterp.maintenance.request.application.MaintenanceWorkflowService;
 import com.asseterp.maintenance.request.domain.MaintenancePriority;
 import com.asseterp.maintenance.request.domain.MaintenanceRequest;
@@ -44,6 +49,7 @@ class MaintenanceWorkflowServiceTest {
     private final MaintenanceWorkRecordRepository workRecordRepository = mock(MaintenanceWorkRecordRepository.class);
     private final AssetServiceClient assetServiceClient = mock(AssetServiceClient.class);
     private final AuditPublisher auditPublisher = mock(AuditPublisher.class);
+    private final BusinessIdentifierGenerator identifierGenerator = mock(BusinessIdentifierGenerator.class);
 
     private final MaintenanceWorkflowService service = new MaintenanceWorkflowService(
             requestRepository,
@@ -52,7 +58,8 @@ class MaintenanceWorkflowServiceTest {
             approvalRepository,
             workRecordRepository,
             assetServiceClient,
-            auditPublisher);
+            auditPublisher,
+            identifierGenerator);
 
     @Test
     void blocksRepairWorkOnMajorMaintenanceBeforeApproval() {
@@ -180,6 +187,132 @@ class MaintenanceWorkflowServiceTest {
                 6L, new CompleteMaintenanceDto("Done", "GOOD", "Replaced keys", 999L), "tech-1"))
                 .isInstanceOf(BusinessRuleException.class)
                 .hasMessageContaining("does not exist or is inactive");
+    }
+
+    @Test
+    void createRequestDoesNotForceMajorMaintenanceBeforeDiagnosis() {
+        when(requestRepository.existsByAssetIdAndStatusNotIn(any(), any())).thenReturn(false);
+        when(assetServiceClient.checkMaintenanceEligibility(10L))
+                .thenReturn(new AssetServiceClient.AssetEligibilityResponse(
+                        10L, "AST-10", "Laptop", "ASSIGNED", "GOOD",
+                        true, "Eligible", 1L, "IT", "cust-1"));
+        when(identifierGenerator.nextId(any(), any())).thenReturn("MNT-0010");
+        when(requestRepository.saveAndFlush(any(MaintenanceRequest.class)))
+                .thenAnswer(inv -> inv.getArgument(0));
+
+        Authentication auth = new UsernamePasswordAuthenticationToken("cust-1", "n/a", List.of());
+        var res = service.createRequest(
+                new CreateMaintenanceRequestDto(10L, "Slow boot", MaintenancePriority.MEDIUM, true),
+                auth);
+
+        assertThat(res.majorMaintenance()).isFalse();
+        assertThat(res.status()).isEqualTo(MaintenanceStatus.REQUESTED);
+        verify(approvalRepository, never()).saveAndFlush(any(MaintenanceApproval.class));
+    }
+
+    @Test
+    void minorReplacementDiagnosisClearsCustodianFlagAndAllowsDirectRepair() {
+        MaintenanceRequest req = MaintenanceRequest.create(
+                "MNT-7", 10L, "AST-7", "cust-1", "Frayed power cable", MaintenancePriority.MEDIUM, true);
+        ReflectionTestUtils.setField(req, "id", 7L);
+        req.assignTechnician("tech-1");
+        req.markInspected();
+
+        when(requestRepository.findById(7L)).thenReturn(Optional.of(req));
+        when(diagnosisRepository.saveAndFlush(any(MaintenanceDiagnosis.class)))
+                .thenAnswer(inv -> inv.getArgument(0));
+        when(approvalRepository.findByMaintenanceRequestIdOrderByRequestedAtDesc(7L))
+                .thenReturn(List.of());
+        when(requestRepository.saveAndFlush(any(MaintenanceRequest.class)))
+                .thenAnswer(inv -> inv.getArgument(0));
+
+        service.recordDiagnosis(
+                7L,
+                new RecordDiagnosisDto(
+                        "Cable insulation worn", "Wear", "Swap power cable", false,
+                        RepairClassification.MINOR_REPLACEMENT, "Power cable", "CBL-01",
+                        BigDecimal.valueOf(15)),
+                "tech-1");
+
+        assertThat(req.isMajorMaintenance()).isFalse();
+        assertThat(req.getStatus()).isEqualTo(MaintenanceStatus.DIAGNOSED);
+        verify(approvalRepository, never()).saveAndFlush(any(MaintenanceApproval.class));
+        service.ensureExecutableForRepair(req);
+    }
+
+    @Test
+    void submitForApprovalRejectsRoutineOrMinorDiagnosis() {
+        MaintenanceRequest req = MaintenanceRequest.create(
+                "MNT-8", 10L, "AST-8", "cust-1", "Dusty fan", MaintenancePriority.LOW, false);
+        ReflectionTestUtils.setField(req, "id", 8L);
+        req.assignTechnician("tech-1");
+        req.markDiagnosed(false);
+
+        MaintenanceDiagnosis routine = MaintenanceDiagnosis.record(
+                req, "tech-1", "Fan dust", "Environment", "Clean fan",
+                RepairClassification.ROUTINE_REPAIR, null, null, null);
+
+        when(requestRepository.findById(8L)).thenReturn(Optional.of(req));
+        when(diagnosisRepository.findByMaintenanceRequestIdOrderByDiagnosedAtDesc(8L))
+                .thenReturn(List.of(routine));
+
+        assertThatThrownBy(() -> service.submitForApproval(8L, "Unnecessary", "tech-1"))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("MAJOR_REPLACEMENT");
+    }
+
+    @Test
+    void majorReplacementRequiresDetailsAndReassessesApprovalWhenChanged() {
+        MaintenanceRequest req = MaintenanceRequest.create(
+                "MNT-9", 10L, "AST-9", "cust-1", "System dead", MaintenancePriority.HIGH, true);
+        ReflectionTestUtils.setField(req, "id", 9L);
+        req.assignTechnician("tech-1");
+        req.markApproved();
+
+        MaintenanceDiagnosis newMajor = MaintenanceDiagnosis.record(
+                req, "tech-1", "Motherboard fried", "Short", "Replace motherboard",
+                RepairClassification.MAJOR_REPLACEMENT, "Motherboard rev B", "MB-02",
+                BigDecimal.valueOf(450));
+        ReflectionTestUtils.setField(newMajor, "id", 200L);
+
+        MaintenanceApproval oldApproved = MaintenanceApproval.createPending(req, "tech-1", "Old plan");
+        ReflectionTestUtils.setField(oldApproved, "diagnosisId", 100L);
+        oldApproved.approve("manager-1", "Approved old CPU fan");
+
+        when(requestRepository.findById(9L)).thenReturn(Optional.of(req));
+        when(diagnosisRepository.saveAndFlush(any(MaintenanceDiagnosis.class)))
+                .thenReturn(newMajor);
+        when(approvalRepository.existsByMaintenanceRequestIdAndApprovalStatus(9L, ApprovalStatus.PENDING))
+                .thenReturn(false);
+        when(approvalRepository.saveAndFlush(any(MaintenanceApproval.class)))
+                .thenAnswer(inv -> inv.getArgument(0));
+        when(requestRepository.saveAndFlush(any(MaintenanceRequest.class)))
+                .thenAnswer(inv -> inv.getArgument(0));
+        when(diagnosisRepository.findByMaintenanceRequestIdOrderByDiagnosedAtDesc(9L))
+                .thenReturn(List.of(newMajor));
+        when(approvalRepository.findByMaintenanceRequestIdOrderByRequestedAtDesc(9L))
+                .thenReturn(List.of(oldApproved));
+
+        assertThatThrownBy(() -> service.recordDiagnosis(
+                9L,
+                new RecordDiagnosisDto(
+                        "Motherboard fried", "Short", "", true,
+                        RepairClassification.MAJOR_REPLACEMENT, "", null, null),
+                "tech-1"))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("replacement details");
+
+        service.recordDiagnosis(
+                9L,
+                new RecordDiagnosisDto(
+                        "Motherboard fried", "Short", "Replace motherboard", true,
+                        RepairClassification.MAJOR_REPLACEMENT, "Motherboard rev B", "MB-02",
+                        BigDecimal.valueOf(450)),
+                "tech-1");
+
+        assertThat(req.getStatus()).isEqualTo(MaintenanceStatus.PENDING_APPROVAL);
+        assertThatThrownBy(() -> service.ensureExecutableForRepair(req))
+                .isInstanceOf(ResourceConflictException.class);
     }
 }
 
