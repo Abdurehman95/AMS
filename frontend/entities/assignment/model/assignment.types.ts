@@ -1,4 +1,8 @@
-export type AssignmentStatus = "PENDING_CONFIRMATION" | "ACTIVE" | "ENDED";
+export type AssignmentStatus =
+  | "PENDING_CONFIRMATION"
+  | "ACTIVE"
+  | "ENDED"
+  | "CANCELLED";
 
 export interface AssetAssignment {
   id: number;
@@ -15,6 +19,7 @@ export interface AssetAssignment {
   confirmedAt: string | null;
   endedAt: string | null;
   endReason: string | null;
+  transferRequestId?: number | null;
 }
 
 export interface CreateAssignmentPayload {

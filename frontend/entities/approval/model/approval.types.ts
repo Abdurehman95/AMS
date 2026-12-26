@@ -21,5 +21,9 @@ export interface MaintenanceApproval {
   latestInspectionFindings?: string | null;
   latestInspectionCondition?: string | null;
   latestInspectionRecommendation?: string | null;
+  diagnosisId?: number | null;
+  repairClassification?: string | null;
+  replacementDetails?: string | null;
+  estimatedCost?: number | null;
 }
 

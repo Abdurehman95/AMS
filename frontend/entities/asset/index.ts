@@ -10,6 +10,8 @@ export type {
   ChangeConditionPayload,
   ConditionChangeSource,
   LifecycleEvent,
+  RegisterAssetBatchPayload,
+  RegisterAssetDeviceEntry,
   RegisterAssetPayload,
   UpdateAssetMetadataPayload,
 } from "./model/asset.types";

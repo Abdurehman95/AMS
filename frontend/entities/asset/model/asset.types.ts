@@ -31,11 +31,13 @@ export interface Asset {
   currentCondition: AssetCondition;
   location: string | null;
   notes: string | null;
+  warrantyStartDate?: string | null;
   warrantyExpiryDate?: string | null;
   processor?: string | null;
   ramSpec?: string | null;
   storageSpec?: string | null;
   operatingSystem?: string | null;
+  otherSpecs?: string | null;
   ipAddress?: string | null;
   macAddress?: string | null;
   hostname?: string | null;
@@ -104,7 +106,6 @@ export interface AssetDocument {
 
 export interface RegisterAssetPayload {
   receivedItemId: number;
-  assetTag: string;
   name: string;
   description?: string;
   categoryId: number;
@@ -117,16 +118,48 @@ export interface RegisterAssetPayload {
   initialCondition?: AssetCondition;
   location?: string;
   notes?: string;
+  warrantyStartDate?: string;
   warrantyExpiryDate?: string;
   processor?: string;
   ramSpec?: string;
   storageSpec?: string;
   operatingSystem?: string;
+  otherSpecs?: string;
   ipAddress?: string;
   macAddress?: string;
   hostname?: string;
   hardwareModelId?: number;
   locationId?: number;
+}
+
+export interface RegisterAssetDeviceEntry {
+  name: string;
+  description?: string;
+  serialNumber?: string;
+  acquisitionDate?: string;
+  acquisitionCost?: number;
+  currencyCode?: string;
+  initialCondition?: AssetCondition;
+  location?: string;
+  locationId?: number;
+  notes?: string;
+  warrantyStartDate?: string;
+  warrantyExpiryDate?: string;
+  processor?: string;
+  ramSpec?: string;
+  storageSpec?: string;
+  operatingSystem?: string;
+  otherSpecs?: string;
+  ipAddress?: string;
+  macAddress?: string;
+  hostname?: string;
+}
+
+export interface RegisterAssetBatchPayload {
+  receivedItemId: number;
+  hardwareModelId: number;
+  categoryId?: number;
+  devices: RegisterAssetDeviceEntry[];
 }
 
 export interface UpdateAssetMetadataPayload {

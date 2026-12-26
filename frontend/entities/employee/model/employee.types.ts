@@ -16,7 +16,6 @@ export interface Employee {
 }
 
 export interface CreateEmployeePayload {
-  employeeCode: string;
   fullName: string;
   email?: string;
   phone?: string;

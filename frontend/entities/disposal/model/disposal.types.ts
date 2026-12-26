@@ -8,6 +8,7 @@ export type DisposalRequestStatus =
 
 export interface DisposalRequest {
   id: number;
+  disposalReference: string;
   assetId: number;
   assetTag: string;
   assetName: string;
@@ -26,6 +27,7 @@ export interface DisposalRequest {
 export interface DisposalRecord {
   id: number;
   disposalRequestId: number;
+  disposalReference: string;
   assetId: number;
   assetTag: string;
   assetName: string;
