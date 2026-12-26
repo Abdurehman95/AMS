@@ -6,9 +6,9 @@ import { LandingPageBanner } from "@/components/landing/landing-page-banner";
 import { PublicPageShell } from "@/components/landing/public-page-shell";
 
 export const metadata: Metadata = {
-  title: "Features | ITAM — IT Asset Management System",
+  title: "Features | Assetra — IT Asset Management System",
   description:
-    "Explore ITAM capabilities across hardware asset management, software licensing, custodian assignments, and IT support workflows.",
+    "Explore Assetra capabilities across hardware asset management, software licensing, custodian assignments, and IT support workflows.",
 };
 
 export default function FeaturesPage() {
@@ -17,7 +17,7 @@ export default function FeaturesPage() {
       <LandingPageBanner
         eyebrow="Platform Capabilities"
         breadcrumb="Features"
-        title="ITAM Core Features"
+        title="Assetra Core Features"
         description="Centralize hardware asset registers, software license entitlements, department custodian assignments, and internal IT maintenance operations within one integrated system."
         secondaryHref="/lifecycle"
         secondaryLabel="Explore Asset Lifecycle"

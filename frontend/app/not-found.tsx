@@ -14,7 +14,7 @@ export default function NotFoundPage() {
         <CardHeader>
           <CardTitle>Page Not Found</CardTitle>
           <CardDescription>
-            The requested Asset-ERP route does not exist.
+            The requested Assetra route does not exist.
           </CardDescription>
         </CardHeader>
         <CardContent>

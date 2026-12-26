@@ -5,7 +5,7 @@ import { LandingPageBanner } from "@/components/landing/landing-page-banner";
 import { PublicPageShell } from "@/components/landing/public-page-shell";
 
 export const metadata: Metadata = {
-  title: "Asset Lifecycle | ITAM — IT Asset Management System",
+  title: "Asset Lifecycle | Assetra — IT Asset Management System",
   description:
     "Track enterprise hardware and software licenses end-to-end across receiving, registration, deployment, maintenance, transfers, and retirement.",
 };
@@ -19,7 +19,7 @@ export default function LifecyclePage() {
         title="IT Asset & License Lifecycle"
         description="Follow every coordinated handoff from initial intake verification and registration through department custody, technical support, renewals, and compliant retirement."
         secondaryHref="/about"
-        secondaryLabel="About ITAM Architecture"
+        secondaryLabel="About Assetra Architecture"
       />
       <LandingLifecycle />
       <LandingCta />

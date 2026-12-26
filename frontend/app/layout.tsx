@@ -14,7 +14,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "IT Asset Management System — ITAM",
+  title: "Assetra — IT Asset Management System",
   description:
     "Enterprise IT Asset Management System for IT hardware assets and software license lifecycle management.",
 };

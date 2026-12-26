@@ -56,13 +56,13 @@ async function UnauthorizedContent({ searchParams }: UnauthorizedPageProps) {
           <CardTitle className="text-2xl">
             <h1 className="text-2xl font-semibold tracking-tight">
               {noRoleAssigned
-                ? "No Asset-ERP Role Assigned"
+                ? "No Assetra Role Assigned"
                 : "Access Denied for Requested Workspace"}
             </h1>
           </CardTitle>
           <CardDescription>
             {noRoleAssigned
-              ? "Your Keycloak identity was verified, but no Asset-ERP realm role is currently assigned to your account."
+              ? "Your Keycloak identity was verified, but no Assetra realm role is currently assigned to your account."
               : "Your current role permissions do not authorize access to this route."}
           </CardDescription>
         </CardHeader>
@@ -118,7 +118,7 @@ async function UnauthorizedContent({ searchParams }: UnauthorizedPageProps) {
             </div>
           ) : (
             <p className="text-xs text-muted-foreground">
-              Sign in with an authorized Asset-ERP account to continue.
+              Sign in with an authorized Assetra account to continue.
             </p>
           )}
         </CardContent>

@@ -27,7 +27,7 @@ export default function HomePage() {
     <Suspense
       fallback={
         <div className="flex min-h-screen items-center justify-center bg-white p-6">
-          <LoadingState label="Loading ITAM..." />
+          <LoadingState label="Loading Assetra..." />
         </div>
       }
     >

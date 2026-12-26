@@ -6,9 +6,9 @@ import { LandingSecurity } from "@/components/landing/landing-security";
 import { PublicPageShell } from "@/components/landing/public-page-shell";
 
 export const metadata: Metadata = {
-  title: "About | ITAM — IT Asset Management System",
+  title: "About | Assetra — IT Asset Management System",
   description:
-    "Learn how ITAM coordinates seven specialized workspaces with role-based access control, SSO security, and full audit accountability.",
+    "Learn how Assetra coordinates seven specialized workspaces with role-based access control, SSO security, and full audit accountability.",
 };
 
 export default function AboutPage() {
@@ -17,7 +17,7 @@ export default function AboutPage() {
       <LandingPageBanner
         eyebrow="Organizational Governance"
         breadcrumb="About"
-        title="About the ITAM Platform"
+        title="About the Assetra Platform"
         description="Designed to bring structured operational accountability, separation of duties, and transparent audit oversight across enterprise hardware and software resources."
         secondaryHref="/features"
         secondaryLabel="Browse Core Features"
