@@ -563,8 +563,12 @@ export async function PATCH(request: NextRequest) {
     typeof body.lastName === "string" ? body.lastName.trim() : "";
   const email = typeof body.email === "string" ? body.email.trim() : "";
   const phone = typeof body.phone === "string" ? body.phone.trim() : undefined;
-  const employeeCode =
-    typeof body.employeeCode === "string" ? body.employeeCode.trim() : undefined;
+  if (body.employeeCode !== undefined) {
+    return NextResponse.json(
+      { detail: "Employee ID is system-generated and cannot be modified." },
+      { status: 400 },
+    );
+  }
 
   if (!firstName || !lastName) {
     return NextResponse.json(
@@ -581,12 +585,6 @@ export async function PATCH(request: NextRequest) {
   if (phone && phone.length > 40) {
     return NextResponse.json(
       { detail: "Phone number must be 40 characters or fewer." },
-      { status: 400 },
-    );
-  }
-  if (employeeCode && employeeCode.length > 30) {
-    return NextResponse.json(
-      { detail: "Employee ID must be 30 characters or fewer." },
       { status: 400 },
     );
   }
@@ -702,8 +700,6 @@ export async function PATCH(request: NextRequest) {
         fullName,
         email,
         phone: phone !== undefined ? phone : currentProfile.phone ?? "",
-        employeeCode:
-          employeeCode && employeeCode.length > 0 ? employeeCode : undefined,
       }),
       cache: "no-store",
       signal: AbortSignal.timeout(6000),

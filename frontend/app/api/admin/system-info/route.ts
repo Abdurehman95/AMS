@@ -210,7 +210,7 @@ export async function GET(request: NextRequest) {
   ]);
 
   const payload: SystemInformationPayload = {
-    applicationName: "Asset-ERP Web Platform",
+    applicationName: "Assetra Web Platform",
     frontendVersion: packageJson.version,
     keycloakRealm: env.keycloakRealm,
     checkedAt: new Date().toISOString(),

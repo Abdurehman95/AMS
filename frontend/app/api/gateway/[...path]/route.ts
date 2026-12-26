@@ -223,7 +223,7 @@ async function handleGatewayProxy(
     return buildProblemResponse({
       status: 503,
       title: "Service unavailable",
-      detail: "Unable to communicate with the Asset-ERP API Gateway.",
+      detail: "Unable to communicate with the Assetra API Gateway.",
       errorCode: "SERVICE_UNAVAILABLE",
       instance: targetPath,
     });
