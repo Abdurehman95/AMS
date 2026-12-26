@@ -15,7 +15,7 @@ export default async function AdminRoleAssignmentsPage({
       <PageHeader
         title="User Role Assignments"
         badge="SYSTEM_ADMIN"
-        description="Assign roles across the seven Asset-ERP actor categories, preview permission grants, refresh OIDC claims, and inspect audit trails."
+        description="Assign roles across the seven Assetra actor categories, preview permission grants, refresh OIDC claims, and inspect audit trails."
       />
       <RoleAssignmentsWorkspace
         initialUserId={params.userId ?? ""}

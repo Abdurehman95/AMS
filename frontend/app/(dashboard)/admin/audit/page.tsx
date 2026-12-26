@@ -10,7 +10,7 @@ export default async function AdminAuditPage() {
       <PageHeader
         title="System Audit Oversight"
         badge="SYSTEM_ADMIN"
-        description="Inspect cross-service immutable audit logs and user activity trails across Asset-ERP."
+        description="Inspect cross-service immutable audit logs and user activity trails across Assetra."
       />
       <AuditOversightExplorer />
     </PageContainer>
