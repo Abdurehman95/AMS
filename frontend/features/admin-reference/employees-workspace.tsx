@@ -1,21 +1,20 @@
 "use client";
 
 import { useMemo, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Ban,
   CheckCircle2,
   Edit3,
   Eye,
-  Plus,
-  UserPlus,
+  UserCog,
   Users,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -32,7 +31,6 @@ import { useAuth } from "@/features/authentication/hooks/use-auth";
 import { hasUserPermission } from "@/features/authentication/utils/roles";
 import { resolveErrorMessage } from "@/features/dashboards/shared/format-error";
 import { assetServiceClient } from "@/services/asset-service";
-import type { KeycloakActorUser } from "@/services/keycloak-admin/client";
 import {
   DataTable,
   type DataTableColumn,
@@ -78,13 +76,11 @@ export function EmployeesWorkspace() {
 
   const [selectedEmployeeId, setSelectedEmployeeId] = useState<number | null>(null);
   const [editingEmployee, setEditingEmployee] = useState<Employee | null>(null);
-  const [employeeCode, setEmployeeCode] = useState("");
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [jobTitle, setJobTitle] = useState("");
   const [departmentId, setDepartmentId] = useState<string>("NONE");
-  const [keycloakUserId, setKeycloakUserId] = useState("");
   const [saving, setSaving] = useState(false);
 
   const departmentsQuery = useDepartmentsQuery({ page: 0, size: 100 });
@@ -105,94 +101,37 @@ export function EmployeesWorkspace() {
   });
 
   const assignmentsQuery = useAssignmentsQuery({ page: 0, size: 100 });
-  const keycloakUsersQuery = useQuery({
-    queryKey: ["admin", "keycloak", "users"],
-    queryFn: async () => {
-      try {
-        const res = await fetch("/api/admin/keycloak/users", {
-          cache: "no-store",
-        });
-        if (!res.ok) return [];
-        const body = (await res.json()) as { users?: KeycloakActorUser[] };
-        return body.users ?? [];
-      } catch {
-        return [];
-      }
-    },
-  });
-
-  const userById = useMemo(
-    () =>
-      new Map((keycloakUsersQuery.data ?? []).map((u) => [u.id, u] as const)),
-    [keycloakUsersQuery.data],
-  );
 
   const resetForm = () => {
     setEditingEmployee(null);
-    setEmployeeCode("");
     setFullName("");
     setEmail("");
     setPhone("");
     setJobTitle("");
     setDepartmentId("NONE");
-    setKeycloakUserId("");
-  };
-
-  const prefillFromMyAccount = () => {
-    if (!user) return;
-    if (!editingEmployee && !employeeCode.trim()) {
-      const base = (user.username ?? "ADMIN")
-        .replace(/[^a-zA-Z0-9]/g, "")
-        .toUpperCase()
-        .slice(0, 8);
-      setEmployeeCode(`EMP-${base || "001"}`);
-    }
-    setFullName(user.name ?? user.username ?? "");
-    setEmail(user.email ?? "");
-    setKeycloakUserId(user.id);
-    if (!jobTitle.trim()) {
-      setJobTitle(user.roles.includes("SYSTEM_ADMIN") ? "System Administrator" : "Staff");
-    }
   };
 
   const handleSave = async (event: FormEvent) => {
     event.preventDefault();
+    if (!editingEmployee) return;
     setErrorMsg(null);
     setSaving(true);
     try {
       const parsedDeptId =
         departmentId !== "NONE" ? Number(departmentId) : undefined;
-      if (editingEmployee) {
-        await assetServiceClient.updateEmployee(editingEmployee.id, {
-          fullName: fullName.trim(),
-          email: email.trim() || undefined,
-          phone: phone.trim() || undefined,
-          jobTitle: jobTitle.trim() || undefined,
-          departmentId: parsedDeptId,
-          keycloakUserId: keycloakUserId.trim() || undefined,
-        });
-        notify({
-          tone: "success",
-          title: "Employee updated",
-          description: `${editingEmployee.employeeCode} updated successfully.`,
-        });
-      } else {
-        const normalizedCode = employeeCode.trim().toUpperCase();
-        await assetServiceClient.createEmployee({
-          employeeCode: normalizedCode,
-          fullName: fullName.trim(),
-          email: email.trim() || undefined,
-          phone: phone.trim() || undefined,
-          jobTitle: jobTitle.trim() || undefined,
-          departmentId: parsedDeptId,
-          keycloakUserId: keycloakUserId.trim() || undefined,
-        });
-        notify({
-          tone: "success",
-          title: "Employee registered",
-          description: `${normalizedCode} added to organization directory.`,
-        });
-      }
+      await assetServiceClient.updateEmployee(editingEmployee.id, {
+        fullName: fullName.trim(),
+        email: email.trim() || undefined,
+        phone: phone.trim() || undefined,
+        jobTitle: jobTitle.trim() || undefined,
+        departmentId: parsedDeptId,
+        keycloakUserId: editingEmployee.keycloakUserId ?? undefined,
+      });
+      notify({
+        tone: "success",
+        title: "Employee updated",
+        description: `${editingEmployee.employeeCode} updated successfully.`,
+      });
       resetForm();
       await queryClient.invalidateQueries({ queryKey: ["dashboard", "employees"] });
       if (selectedEmployeeId) {
@@ -310,24 +249,6 @@ export function EmployeesWorkspace() {
       ),
     },
     {
-      key: "account",
-      header: "System Account",
-      cell: (row) => {
-        if (!row.keycloakUserId) {
-          return (
-            <span className="text-xs text-muted-foreground">Not linked</span>
-          );
-        }
-        const linkedUser = userById.get(row.keycloakUserId);
-        return (
-          <StatusBadge
-            label={linkedUser ? `@${linkedUser.username}` : "Linked"}
-            tone="info"
-          />
-        );
-      },
-    },
-    {
       key: "status",
       header: "Status",
       cell: (row) => (
@@ -358,7 +279,6 @@ export function EmployeesWorkspace() {
               variant="outline"
               onClick={() => {
                 setEditingEmployee(row);
-                setEmployeeCode(row.employeeCode);
                 setFullName(row.fullName);
                 setEmail(row.email ?? "");
                 setPhone(row.phone ?? "");
@@ -366,7 +286,6 @@ export function EmployeesWorkspace() {
                 setDepartmentId(
                   row.departmentId ? String(row.departmentId) : "NONE",
                 );
-                setKeycloakUserId(row.keycloakUserId ?? "");
               }}
             >
               <Edit3 className="size-3" aria-hidden="true" />
@@ -421,48 +340,18 @@ export function EmployeesWorkspace() {
         />
       ) : null}
 
-      {canManage ? (
-        <Card>
+      {canManage && editingEmployee ? (
+        <Card className="border-primary/40">
           <CardHeader className="gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <CardTitle className="flex items-center gap-2 text-base">
-                <UserPlus className="size-4 text-primary" aria-hidden="true" />
-                <span>
-                  {editingEmployee
-                    ? `Edit Employee (${editingEmployee.employeeCode})`
-                    : "Register Employee"}
-                </span>
+                <Edit3 className="size-4 text-primary" aria-hidden="true" />
+                <span>Edit Employee ({editingEmployee.employeeCode})</span>
               </CardTitle>
-              <CardDescription>
-                {editingEmployee
-                  ? `Update employee details for ${editingEmployee.employeeCode}.`
-                  : "Register staff members, link departments, and optionally attach Keycloak subject IDs."}
-              </CardDescription>
             </div>
-            {!editingEmployee && user ? (
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={prefillFromMyAccount}
-              >
-                Fill from My Keycloak Account
-              </Button>
-            ) : null}
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSave} className="grid gap-3 md:grid-cols-3">
-              <FormField htmlFor="emp-code" label="Employee Code" required>
-                <Input
-                  id="emp-code"
-                  value={employeeCode}
-                  onChange={(e) => setEmployeeCode(e.target.value)}
-                  disabled={Boolean(editingEmployee)}
-                  maxLength={30}
-                  placeholder="EMP-001"
-                  required
-                />
-              </FormField>
               <FormField htmlFor="emp-name" label="Full Name" required>
                 <Input
                   id="emp-name"
@@ -519,51 +408,13 @@ export function EmployeesWorkspace() {
                   placeholder="Department Custodian"
                 />
               </FormField>
-              <FormField
-                htmlFor="emp-keycloak"
-                label="Linked User Account (Optional)"
-              >
-                <Select
-                  value={keycloakUserId || "NONE"}
-                  onValueChange={(val) =>
-                    val && setKeycloakUserId(val === "NONE" ? "" : val)
-                  }
-                >
-                  <SelectTrigger id="emp-keycloak">
-                    <SelectValue placeholder="Not linked (optional)" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="NONE">Not linked</SelectItem>
-                    {(keycloakUsersQuery.data ?? []).map((u) => {
-                      const displayName = [u.firstName, u.lastName]
-                        .filter(Boolean)
-                        .join(" ");
-                      return (
-                        <SelectItem key={u.id} value={u.id}>
-                          @{u.username}
-                          {displayName ? ` — ${displayName}` : ""}
-                        </SelectItem>
-                      );
-                    })}
-                  </SelectContent>
-                </Select>
-              </FormField>
-              <div className="flex flex-wrap items-end gap-2 md:col-span-2">
+              <div className="flex flex-wrap items-end gap-2">
                 <Button type="submit" disabled={saving}>
-                  <Plus className="size-4" aria-hidden="true" />
-                  <span>
-                    {saving
-                      ? "Saving..."
-                      : editingEmployee
-                        ? "Update Employee"
-                        : "Register Employee"}
-                  </span>
+                  <span>{saving ? "Saving..." : "Update Employee"}</span>
                 </Button>
-                {editingEmployee ? (
-                  <Button type="button" variant="outline" onClick={resetForm}>
-                    Cancel Edit
-                  </Button>
-                ) : null}
+                <Button type="button" variant="outline" onClick={resetForm}>
+                  Cancel Edit
+                </Button>
               </div>
             </form>
           </CardContent>
@@ -579,12 +430,18 @@ export function EmployeesWorkspace() {
                 Employees Directory ({employeesQuery.data?.totalElements ?? 0})
               </span>
             </CardTitle>
-            <CardDescription>
-              Registered employee records, department associations, and Keycloak account links.
-            </CardDescription>
           </div>
 
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {canManage ? (
+              <Link
+                href="/admin/users"
+                className="inline-flex h-8 items-center gap-1.5 rounded-[20px] border border-border bg-background px-3 text-xs font-medium text-foreground transition-colors hover:bg-muted"
+              >
+                <UserCog className="size-3.5 text-primary" aria-hidden="true" />
+                <span>Add via User Accounts</span>
+              </Link>
+            ) : null}
             <Select
               value={statusFilter}
               onValueChange={(val) => {
@@ -648,7 +505,7 @@ export function EmployeesWorkspace() {
             }
             onRetry={() => void employeesQuery.refetch()}
             emptyTitle="No employees registered yet"
-            emptyDescription="Use the registration form above (or 'Fill from My Keycloak Account') to add your first employee."
+            emptyDescription="Employees are created automatically from User Accounts."
           />
 
           <Pagination
@@ -670,9 +527,6 @@ export function EmployeesWorkspace() {
             <CardTitle className="text-base">
               Employee Details (#{selectedEmployeeId})
             </CardTitle>
-            <CardDescription>
-              Authoritative staff profile for employee #{selectedEmployeeId}.
-            </CardDescription>
           </CardHeader>
           <CardContent>
             {employeeDetailQuery.isLoading ? (
@@ -706,7 +560,7 @@ export function EmployeesWorkspace() {
                   </p>
                 </div>
                 <div className="rounded-lg border p-3">
-                  <p className="text-muted-foreground">Account Link &amp; Status</p>
+                  <p className="text-muted-foreground">Status</p>
                   <div className="mt-1 flex items-center gap-2">
                     <StatusBadge
                       label={
@@ -720,10 +574,6 @@ export function EmployeesWorkspace() {
                       v{employeeDetailQuery.data.version}
                     </span>
                   </div>
-                  <p className="mt-1 break-all font-mono text-[11px] text-muted-foreground">
-                    {employeeDetailQuery.data.keycloakUserId ??
-                      "No Keycloak link"}
-                  </p>
                 </div>
               </div>
             ) : (
@@ -742,9 +592,6 @@ export function EmployeesWorkspace() {
             <CardTitle className="text-base">
               Observed Custody Subjects ({observedCustodians.length})
             </CardTitle>
-            <CardDescription>
-              Keycloak subjects currently holding department asset assignments.
-            </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-2 sm:grid-cols-2">
             {observedCustodians.map((item) => (

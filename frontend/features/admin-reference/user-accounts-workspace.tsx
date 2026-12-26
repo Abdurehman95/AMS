@@ -20,7 +20,6 @@ import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -112,6 +111,7 @@ export function UserAccountsWorkspace() {
   const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [createEnabled, setCreateEnabled] = useState(true);
   const [initialRoles, setInitialRoles] = useState<ApplicationRole[]>([
     "DEPARTMENT_CUSTODIAN",
   ]);
@@ -123,6 +123,7 @@ export function UserAccountsWorkspace() {
   const [editFirstName, setEditFirstName] = useState("");
   const [editLastName, setEditLastName] = useState("");
   const [editEmail, setEditEmail] = useState("");
+  const [editEnabled, setEditEnabled] = useState(true);
   const [editRoles, setEditRoles] = useState<ApplicationRole[]>([]);
   const [editDepartmentId, setEditDepartmentId] = useState<string>("NONE");
   const [editReason, setEditReason] = useState("");
@@ -201,12 +202,6 @@ export function UserAccountsWorkspace() {
       );
     });
   }, [departmentFilter, mergedUsers, roleFilter, search]);
-
-  const filteredCustodianCount = useMemo(
-    () =>
-      filteredUsers.filter((u) => u.roles.includes("DEPARTMENT_CUSTODIAN")).length,
-    [filteredUsers],
-  );
 
   const paginatedUsers = useMemo(
     () => paginateClientItems(filteredUsers, page, pageSize),
@@ -295,7 +290,7 @@ export function UserAccountsWorkspace() {
           lastName: lastName.trim() || undefined,
           email: email.trim() || undefined,
           password,
-          enabled: true,
+          enabled: createEnabled,
           roles: initialRoles,
         }),
       });
@@ -318,7 +313,7 @@ export function UserAccountsWorkspace() {
               body.user.username,
             ),
             email: email.trim() || undefined,
-            enabled: true,
+            enabled: createEnabled,
             roleNames: initialRoles,
             reason: "Initial account provisioning",
           });
@@ -326,7 +321,7 @@ export function UserAccountsWorkspace() {
           await invalidateUserAndOrgQueries();
           const assocMsg = resolveErrorMessage(assocErr);
           throw new Error(
-            `Account @${body.user.username} was created in Keycloak, but department association failed (${assocMsg}). Click Edit in the table below to finish associating the department.`,
+            `Account @${body.user.username} was created in Keycloak, but department/employee association failed (${assocMsg}). Click Edit in the table below to finish saving.`,
           );
         }
       }
@@ -336,6 +331,7 @@ export function UserAccountsWorkspace() {
       setLastName("");
       setEmail("");
       setPassword("");
+      setCreateEnabled(true);
       setCreateDepartmentId("");
       notify({
         tone: "success",
@@ -362,6 +358,7 @@ export function UserAccountsWorkspace() {
     setEditFirstName(row.firstName ?? "");
     setEditLastName(row.lastName ?? "");
     setEditEmail(row.email ?? "");
+    setEditEnabled(row.enabled);
     setEditRoles(
       row.roles.filter((r): r is ApplicationRole =>
         (APPLICATION_ROLES as readonly string[]).includes(r),
@@ -415,6 +412,7 @@ export function UserAccountsWorkspace() {
             firstName: editFirstName.trim(),
             lastName: editLastName.trim(),
             email: editEmail.trim(),
+            enabled: editEnabled,
           }),
         },
       );
@@ -455,7 +453,7 @@ export function UserAccountsWorkspace() {
           editingUser.username,
         ),
         email: editEmail.trim() || undefined,
-        enabled: editingUser.enabled,
+        enabled: editEnabled,
         roleNames: editRoles,
         reason:
           editReason.trim() ||
@@ -526,7 +524,7 @@ export function UserAccountsWorkspace() {
       notify({
         tone: "success",
         title: `@${target.username} ${nextEnabled ? "enabled" : "disabled"}`,
-        description: "Keycloak and Asset-ERP account status updated.",
+        description: "Keycloak and Assetra account status updated.",
       });
       await invalidateUserAndOrgQueries();
     } catch (err) {
@@ -708,9 +706,6 @@ export function UserAccountsWorkspace() {
             <ShieldCheck className="size-4 text-primary" aria-hidden="true" />
             <span>Authenticated Session Identity</span>
           </CardTitle>
-          <CardDescription>
-            Live identity claims extracted securely via Auth.js OIDC session (passwords and tokens are never exposed).
-          </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-3 text-xs sm:grid-cols-2 lg:grid-cols-4">
           <div className="rounded-lg border p-3">
@@ -748,12 +743,22 @@ export function UserAccountsWorkspace() {
             <Plus className="size-4 text-primary" aria-hidden="true" />
             <span>Provision Actor Account (`asset-erp` Realm)</span>
           </CardTitle>
-          <CardDescription>
-            Create a Keycloak user account for any operational actor, assign initial roles, and associate an active department (required when `DEPARTMENT_CUSTODIAN` is selected).
-          </CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleCreateUser} className="grid gap-3 md:grid-cols-3">
+            <FormField
+              htmlFor="ua-emp-code"
+              label="Employee ID (System Generated)"
+            >
+              <Input
+                id="ua-emp-code"
+                value="Auto-generated (EMP-XXXX)"
+                readOnly
+                disabled
+                aria-readonly="true"
+                className="bg-muted font-mono text-muted-foreground"
+              />
+            </FormField>
             <FormField htmlFor="ua-username" label="Username" required>
               <Input
                 id="ua-username"
@@ -798,9 +803,26 @@ export function UserAccountsWorkspace() {
                 placeholder="Last name"
               />
             </FormField>
+            <FormField htmlFor="ua-status" label="Status">
+              <Select
+                value={createEnabled ? "ENABLED" : "DISABLED"}
+                onValueChange={(val) =>
+                  val && setCreateEnabled(val === "ENABLED")
+                }
+              >
+                <SelectTrigger id="ua-status">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ENABLED">ENABLED</SelectItem>
+                  <SelectItem value="DISABLED">DISABLED</SelectItem>
+                </SelectContent>
+              </Select>
+            </FormField>
             <FormField
               htmlFor="ua-department"
               label="Department"
+              className="md:col-span-2"
               required={createRequiresDepartment}
               helperText={
                 createRequiresDepartment
@@ -895,9 +917,6 @@ export function UserAccountsWorkspace() {
                   Edit User Account · @{editingUser.username}
                 </span>
               </CardTitle>
-              <CardDescription>
-                Update account details, roles, and department association. Changing department preserves all historical asset assignments without transferring existing assets.
-              </CardDescription>
             </div>
             <Button
               type="button"
@@ -919,6 +938,19 @@ export function UserAccountsWorkspace() {
             ) : null}
 
             <form onSubmit={handleSaveEdit} className="grid gap-3 md:grid-cols-3">
+              <FormField
+                htmlFor="edit-ua-emp-code"
+                label="Employee ID (System Generated)"
+              >
+                <Input
+                  id="edit-ua-emp-code"
+                  value={editingUser.employeeCode ?? "Auto-generated on save"}
+                  readOnly
+                  disabled
+                  aria-readonly="true"
+                  className="bg-muted font-mono text-muted-foreground"
+                />
+              </FormField>
               <FormField htmlFor="edit-ua-first" label="First Name">
                 <Input
                   id="edit-ua-first"
@@ -940,6 +972,22 @@ export function UserAccountsWorkspace() {
                   value={editEmail}
                   onChange={(e) => setEditEmail(e.target.value)}
                 />
+              </FormField>
+              <FormField htmlFor="edit-ua-status" label="Status">
+                <Select
+                  value={editEnabled ? "ENABLED" : "DISABLED"}
+                  onValueChange={(val) =>
+                    val && setEditEnabled(val === "ENABLED")
+                  }
+                >
+                  <SelectTrigger id="edit-ua-status">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="ENABLED">ENABLED</SelectItem>
+                    <SelectItem value="DISABLED">DISABLED</SelectItem>
+                  </SelectContent>
+                </Select>
               </FormField>
               <FormField
                 htmlFor="edit-ua-dept"
@@ -982,7 +1030,7 @@ export function UserAccountsWorkspace() {
               <FormField
                 htmlFor="edit-ua-reason"
                 label="Change Reason"
-                className="md:col-span-2"
+                className="md:col-span-3"
               >
                 <Input
                   id="edit-ua-reason"
@@ -1043,9 +1091,6 @@ export function UserAccountsWorkspace() {
                 <UserCog className="size-4 text-primary" aria-hidden="true" />
                 <span>Keycloak User Accounts ({filteredUsers.length})</span>
               </CardTitle>
-              <CardDescription>
-                Human actor accounts in realm `asset-erp` with department associations, role mappings, and status controls. Custodians in current view: {filteredCustodianCount}.
-              </CardDescription>
             </div>
           </div>
 

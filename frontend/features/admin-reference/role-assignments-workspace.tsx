@@ -681,9 +681,6 @@ export function RoleAssignmentsWorkspace({
               <KeyRound className="size-4 text-primary" aria-hidden="true" />
               <span>Your Effective Authorization Claims</span>
             </CardTitle>
-            <CardDescription>
-              Authoritative roles decoded from your Keycloak token (`realm_access.roles`) and backend permission store.
-            </CardDescription>
           </div>
           <Button
             type="button"
@@ -696,13 +693,13 @@ export function RoleAssignmentsWorkspace({
               className={`size-3.5 ${refreshingSession ? "animate-spin" : ""}`}
               aria-hidden="true"
             />
-            <span>Refresh Session Claims</span>
+            <span>Refresh Session</span>
           </Button>
         </CardHeader>
         <CardContent className="space-y-4 text-xs">
           <div>
             <p className="mb-1.5 font-medium text-foreground">
-              Assigned Asset-ERP Roles ({myAssignedRoleNames.length})
+              Assigned Assetra Roles ({myAssignedRoleNames.length})
             </p>
             <div className="flex flex-wrap gap-1.5">
               {myAssignedRoleNames.map((r) => (
