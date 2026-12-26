@@ -61,6 +61,9 @@ public class AssetAssignment extends AuditableEntity {
     @Column(name = "end_reason")
     private String endReason;
 
+    @Column(name = "transfer_request_id")
+    private Long transferRequestId;
+
     @Version
     @Column(name = "version", nullable = false)
     private long version;
@@ -94,6 +97,16 @@ public class AssetAssignment extends AuditableEntity {
         this.status = AssignmentStatus.ENDED;
         this.endedAt = Instant.now();
         this.endReason = reason != null ? reason.trim() : null;
+    }
+
+    public void cancel(String reason) {
+        this.status = AssignmentStatus.CANCELLED;
+        this.endedAt = Instant.now();
+        this.endReason = reason != null ? reason.trim() : null;
+    }
+
+    public void linkTransferRequest(Long transferRequestId) {
+        this.transferRequestId = transferRequestId;
     }
 
     public Long getId() {
@@ -138,6 +151,10 @@ public class AssetAssignment extends AuditableEntity {
 
     public String getEndReason() {
         return endReason;
+    }
+
+    public Long getTransferRequestId() {
+        return transferRequestId;
     }
 
     public long getVersion() {

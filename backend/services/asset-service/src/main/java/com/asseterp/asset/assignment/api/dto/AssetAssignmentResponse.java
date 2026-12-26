@@ -18,7 +18,8 @@ public record AssetAssignmentResponse(
         Instant assignedAt,
         Instant confirmedAt,
         Instant endedAt,
-        String endReason
+        String endReason,
+        Long transferRequestId
 ) {
     public static AssetAssignmentResponse from(AssetAssignment assignment) {
         return new AssetAssignmentResponse(
@@ -35,7 +36,8 @@ public record AssetAssignmentResponse(
                 assignment.getAssignedAt(),
                 assignment.getConfirmedAt(),
                 assignment.getEndedAt(),
-                assignment.getEndReason());
+                assignment.getEndReason(),
+                assignment.getTransferRequestId());
     }
 }
 
