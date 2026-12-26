@@ -15,10 +15,6 @@ export interface HardwareModel {
   categoryCode: string;
   categoryName: string;
   productNumber: string | null;
-  defaultProcessor: string | null;
-  defaultRamSpec: string | null;
-  defaultStorageSpec: string | null;
-  defaultOperatingSystem: string | null;
   defaultWarrantyMonths: number | null;
   description: string | null;
   active: boolean;
@@ -33,10 +29,6 @@ export interface CreateHardwareModelPayload {
   manufacturer: string;
   categoryId: number;
   productNumber?: string;
-  defaultProcessor?: string;
-  defaultRamSpec?: string;
-  defaultStorageSpec?: string;
-  defaultOperatingSystem?: string;
   defaultWarrantyMonths?: number;
   description?: string;
 }
@@ -46,10 +38,6 @@ export interface UpdateHardwareModelPayload {
   manufacturer?: string;
   categoryId?: number;
   productNumber?: string;
-  defaultProcessor?: string;
-  defaultRamSpec?: string;
-  defaultStorageSpec?: string;
-  defaultOperatingSystem?: string;
   defaultWarrantyMonths?: number;
   description?: string;
 }
@@ -142,7 +130,6 @@ export interface InventoryItem {
 }
 
 export interface CreateInventoryItemPayload {
-  sku: string;
   name: string;
   itemType: InventoryItemType;
   categoryId?: number;
@@ -301,6 +288,7 @@ export interface KitIssueLine {
 
 export interface OnboardingKitIssue {
   id: number;
+  issueReference: string;
   kitId: number;
   kitNameSnapshot: string;
   employeeSubjectId: string;
@@ -366,6 +354,88 @@ export interface OffboardingChecklist {
   resolvedItems: number;
   outstandingItems: number;
   items: OffboardingChecklistItem[];
+  deactivationTaskId?: number | null;
+  deactivationTaskReference?: string | null;
+  deactivationTaskStatus?: DeactivationTaskStatus | null;
+  deactivationCompletedBy?: string | null;
+  deactivationCompletedAt?: string | null;
+}
+
+export type DeactivationTaskStatus =
+  | "PENDING_DEACTIVATION"
+  | "COMPLETED"
+  | "FAILED";
+
+export type DeactivationAttemptOutcome =
+  | "STARTED"
+  | "COMPLETED"
+  | "ALREADY_DISABLED"
+  | "FAILED";
+
+export interface OffboardingDeactivationTask {
+  id: number;
+  taskReference: string;
+  offboardingChecklistId: number;
+  checklistReference: string;
+  employeeId: number | null;
+  employeeCode: string | null;
+  employeeName: string | null;
+  departmentId: number | null;
+  departmentCode: string | null;
+  departmentName: string | null;
+  keycloakUserId: string;
+  username: string | null;
+  email: string | null;
+  checklistClosedAt: string;
+  checklistClosedBySubjectId: string;
+  status: DeactivationTaskStatus;
+  inProgress: boolean;
+  alreadyDisabled: boolean;
+  attemptCount: number;
+  completedAt: string | null;
+  completedBySubjectId: string | null;
+  lastAttemptAt: string | null;
+  lastAttemptBySubjectId: string | null;
+  failureReason: string | null;
+  createdAt: string;
+  version: number;
+}
+
+export interface OffboardingDeactivationAttempt {
+  id: number;
+  taskId: number;
+  attemptNumber: number;
+  attemptedBySubjectId: string;
+  outcome: DeactivationAttemptOutcome;
+  errorMessage: string | null;
+  startedAt: string;
+  finishedAt: string | null;
+}
+
+export interface OffboardingDeactivationTaskDetail {
+  task: OffboardingDeactivationTask;
+  checklist: OffboardingChecklist;
+  attempts: OffboardingDeactivationAttempt[];
+}
+
+export interface OffboardingDeactivationSummary {
+  pendingCount: number;
+  completedCount: number;
+  failedCount: number;
+  unreadNotificationCount: number;
+}
+
+export interface AdminNotification {
+  id: number;
+  recipientRole: string;
+  notificationType: string;
+  taskId: number | null;
+  title: string;
+  message: string;
+  linkHref: string | null;
+  readAt: string | null;
+  readBySubjectId: string | null;
+  createdAt: string;
 }
 
 export interface InitiateOffboardingPayload {

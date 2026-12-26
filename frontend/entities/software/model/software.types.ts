@@ -100,7 +100,6 @@ export interface SoftwareLicense {
 }
 
 export interface CreateSoftwareLicensePayload {
-  licenseCode: string;
   softwareProductId: number;
   licenseName: string;
   vendor?: string;

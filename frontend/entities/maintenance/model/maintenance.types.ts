@@ -1,5 +1,10 @@
 export type MaintenancePriority = "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
 
+export type RepairClassification =
+  | "ROUTINE_REPAIR"
+  | "MINOR_REPLACEMENT"
+  | "MAJOR_REPLACEMENT";
+
 export type MaintenanceStatus =
   | "REQUESTED"
   | "ASSIGNED"
@@ -101,6 +106,10 @@ export interface MaintenanceDiagnosis {
   rootCause: string | null;
   recommendedAction: string | null;
   majorRepairRequired: boolean;
+  repairClassification?: RepairClassification;
+  replacementDetails?: string | null;
+  requiredParts?: string | null;
+  estimatedCost?: number | null;
   diagnosedAt: string;
 }
 
@@ -147,6 +156,10 @@ export interface RecordDiagnosisPayload {
   rootCause?: string;
   recommendedAction?: string;
   majorRepairRequired: boolean;
+  repairClassification?: RepairClassification;
+  replacementDetails?: string;
+  requiredParts?: string;
+  estimatedCost?: number;
 }
 
 export interface RecordWorkPayload {
