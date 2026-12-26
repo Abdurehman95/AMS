@@ -30,7 +30,7 @@ public class Asset extends AuditableEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "asset_tag", nullable = false, unique = true, length = 60)
+    @Column(name = "asset_tag", nullable = false, unique = true, length = 60, updatable = false)
     private String assetTag;
 
     @Column(name = "name", nullable = false, length = 180)
@@ -79,8 +79,14 @@ public class Asset extends AuditableEntity {
     @Column(name = "notes")
     private String notes;
 
+    @Column(name = "warranty_start_date")
+    private LocalDate warrantyStartDate;
+
     @Column(name = "warranty_expiry_date")
     private LocalDate warrantyExpiryDate;
+
+    @Column(name = "other_specs")
+    private String otherSpecs;
 
     @Column(name = "processor", length = 150)
     private String processor;
@@ -384,6 +390,19 @@ public class Asset extends AuditableEntity {
 
     public void setHardwareModel(HardwareModel hardwareModel) {
         this.hardwareModel = hardwareModel;
+    }
+
+    public void setDeviceExtendedSpecs(LocalDate warrantyStartDate, String otherSpecs) {
+        this.warrantyStartDate = warrantyStartDate;
+        this.otherSpecs = (otherSpecs == null || otherSpecs.isBlank()) ? null : otherSpecs.trim();
+    }
+
+    public LocalDate getWarrantyStartDate() {
+        return warrantyStartDate;
+    }
+
+    public String getOtherSpecs() {
+        return otherSpecs;
     }
 
     public void applyStructuredLocation(Location location) {

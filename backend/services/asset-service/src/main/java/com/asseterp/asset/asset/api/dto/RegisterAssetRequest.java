@@ -1,6 +1,7 @@
 package com.asseterp.asset.asset.api.dto;
 
 import com.asseterp.asset.asset.domain.AssetCondition;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -9,9 +10,9 @@ import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
+@JsonIgnoreProperties(ignoreUnknown = false)
 public record RegisterAssetRequest(
         @NotNull Long receivedItemId,
-        @NotBlank @Size(max = 60) String assetTag,
         @NotBlank @Size(max = 180) String name,
         @Size(max = 2000) String description,
         @NotNull Long categoryId,
@@ -24,11 +25,13 @@ public record RegisterAssetRequest(
         AssetCondition initialCondition,
         @Size(max = 180) String location,
         @Size(max = 2000) String notes,
+        LocalDate warrantyStartDate,
         LocalDate warrantyExpiryDate,
         @Size(max = 150) String processor,
         @Size(max = 80) String ramSpec,
         @Size(max = 120) String storageSpec,
         @Size(max = 120) String operatingSystem,
+        @Size(max = 2000) String otherSpecs,
         @Size(max = 60) String ipAddress,
         @Size(max = 60) String macAddress,
         @Size(max = 120) String hostname,
@@ -37,7 +40,6 @@ public record RegisterAssetRequest(
 ) {
     public RegisterAssetRequest(
             Long receivedItemId,
-            String assetTag,
             String name,
             String description,
             Long categoryId,
@@ -50,14 +52,13 @@ public record RegisterAssetRequest(
             AssetCondition initialCondition,
             String location,
             String notes) {
-        this(receivedItemId, assetTag, name, description, categoryId, serialNumber, model, manufacturer,
+        this(receivedItemId, name, description, categoryId, serialNumber, model, manufacturer,
                 acquisitionDate, acquisitionCost, currencyCode, initialCondition, location, notes,
-                null, null, null, null, null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null, null, null, null, null);
     }
 
     public RegisterAssetRequest(
             Long receivedItemId,
-            String assetTag,
             String name,
             String description,
             Long categoryId,
@@ -77,10 +78,12 @@ public record RegisterAssetRequest(
             String operatingSystem,
             String ipAddress,
             String macAddress,
-            String hostname) {
-        this(receivedItemId, assetTag, name, description, categoryId, serialNumber, model, manufacturer,
+            String hostname,
+            Long hardwareModelId,
+            Long locationId) {
+        this(receivedItemId, name, description, categoryId, serialNumber, model, manufacturer,
                 acquisitionDate, acquisitionCost, currencyCode, initialCondition, location, notes,
-                warrantyExpiryDate, processor, ramSpec, storageSpec, operatingSystem, ipAddress, macAddress, hostname,
-                null, null);
+                null, warrantyExpiryDate, processor, ramSpec, storageSpec, operatingSystem, null,
+                ipAddress, macAddress, hostname, hardwareModelId, locationId);
     }
 }
