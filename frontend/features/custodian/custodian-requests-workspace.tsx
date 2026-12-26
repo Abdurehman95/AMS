@@ -49,7 +49,6 @@ import {
 } from "@/shared/components/data-display/data-table";
 import { FeedbackBanner } from "@/shared/components/feedback/feedback-banner";
 import { FormField } from "@/shared/components/forms/form-field";
-import { SubjectIdInput } from "@/shared/components/forms/subject-id-input";
 import {
   Pagination,
   paginateClientItems,
@@ -59,6 +58,7 @@ import { ConfirmationDialog } from "@/shared/components/overlays/confirmation-di
 import { WorkflowStatusBadge } from "@/shared/components/workflow/status-helpers";
 import {
   useAssetsQuery,
+  useDepartmentCustodiansQuery,
   useDepartmentsQuery,
   useMaintenanceRequestsQuery,
   useMyPendingAssignmentsQuery,
@@ -120,7 +120,6 @@ export function CustodianRequestsWorkspace({
     string | null
   >(null);
   const [priority, setPriority] = useState<MaintenancePriority>("MEDIUM");
-  const [majorMaintenance, setMajorMaintenance] = useState(false);
   const [problemDescription, setProblemDescription] = useState("");
   const [creatingIssue, setCreatingIssue] = useState(false);
   const [selectedRequestId, setSelectedRequestId] = useState<number | null>(
@@ -161,6 +160,18 @@ export function CustodianRequestsWorkspace({
     page: 0,
     size: 100,
   });
+  const toDeptCustodiansQuery = useDepartmentCustodiansQuery(
+    toDepartmentId ? Number(toDepartmentId) : null,
+    true,
+    Boolean(toDepartmentId),
+  );
+  const toDeptCustodians = useMemo(
+    () =>
+      (toDeptCustodiansQuery.data ?? []).filter(
+        (c) => c.active && c.keycloakUserId !== user?.id,
+      ),
+    [toDeptCustodiansQuery.data, user?.id],
+  );
   const maintenanceQuery = useMaintenanceRequestsQuery({ page: 0, size: 50 });
   const transfersQuery = useTransfersQuery({
     page: transferPagination.page,
@@ -266,7 +277,7 @@ export function CustodianRequestsWorkspace({
         assetId: Number(issueAssetId),
         problemDescription: problemDescription.trim(),
         priority,
-        majorMaintenance,
+        majorMaintenance: false,
       });
       setProblemDescription("");
       setSelectedRequestId(res.data.id);
@@ -582,7 +593,7 @@ export function CustodianRequestsWorkspace({
             onClick={() => setActiveTab("collection")}
           >
             <CheckCircle2 className="size-3.5" aria-hidden="true" />
-            <span>View Collection Details</span>
+            <span>View Details</span>
           </Button>
         </div>
       ) : null}
@@ -619,9 +630,6 @@ export function CustodianRequestsWorkspace({
                 <CheckCircle2 className="size-4 text-[#0756A5]" aria-hidden="true" />
                 <span>Repaired Equipment Ready for Collection</span>
               </CardTitle>
-              <CardDescription>
-                Confirm physical receipt after inspecting your repaired equipment. Confirming closes the request and restores your asset status to ASSIGNED.
-              </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
               {readyForCollection.length === 0 ? (
@@ -724,9 +732,6 @@ export function CustodianRequestsWorkspace({
               <CardTitle className="text-base">
                 Report Asset Issue to Internal Workshop
               </CardTitle>
-              <CardDescription>
-                Submit defect reports on your assigned assets (`REGISTERED`, `AVAILABLE`, or `ASSIGNED`).
-              </CardDescription>
             </CardHeader>
             <CardContent>
               <form
@@ -742,7 +747,16 @@ export function CustodianRequestsWorkspace({
                     disabled={eligibleIssueAssets.length === 0}
                   >
                     <SelectTrigger id="issue-asset">
-                      <SelectValue placeholder="Select assigned asset" />
+                      <SelectValue placeholder="Select assigned asset">
+                        {(val: string | null) => {
+                          const match = eligibleIssueAssets.find(
+                            (a) => String(a.id) === val,
+                          );
+                          return match
+                            ? `${match.assetTag} — ${match.name} (${match.status})`
+                            : "Select assigned asset";
+                        }}
+                      </SelectValue>
                     </SelectTrigger>
                     <SelectContent>
                       {eligibleIssueAssets.map((a) => (
@@ -788,17 +802,6 @@ export function CustodianRequestsWorkspace({
                   />
                 </FormField>
 
-                <label className="flex items-center gap-2 text-xs font-medium md:col-span-2">
-                  <input
-                    type="checkbox"
-                    checked={majorMaintenance}
-                    onChange={(e) => setMajorMaintenance(e.target.checked)}
-                  />
-                  <span>
-                    Major maintenance suspected (requires Authorized Manager approval before repair execution)
-                  </span>
-                </label>
-
                 <div>
                   <Button
                     type="submit"
@@ -820,9 +823,6 @@ export function CustodianRequestsWorkspace({
               <CardTitle className="text-base">
                 My Reported &amp; Asset-Linked Maintenance Requests ({myMaintenance.length})
               </CardTitle>
-              <CardDescription>
-                Select any request to inspect current workshop status and next workflow step.
-              </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <DataTable
@@ -910,9 +910,6 @@ export function CustodianRequestsWorkspace({
               <CardTitle className="text-base">
                 Submit Department Transfer Request
               </CardTitle>
-              <CardDescription>
-                Asset must have an ACTIVE confirmed assignment and move to another active department.
-              </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               {confirmedAssignedAssets.length === 0 && !myAssetsQuery.isLoading ? (
@@ -955,7 +952,19 @@ export function CustodianRequestsWorkspace({
                             ? "No confirmed assigned assets available"
                             : "Select assigned asset"
                         }
-                      />
+                      >
+                        {(val: string | null) => {
+                          const match = confirmedAssignedAssets.find(
+                            (a) => String(a.id) === val,
+                          );
+                          if (match) {
+                            return `${match.assetTag} — ${match.name} (${match.currentDepartmentCode ?? "Assigned"})`;
+                          }
+                          return confirmedAssignedAssets.length === 0
+                            ? "No confirmed assigned assets available"
+                            : "Select assigned asset";
+                        }}
+                      </SelectValue>
                     </SelectTrigger>
                     <SelectContent>
                       {confirmedAssignedAssets.length === 0 ? (
@@ -974,9 +983,26 @@ export function CustodianRequestsWorkspace({
                 </FormField>
 
                 <FormField htmlFor="cust-tr-dept" label="Destination Department" required>
-                  <Select value={toDepartmentId} onValueChange={(v) => v && setToDepartmentId(v)}>
+                  <Select
+                    value={toDepartmentId}
+                    onValueChange={(v) => {
+                      if (v) {
+                        setToDepartmentId(v);
+                        setToCustodianSubjectId("");
+                      }
+                    }}
+                  >
                     <SelectTrigger id="cust-tr-dept">
-                      <SelectValue placeholder="Select target department" />
+                      <SelectValue placeholder="Select target department">
+                        {(val: string | null) => {
+                          const match = activeDepartments.find(
+                            (d) => String(d.id) === val,
+                          );
+                          return match
+                            ? `${match.code} — ${match.name}`
+                            : "Select target department";
+                        }}
+                      </SelectValue>
                     </SelectTrigger>
                     <SelectContent>
                       {activeDepartments
@@ -995,12 +1021,73 @@ export function CustodianRequestsWorkspace({
                 </FormField>
 
                 <div className="md:col-span-2">
-                  <SubjectIdInput
-                    id="cust-tr-sub"
+                  <FormField
+                    htmlFor="cust-tr-custodian"
                     label="Destination Custodian"
-                    value={toCustodianSubjectId}
-                    onChange={setToCustodianSubjectId}
-                  />
+                    required
+                    helperText={
+                      toDepartmentId
+                        ? "Showing active custodians in the selected destination department."
+                        : "Select a destination department first to load its eligible custodians."
+                    }
+                  >
+                    <Select
+                      value={toCustodianSubjectId}
+                      onValueChange={(v) => v && setToCustodianSubjectId(v)}
+                      disabled={
+                        !toDepartmentId || toDeptCustodiansQuery.isLoading
+                      }
+                    >
+                      <SelectTrigger id="cust-tr-custodian">
+                        <SelectValue
+                          placeholder={
+                            !toDepartmentId
+                              ? "Select destination department first..."
+                              : toDeptCustodiansQuery.isLoading
+                                ? "Loading custodians..."
+                                : toDeptCustodians.length === 0
+                                  ? "No active custodians in destination department"
+                                  : "Select destination custodian"
+                          }
+                        >
+                          {(val: string | null) => {
+                            const match = toDeptCustodians.find(
+                              (c) => c.keycloakUserId === val,
+                            );
+                            if (match) {
+                              return `${match.fullName} (${match.employeeCode}) — ${match.activeAssignedAssetCount} active asset(s)`;
+                            }
+                            if (!toDepartmentId) {
+                              return "Select destination department first...";
+                            }
+                            if (toDeptCustodiansQuery.isLoading) {
+                              return "Loading custodians...";
+                            }
+                            return toDeptCustodians.length === 0
+                              ? "No active custodians in destination department"
+                              : "Select destination custodian";
+                          }}
+                        </SelectValue>
+                      </SelectTrigger>
+                      <SelectContent>
+                        {toDeptCustodians.length === 0 ? (
+                          <SelectItem value="__none__" disabled>
+                            No active custodians associated with this department
+                          </SelectItem>
+                        ) : (
+                          toDeptCustodians.map((c) => (
+                            <SelectItem
+                              key={c.keycloakUserId}
+                              value={c.keycloakUserId}
+                            >
+                              {c.fullName} ({c.employeeCode}) —{" "}
+                              {c.activeAssignedAssetCount} active asset(s)
+                            </SelectItem>
+                          ))
+                        )}
+                      </SelectContent>
+                    </Select>
+                  </FormField>
                 </div>
 
                 <FormField
@@ -1027,7 +1114,7 @@ export function CustodianRequestsWorkspace({
                       !transferAssetId
                     }
                   >
-                    {submittingTransfer ? "Submitting..." : "Submit Transfer Request"}
+                    {submittingTransfer ? "Submitting..." : "Submit"}
                   </Button>
                 </div>
               </form>
@@ -1126,7 +1213,7 @@ export function CustodianRequestsWorkspace({
                 Cancel
               </Button>
               <Button type="submit" disabled={reopening || !reopenReason.trim()}>
-                {reopening ? "Submitting..." : "Submit Follow-Up Issue"}
+                {reopening ? "Submitting..." : "Submit"}
               </Button>
             </DialogFooter>
           </form>
