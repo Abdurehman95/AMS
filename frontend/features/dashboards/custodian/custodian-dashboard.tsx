@@ -14,7 +14,6 @@ import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -301,9 +300,6 @@ export function CustodianDashboard({
         <Card>
           <CardHeader>
             <CardTitle>Pending Custody Confirmations</CardTitle>
-            <CardDescription>
-              Assigned items awaiting custody confirmation.
-            </CardDescription>
           </CardHeader>
           <CardContent>
             <DataTable
@@ -343,9 +339,6 @@ export function CustodianDashboard({
         <Card>
           <CardHeader>
             <CardTitle>Transfer Activity (My Custody)</CardTitle>
-            <CardDescription>
-              Transfers involving your custody or assigned assets ({myTransfers.length}).
-            </CardDescription>
           </CardHeader>
           <CardContent className="space-y-2">
             {myTransfers.length === 0 ? (
@@ -462,9 +455,6 @@ export function CustodianDashboard({
       <Card id="assignment-history">
         <CardHeader>
           <CardTitle className="text-base">My Asset Assignment History</CardTitle>
-          <CardDescription>
-            Historical and active custody records scoped to your account.
-          </CardDescription>
         </CardHeader>
         <CardContent>
           <DataTable

@@ -12,7 +12,6 @@ import {
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -335,9 +334,6 @@ export function AuditorDashboard() {
               <FileSearch className="size-4 text-primary" aria-hidden="true" />
               <span>Immutable Audit Log Trail</span>
             </CardTitle>
-            <CardDescription>
-              Read-only audit stream.
-            </CardDescription>
             <FilterToolbar>
               <div className="w-full sm:max-w-xs">
                 <SearchInput
@@ -415,7 +411,6 @@ export function AuditorDashboard() {
             <Card>
               <CardHeader>
                 <CardTitle>Transfer History</CardTitle>
-                <CardDescription>Read-only transfer audit records.</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
                 <DataTable
@@ -450,7 +445,6 @@ export function AuditorDashboard() {
                   <Archive className="size-4 text-primary" aria-hidden="true" />
                   <span>Disposal Records</span>
                 </CardTitle>
-                <CardDescription>Read-only disposal request history.</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
                 <DataTable
@@ -507,9 +501,6 @@ export function AuditorDashboard() {
         <Card>
           <CardHeader>
             <CardTitle>Generated Report History</CardTitle>
-            <CardDescription>
-              Audit log of generated compliance reports.
-            </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <DataTable

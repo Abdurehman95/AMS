@@ -5,7 +5,6 @@ import { CheckCircle2, ClipboardCheck, Cog, Wrench } from "lucide-react";
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -315,9 +314,6 @@ export function WorkshopDashboard({
           <Card>
             <CardHeader>
               <CardTitle>Workshop Spare Parts</CardTitle>
-              <CardDescription>
-                Internal spare part availability.
-              </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <DataTable
