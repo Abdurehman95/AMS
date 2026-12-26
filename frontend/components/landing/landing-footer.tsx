@@ -19,7 +19,7 @@ export function LandingFooter() {
             </span>
             <span className="flex flex-col">
               <span className="text-base font-bold tracking-tight text-white">
-                ITAM
+                Assetra
               </span>
               <span className="text-xs text-[#CBD3DF]">
                 IT Asset Management System
@@ -98,7 +98,7 @@ export function LandingFooter() {
       <div className="border-t border-white/10">
         <div className="mx-auto flex max-w-[1280px] flex-col items-center justify-between gap-2 px-4 py-5 text-xs text-[#CBD3DF] sm:flex-row sm:px-8 lg:px-12">
           <p>
-            © {currentYear} ITAM — IT Asset Management System. Authorized
+            © {currentYear} Assetra — IT Asset Management System. Authorized
             personnel only.
           </p>
         </div>

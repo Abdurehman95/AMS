@@ -57,7 +57,7 @@ export function LandingPageBanner({
 
           <div className="flex flex-col gap-3 pt-2 sm:flex-row sm:items-center">
             <LandingSignInButton
-              label="Sign In to ITAM"
+              label="Sign In to Assetra"
               className="px-6 py-3 text-[15px]"
             />
             <Link

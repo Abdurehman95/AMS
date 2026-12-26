@@ -59,7 +59,7 @@ export function LandingNavbar() {
           </span>
           <span className="flex min-w-0 flex-col">
             <span className="text-base font-bold tracking-tight text-[#252B35]">
-              ITAM
+              Assetra
             </span>
             <span className="hidden truncate text-[12px] font-medium text-[#525C6B] sm:block">
               IT Asset Management System
@@ -119,7 +119,7 @@ export function LandingNavbar() {
                   <span className="flex size-8 items-center justify-center rounded-lg bg-[#0756A5] text-white">
                     <Monitor className="size-4" aria-hidden="true" />
                   </span>
-                  <span>ITAM Navigation</span>
+                  <span>Assetra Navigation</span>
                 </SheetTitle>
               </SheetHeader>
               <nav

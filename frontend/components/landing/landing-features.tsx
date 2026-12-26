@@ -172,7 +172,7 @@ export function LandingFeatures() {
       {/* Endless seamless autoscroll marquee */}
       <div
         className="features-marquee-viewport relative mt-10 w-full overflow-hidden py-3"
-        aria-label="ITAM platform features showcase"
+        aria-label="Assetra platform features showcase"
       >
         <div
           aria-hidden="true"

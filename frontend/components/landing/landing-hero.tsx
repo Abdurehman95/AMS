@@ -57,7 +57,7 @@ export function LandingHero() {
 
           <div className="flex flex-col gap-3 pt-2 sm:flex-row sm:items-center sm:justify-center">
             <LandingSignInButton
-              label="Sign In to ITAM"
+              label="Sign In to Assetra"
               className="px-6 py-3 text-[15px] shadow-lg ring-1 ring-white/20"
             />
             <Link

@@ -24,7 +24,7 @@ export function LandingCta() {
 
         <div className="mt-7">
           <LandingSignInButton
-            label="Sign In to ITAM"
+            label="Sign In to Assetra"
             variant="inverted"
             className="px-7 py-3 text-[15px]"
           />

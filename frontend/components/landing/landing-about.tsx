@@ -29,13 +29,13 @@ export function LandingAbout() {
         <div className="space-y-5 lg:col-span-6">
           <p className="inline-flex items-center gap-2 text-xs font-semibold tracking-wider text-[#0756A5] uppercase">
             <span aria-hidden="true" className="size-1.5 rounded-full bg-[#F58220]" />
-            <span>About ITAM</span>
+            <span>About Assetra</span>
           </p>
           <h2 className="text-[28px] leading-tight font-bold tracking-tight text-[#252B35] sm:text-[36px] lg:text-[42px]">
             Built for Organizational Transparency and IT Governance
           </h2>
           <p className="text-base leading-relaxed text-[#525C6B]">
-            ITAM consolidates organizational IT resource control into seven
+            Assetra consolidates organizational IT resource control into seven
             coordinated role workspaces. Instead of disconnected spreadsheets
             and informal handoffs, receiving officers, asset administrators,
             department custodians, IT support technicians, approving managers,
