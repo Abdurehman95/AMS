@@ -8,7 +8,6 @@ import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -286,12 +285,6 @@ export function DepartmentsWorkspace() {
         />
       ) : null}
 
-      <FeedbackBanner
-        tone="info"
-        title="Department Governance &amp; Custody Model"
-        description="Departments represent organizational units and can contain multiple custodians (`DEPARTMENT_CUSTODIAN`). Deactivating a department prevents new custodian/asset assignments while preserving historical assignments."
-      />
-
       {canManage ? (
         <Card>
           <CardHeader>
@@ -303,11 +296,6 @@ export function DepartmentsWorkspace() {
                   : "Register New Department"}
               </span>
             </CardTitle>
-            <CardDescription>
-              {editingDept
-                ? `Update details for department ${editingDept.code}.`
-                : "Register a new organizational department. Duplicate codes are rejected."}
-            </CardDescription>
           </CardHeader>
           <CardContent>
             <form
@@ -372,9 +360,6 @@ export function DepartmentsWorkspace() {
             <CardTitle className="text-base">
               Departments Directory ({departmentsQuery.data?.totalElements ?? 0})
             </CardTitle>
-            <CardDescription>
-              Search, filter active/inactive units, inspect details, or manage configuration.
-            </CardDescription>
           </div>
           <div className="flex flex-wrap gap-2">
             <Select
@@ -442,9 +427,6 @@ export function DepartmentsWorkspace() {
               <CardTitle className="text-base">
                 Department Details (#{selectedDeptId})
               </CardTitle>
-              <CardDescription>
-                Organizational unit metadata, associated custodians, and department-level asset summaries.
-              </CardDescription>
             </div>
             <Link
               href="/admin/users"

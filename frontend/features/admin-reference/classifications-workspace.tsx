@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -242,9 +241,6 @@ export function ClassificationsWorkspace() {
                   : "Create Asset Classification"}
               </span>
             </CardTitle>
-            <CardDescription>
-              Persists `AssetCategory` records (`IT-EQUIP`, `FURNITURE`, `VEHICLES`, `MACHINERY`, etc.) in `asset-service`.
-            </CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSave} className="grid gap-3 md:grid-cols-4">
@@ -320,9 +316,6 @@ export function ClassificationsWorkspace() {
             <CardTitle className="text-base">
               Asset Classifications ({categoriesQuery.data?.totalElements ?? 0})
             </CardTitle>
-            <CardDescription>
-              Used by Asset Officers during fixed asset registration.
-            </CardDescription>
           </div>
           <div className="flex flex-wrap gap-2">
             <Select
