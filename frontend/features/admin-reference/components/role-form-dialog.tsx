@@ -159,7 +159,7 @@ function RoleFormBody({
         </DialogTitle>
         <DialogDescription>
           {mode === "create"
-            ? "Define a new Asset-ERP role tied to one of the seven business actor categories and grant module permissions."
+            ? "Define a new Assetra role tied to one of the seven business actor categories and grant module permissions."
             : "Update role metadata and permission grants. Changes persist directly to backend authorization."}
         </DialogDescription>
       </DialogHeader>
@@ -178,14 +178,6 @@ function RoleFormBody({
                 : "Unable to save role changes"
             }
             description={errorMsg}
-          />
-        ) : null}
-
-        {isProtectedSystem ? (
-          <FeedbackBanner
-            tone="info"
-            title="Protected System Role"
-            description="Core actor identity, role code, and active state are locked on protected system roles. Non-mandatory permission grants remain configurable within actor security guardrails."
           />
         ) : null}
 
@@ -210,7 +202,7 @@ function RoleFormBody({
             label="Actor Category"
             htmlFor="role-actor-select"
             required
-            hint="Maps this role to its owning Asset-ERP workspace & security scope."
+            hint="Maps this role to its owning Assetra workspace & security scope."
           >
             <Select
               value={actorCategory}

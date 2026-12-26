@@ -12,7 +12,6 @@ import type {
   PermissionModule,
 } from "@/entities/rbac/model/rbac.types";
 import { PermissionActionBadge } from "@/features/admin-reference/components/permission-badge";
-import { FeedbackBanner } from "@/shared/components/feedback/feedback-banner";
 
 export const MODULE_ORDER: readonly PermissionModule[] = [
   "SYSTEM_ADMINISTRATION",
@@ -187,14 +186,6 @@ export function PermissionSelector({
           ))}
         </div>
       </div>
-
-      {actorCategory === "AUDITOR" ? (
-        <FeedbackBanner
-          tone="info"
-          title="Auditor Read-Only Enforcement"
-          description="Roles under the AUDITOR actor category can only hold READ permissions. Mutating, approval, and operational permissions are disabled."
-        />
-      ) : null}
 
       <div className="space-y-3">
         {groupedModules.map((group) => {
