@@ -271,11 +271,13 @@ export function EmployeeSummaryOffboardingWorkspace({
   const handleCloseChecklist = async (checklist: OffboardingChecklist) => {
     setSubmitting(true);
     try {
-      await itamOpsServiceClient.closeOffboardingChecklist(checklist.id);
+      const res = await itamOpsServiceClient.closeOffboardingChecklist(checklist.id);
       notify({
         tone: "success",
-        title: "Offboarding return completed",
-        description: `${checklist.checklistReference} closed cleanly. Keycloak account status remains separate.`,
+        title: "Offboarding checklist closed",
+        description: res.data.deactivationTaskReference
+          ? `${checklist.checklistReference} closed. Account deactivation task ${res.data.deactivationTaskReference} generated for System Administrator.`
+          : `${checklist.checklistReference} closed. Account deactivation awaits System Administrator.`,
       });
       await invalidateAll();
     } catch (err) {
@@ -323,11 +325,6 @@ export function EmployeeSummaryOffboardingWorkspace({
                   <UserCheck className="size-4 text-[#0756A5]" />
                   <span>Inspect Employee Holdings</span>
                 </CardTitle>
-                <CardDescription>
-                  View active hardware assignments, software license
-                  allocations, issued accessories, and historical records for a
-                  specific employee.
-                </CardDescription>
               </CardHeader>
               <CardContent>
                 <FormField label="Select Custodian / Employee">
@@ -522,11 +519,6 @@ export function EmployeeSummaryOffboardingWorkspace({
                   <ClipboardCheck className="size-4 text-[#0756A5]" />
                   <span>Initiate Employee Offboarding Return Checklist</span>
                 </CardTitle>
-                <CardDescription>
-                  Automatically compiles active hardware, license seats, and
-                  issued accessories. Physical asset return remains independent
-                  of Keycloak account deactivation.
-                </CardDescription>
               </CardHeader>
               <CardContent>
                 <form
@@ -696,18 +688,38 @@ export function EmployeeSummaryOffboardingWorkspace({
                 <Card key={cl.id}>
                   <CardHeader className="gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div>
-                      <CardTitle className="flex items-center gap-2 text-base">
+                      <CardTitle className="flex flex-wrap items-center gap-2 text-base">
                         <span>{cl.checklistReference}</span>
                         <StatusBadge
                           tone={cl.status === "CLOSED" ? "success" : "warning"}
                           label={cl.status}
                         />
+                        {cl.deactivationTaskStatus ? (
+                          <StatusBadge
+                            tone={
+                              cl.deactivationTaskStatus === "COMPLETED"
+                                ? "success"
+                                : cl.deactivationTaskStatus === "FAILED"
+                                  ? "danger"
+                                  : "warning"
+                            }
+                            label={`Account: ${cl.deactivationTaskStatus.replaceAll("_", " ")}`}
+                          />
+                        ) : null}
                       </CardTitle>
-                      <CardDescription>
-                        Employee: {cl.employeeSubjectId}
-                        {cl.departmentCode ? ` (${cl.departmentCode})` : ""} ·{" "}
-                        {cl.resolvedItems}/{cl.totalItems} resolved
-                      </CardDescription>
+                      {cl.deactivationTaskReference ? (
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          Deactivation Task:{" "}
+                          <span className="font-mono font-medium">
+                            {cl.deactivationTaskReference}
+                          </span>
+                          {cl.deactivationTaskStatus === "PENDING_DEACTIVATION"
+                            ? " — Awaiting System Administrator"
+                            : cl.deactivationTaskStatus === "COMPLETED" && cl.deactivationCompletedAt
+                              ? ` — Deactivated ${new Date(cl.deactivationCompletedAt).toLocaleString()}`
+                              : ""}
+                        </p>
+                      ) : null}
                     </div>
                     {canManageOffboarding && cl.status !== "CLOSED" ? (
                       <Button
