@@ -102,7 +102,7 @@ export function ChangePasswordDialog({
             <span>Change Password</span>
           </DialogTitle>
           <DialogDescription>
-            Verify your current password and choose a strong replacement for your Asset-ERP Keycloak account.
+            Verify your current password and choose a strong replacement for your Assetra Keycloak account.
           </DialogDescription>
         </DialogHeader>
 

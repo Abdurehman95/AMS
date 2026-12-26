@@ -159,7 +159,6 @@ export function UserProfileWorkspace() {
   const [lastNameOverride, setLastNameOverride] = useState<string | null>(null);
   const [emailOverride, setEmailOverride] = useState<string | null>(null);
   const [phoneOverride, setPhoneOverride] = useState<string | null>(null);
-  const [employeeCodeOverride, setEmployeeCodeOverride] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saveNotes, setSaveNotes] = useState<string[]>([]);
@@ -180,8 +179,7 @@ export function UserProfileWorkspace() {
   const lastName = lastNameOverride ?? profileQuery.data?.lastName ?? "";
   const email = emailOverride ?? profileQuery.data?.email ?? "";
   const phone = phoneOverride ?? profileQuery.data?.phone ?? "";
-  const employeeCode =
-    employeeCodeOverride ?? profileQuery.data?.employee?.employeeCode ?? "";
+  const employeeCode = profileQuery.data?.employee?.employeeCode ?? "";
 
   const startEditing = () => {
     setSaveError(null);
@@ -189,7 +187,6 @@ export function UserProfileWorkspace() {
     setLastNameOverride(null);
     setEmailOverride(null);
     setPhoneOverride(null);
-    setEmployeeCodeOverride(null);
     setIsEditing(true);
   };
 
@@ -199,7 +196,6 @@ export function UserProfileWorkspace() {
     setLastNameOverride(null);
     setEmailOverride(null);
     setPhoneOverride(null);
-    setEmployeeCodeOverride(null);
     setIsEditing(false);
   };
 
@@ -267,19 +263,16 @@ export function UserProfileWorkspace() {
     setSaveNotes([]);
     setSaving(true);
     try {
-      const cleanCode = employeeCode.trim();
       const result = await profileServiceClient.updateMyProfile({
         firstName: cleanFirst,
         lastName: cleanLast,
         email: cleanEmail,
         phone: phone.trim(),
-        ...(cleanCode ? { employeeCode: cleanCode } : {}),
       });
       setFirstNameOverride(null);
       setLastNameOverride(null);
       setEmailOverride(null);
       setPhoneOverride(null);
-      setEmployeeCodeOverride(null);
       setSaveNotes(result.notes ?? []);
       setIsEditing(false);
       queryClient.setQueryData(["user", "self-profile"], result.profile);
@@ -304,7 +297,7 @@ export function UserProfileWorkspace() {
   };
 
   if (profileQuery.isLoading) {
-    return <LoadingState rows={5} label="Loading your Asset-ERP profile..." />;
+    return <LoadingState rows={5} label="Loading your Assetra profile..." />;
   }
 
   if (profileQuery.isError || !profileQuery.data) {
@@ -510,7 +503,7 @@ export function UserProfileWorkspace() {
                   <FormField
                     htmlFor="profile-phone"
                     label="Phone Number"
-                    hint="Saved to your Asset-ERP profile and employee directory."
+                    hint="Saved to your Assetra profile and employee directory."
                   >
                     <Input
                       id="profile-phone"
@@ -524,24 +517,16 @@ export function UserProfileWorkspace() {
 
                   <FormField
                     htmlFor="profile-employee-code"
-                    label="Employee ID"
-                    hint={
-                      profile.employee &&
-                      !profile.capabilities.canManageEmployeeId
-                        ? "Managed by System Administration."
-                        : "Organization staff identifier (e.g. EMP-001)."
-                    }
+                    label="Employee ID (System Generated)"
+                    hint="System-generated identifier. Cannot be modified."
                   >
                     <Input
                       id="profile-employee-code"
-                      value={employeeCode}
-                      onChange={(e) => setEmployeeCodeOverride(e.target.value)}
-                      placeholder="e.g. EMP-001"
-                      maxLength={30}
-                      disabled={
-                        Boolean(profile.employee) &&
-                        !profile.capabilities.canManageEmployeeId
-                      }
+                      value={employeeCode || "Pending assignment"}
+                      readOnly
+                      disabled
+                      aria-readonly="true"
+                      className="bg-muted font-mono text-muted-foreground"
                     />
                   </FormField>
                 </div>

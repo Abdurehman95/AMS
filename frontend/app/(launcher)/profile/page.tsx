@@ -14,7 +14,7 @@ export default async function ProfilePage() {
     <PageContainer>
       <PageHeader
         title="My Profile & Account"
-        description="View your Asset-ERP identity, employee record, assigned roles, personal details, and Keycloak password settings."
+        description="View your Assetra identity, employee record, assigned roles, personal details, and Keycloak password settings."
       />
       <UserProfileWorkspace />
     </PageContainer>
