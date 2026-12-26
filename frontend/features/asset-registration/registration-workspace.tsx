@@ -3,12 +3,18 @@
 import { useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, CheckCircle2, FileCheck2, PlusCircle } from "lucide-react";
+import {
+  ArrowRight,
+  CheckCircle2,
+  FileCheck2,
+  Plus,
+  PlusCircle,
+  Trash2,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -24,7 +30,14 @@ import { Textarea } from "@/components/ui/textarea";
 import type {
   Asset,
   AssetCondition,
+  RegisterAssetDeviceEntry,
 } from "@/entities/asset/model/asset.types";
+import {
+  CATEGORY_EXTRA_FIELDS,
+  composeOtherSpecs,
+  resolveCategorySpecProfile,
+  type CategorySpecField,
+} from "@/features/asset-registration/device-spec-config";
 import type {
   QualificationStatus,
   ReceivedItem,
@@ -53,6 +66,31 @@ import {
 } from "@/shared/hooks/use-dashboard-queries";
 import { useToast } from "@/shared/providers/ToastProvider";
 
+interface DeviceDraft {
+  key: string;
+  name: string;
+  serialNumber: string;
+  acquisitionDate: string;
+  acquisitionCost: string;
+  currencyCode: string;
+  initialCondition: AssetCondition;
+  locationId: string;
+  location: string;
+  warrantyStartDate: string;
+  warrantyExpiryDate: string;
+  processor: string;
+  ramSpec: string;
+  storageSpec: string;
+  operatingSystem: string;
+  hostname: string;
+  ipAddress: string;
+  macAddress: string;
+  extraFields: Partial<Record<CategorySpecField["key"], string>>;
+  otherSpecs: string;
+  description: string;
+  notes: string;
+}
+
 const CONDITIONS: readonly AssetCondition[] = [
   "NEW",
   "GOOD",
@@ -78,32 +116,12 @@ export function RegistrationWorkspace() {
 
   // Selected qualified item for registration
   const [selectedItem, setSelectedItem] = useState<ReceivedItem | null>(null);
-  const [assetTag, setAssetTag] = useState("");
-  const [assetName, setAssetName] = useState("");
   const [categoryId, setCategoryId] = useState("");
-  const [serialNumber, setSerialNumber] = useState("");
-  const [model, setModel] = useState("");
-  const [manufacturer, setManufacturer] = useState("");
-  const [acquisitionDate, setAcquisitionDate] = useState("");
-  const [acquisitionCost, setAcquisitionCost] = useState("");
-  const [currencyCode, setCurrencyCode] = useState("ETB");
-  const [initialCondition, setInitialCondition] =
-    useState<AssetCondition>("NEW");
   const [hardwareModelId, setHardwareModelId] = useState("");
-  const [locationId, setLocationId] = useState("");
-  const [location, setLocation] = useState("");
-  const [description, setDescription] = useState("");
-  const [notes, setNotes] = useState("");
-  const [warrantyExpiryDate, setWarrantyExpiryDate] = useState("");
-  const [processor, setProcessor] = useState("");
-  const [ramSpec, setRamSpec] = useState("");
-  const [storageSpec, setStorageSpec] = useState("");
-  const [operatingSystem, setOperatingSystem] = useState("");
-  const [hostname, setHostname] = useState("");
-  const [ipAddress, setIpAddress] = useState("");
-  const [macAddress, setMacAddress] = useState("");
+  const [deviceDrafts, setDeviceDrafts] = useState<DeviceDraft[]>([]);
+  const draftCounterRef = useRef(1);
   const [registering, setRegistering] = useState(false);
-  const [createdAsset, setCreatedAsset] = useState<Asset | null>(null);
+  const [createdAssets, setCreatedAssets] = useState<Asset[]>([]);
   const registrationFormRef = useRef<HTMLDivElement | null>(null);
   const qualPagination = usePagination(10);
   const regPagination = usePagination(10);
@@ -164,13 +182,6 @@ export function RegistrationWorkspace() {
     item.remainingAssetQuantity ??
     Math.max(0, item.quantity - getRegisteredCount(item));
 
-  const buildSuggestedTag = (item: ReceivedItem, nextUnitNumber: number) => {
-    const year = new Date().getFullYear();
-    return item.quantity > 1
-      ? `IT-${item.id}-${String(nextUnitNumber).padStart(3, "0")}-${year}`
-      : `IT-${item.id}-${year}`;
-  };
-
   const eligibleForRegistration = (
     qualifiedFixedQuery.data?.content ?? []
   ).filter((item) => getRemainingCount(item) > 0);
@@ -224,36 +235,46 @@ export function RegistrationWorkspace() {
     }
   };
 
+  const createDeviceDraft = (
+    item: ReceivedItem,
+    includeItemSerial: boolean,
+  ): DeviceDraft => {
+    const key = `device-${draftCounterRef.current++}`;
+    return {
+      key,
+      name: item.itemName,
+      serialNumber: includeItemSerial ? item.serialNumber ?? "" : "",
+      acquisitionDate: item.receivedDate ?? "",
+      acquisitionCost: item.unitCost !== null ? String(item.unitCost) : "",
+      currencyCode: "ETB",
+      initialCondition: item.itemCondition ?? "NEW",
+      locationId: "",
+      location: "",
+      warrantyStartDate: "",
+      warrantyExpiryDate: "",
+      processor: "",
+      ramSpec: "",
+      storageSpec: "",
+      operatingSystem: "",
+      hostname: "",
+      ipAddress: "",
+      macAddress: "",
+      extraFields: {},
+      otherSpecs: "",
+      description: item.description ?? "",
+      notes: "",
+    };
+  };
+
   const prefillRegistrationForm = (item: ReceivedItem) => {
     const registered = getRegisteredCount(item);
     setSelectedItem(item);
-    setAssetName(item.itemName);
-    setDescription(item.description ?? "");
-    // Only prefill the line-level serial number for the first unit so subsequent units get unique serials
-    setSerialNumber(registered === 0 ? item.serialNumber ?? "" : "");
-    setModel(item.model ?? "");
-    setManufacturer(item.manufacturer ?? "");
-    if (item.itemCondition) {
-      setInitialCondition(item.itemCondition);
-    }
-    setAcquisitionDate(item.receivedDate ?? "");
-    setAcquisitionCost(
-      item.unitCost !== null ? String(item.unitCost) : "",
-    );
-    setAssetTag(buildSuggestedTag(item, registered + 1));
-    setHostname("");
-    setIpAddress("");
-    setMacAddress("");
+    setErrorMsg(null);
     if (selectedItem?.id !== item.id) {
       setHardwareModelId("");
-      setProcessor("");
-      setRamSpec("");
-      setStorageSpec("");
-      setOperatingSystem("");
+      setCategoryId(activeCategories[0] ? String(activeCategories[0].id) : "");
     }
-    if (!categoryId && activeCategories.length > 0) {
-      setCategoryId(String(activeCategories[0].id));
-    }
+    setDeviceDrafts([createDeviceDraft(item, registered === 0)]);
     requestAnimationFrame(() => {
       registrationFormRef.current?.scrollIntoView?.({
         behavior: "smooth",
@@ -262,100 +283,166 @@ export function RegistrationWorkspace() {
     });
   };
 
-  const handleRegisterAsset = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!selectedItem || !effectiveCategoryId) {
-      setErrorMsg("Select an eligible received item and an active category.");
-      return;
-    }
-    if (!hardwareModelId) {
-      setErrorMsg(
-        "Select an active Hardware Model template before registering. Create reusable laptop/desktop models in Models & Locations if none exist.",
-      );
+  const updateDraft = (key: string, patch: Partial<DeviceDraft>) => {
+    setDeviceDrafts((prev) =>
+      prev.map((d) => (d.key === key ? { ...d, ...patch } : d)),
+    );
+  };
+
+  const updateDraftExtra = (
+    key: string,
+    fieldKey: CategorySpecField["key"],
+    value: string,
+  ) => {
+    setDeviceDrafts((prev) =>
+      prev.map((d) =>
+        d.key === key
+          ? { ...d, extraFields: { ...d.extraFields, [fieldKey]: value } }
+          : d,
+      ),
+    );
+  };
+
+  const selectedModel = activeHardwareModels.find(
+    (m) => String(m.id) === hardwareModelId,
+  );
+  const effectiveCategory = activeCategories.find(
+    (cat) => String(cat.id) === (selectedModel ? String(selectedModel.categoryId) : effectiveCategoryId),
+  );
+  const specProfile = resolveCategorySpecProfile(
+    effectiveCategory?.code,
+    effectiveCategory?.name,
+  );
+
+  const handleAddDeviceEntry = () => {
+    if (!selectedItem) return;
+    const remaining = getRemainingCount(selectedItem);
+    if (deviceDrafts.length >= remaining) {
+      setErrorMsg("Registration quantity exceeds the remaining quantity.");
       return;
     }
     setErrorMsg(null);
+    setDeviceDrafts((prev) => [...prev, createDeviceDraft(selectedItem, false)]);
+  };
+
+  const handleRemoveDeviceEntry = (key: string) => {
+    setDeviceDrafts((prev) =>
+      prev.length > 1 ? prev.filter((d) => d.key !== key) : prev,
+    );
+  };
+
+  const handleRegisterAssets = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!selectedItem) return;
+    if (!hardwareModelId || !selectedModel) {
+      setErrorMsg("Please select a hardware model.");
+      return;
+    }
+    const remaining = getRemainingCount(selectedItem);
+    if (remaining <= 0) {
+      setErrorMsg("This received item has already been fully registered.");
+      return;
+    }
+    if (deviceDrafts.length === 0) {
+      setErrorMsg("Add at least one physical device to register.");
+      return;
+    }
+    if (deviceDrafts.length > remaining) {
+      setErrorMsg("Registration quantity exceeds the remaining quantity.");
+      return;
+    }
+
+    const seenSerials = new Set<string>();
+    for (const draft of deviceDrafts) {
+      if (!draft.name.trim()) {
+        setErrorMsg("Please provide the required device identification information.");
+        return;
+      }
+      const cleanSerial = draft.serialNumber.trim().toLowerCase();
+      if (cleanSerial) {
+        if (seenSerials.has(cleanSerial)) {
+          setErrorMsg("Serial number already exists.");
+          return;
+        }
+        seenSerials.add(cleanSerial);
+      }
+    }
+
+    setErrorMsg(null);
     setRegistering(true);
     try {
-      const res = await assetServiceClient.registerAsset({
-        receivedItemId: selectedItem.id,
-        assetTag: assetTag.trim(),
-        name: assetName.trim(),
-        categoryId: Number(effectiveCategoryId),
-        description: description.trim() || undefined,
-        serialNumber: serialNumber.trim() || undefined,
-        model: model.trim() || undefined,
-        manufacturer: manufacturer.trim() || undefined,
-        acquisitionDate: acquisitionDate || undefined,
+      const devices: RegisterAssetDeviceEntry[] = deviceDrafts.map((d) => ({
+        name: d.name.trim(),
+        description: d.description.trim() || undefined,
+        serialNumber: d.serialNumber.trim() || undefined,
+        acquisitionDate: d.acquisitionDate || undefined,
         acquisitionCost:
-          acquisitionCost.trim() !== ""
-            ? Number.parseFloat(acquisitionCost)
+          d.acquisitionCost.trim() !== ""
+            ? Number.parseFloat(d.acquisitionCost)
             : undefined,
-        currencyCode: currencyCode.trim().toUpperCase() || undefined,
-        initialCondition,
-        location: location.trim() || undefined,
+        currencyCode: d.currencyCode.trim().toUpperCase() || undefined,
+        initialCondition: d.initialCondition,
+        location: d.location.trim() || undefined,
+        locationId: d.locationId ? Number(d.locationId) : undefined,
+        notes: d.notes.trim() || undefined,
+        warrantyStartDate: d.warrantyStartDate || undefined,
+        warrantyExpiryDate: d.warrantyExpiryDate || undefined,
+        processor: specProfile === "COMPUTER" ? d.processor.trim() || undefined : undefined,
+        ramSpec: specProfile === "COMPUTER" ? d.ramSpec.trim() || undefined : undefined,
+        storageSpec: specProfile === "COMPUTER" ? d.storageSpec.trim() || undefined : undefined,
+        operatingSystem: specProfile === "COMPUTER" ? d.operatingSystem.trim() || undefined : undefined,
+        hostname: specProfile === "COMPUTER" ? d.hostname.trim() || undefined : undefined,
+        ipAddress: specProfile === "COMPUTER" ? d.ipAddress.trim() || undefined : undefined,
+        macAddress: specProfile === "COMPUTER" ? d.macAddress.trim() || undefined : undefined,
+        otherSpecs: composeOtherSpecs(specProfile, d.extraFields, d.otherSpecs),
+      }));
+
+      const res = await assetServiceClient.registerAssetBatch({
+        receivedItemId: selectedItem.id,
         hardwareModelId: Number(hardwareModelId),
-        locationId: locationId ? Number(locationId) : undefined,
-        notes: notes.trim() || undefined,
-        warrantyExpiryDate: warrantyExpiryDate || undefined,
-        processor: processor.trim() || undefined,
-        ramSpec: ramSpec.trim() || undefined,
-        storageSpec: storageSpec.trim() || undefined,
-        operatingSystem: operatingSystem.trim() || undefined,
-        hostname: hostname.trim() || undefined,
-        ipAddress: ipAddress.trim() || undefined,
-        macAddress: macAddress.trim() || undefined,
+        categoryId: selectedModel.categoryId,
+        devices,
       });
+
+      const registeredList = res.data;
+      const tags = registeredList.map((a) => a.assetTag).join(", ");
       const prevRegistered = getRegisteredCount(selectedItem);
-      const nextRegistered = prevRegistered + 1;
+      const nextRegistered = prevRegistered + registeredList.length;
       const remainingAfter = Math.max(0, selectedItem.quantity - nextRegistered);
 
-      setCreatedAsset(res.data);
-      setSerialNumber("");
-      setHostname("");
-      setIpAddress("");
-      setMacAddress("");
+      setCreatedAssets(registeredList);
 
       if (remainingAfter > 0) {
         const updatedItem: ReceivedItem = {
           ...selectedItem,
-          qualifiedAssetId: selectedItem.qualifiedAssetId ?? res.data.id,
+          qualifiedAssetId: selectedItem.qualifiedAssetId ?? registeredList[0]?.id ?? null,
           registeredAssetCount: nextRegistered,
           remainingAssetQuantity: remainingAfter,
         };
         setSelectedItem(updatedItem);
-        setAssetTag(buildSuggestedTag(updatedItem, nextRegistered + 1));
+        setDeviceDrafts([createDeviceDraft(updatedItem, false)]);
         notify({
           tone: "success",
-          title: `Asset ${res.data.assetTag} registered (${nextRegistered}/${selectedItem.quantity})`,
-          description: `${remainingAfter} unit(s) remaining on "${selectedItem.itemName}". Form is ready for the next physical unit.`,
+          title: `${registeredList.length} device(s) registered (${nextRegistered}/${selectedItem.quantity})`,
+          description: `Generated tag(s): ${tags}. ${remainingAfter} unit(s) remaining on "${selectedItem.itemName}".`,
         });
       } else {
         setSelectedItem(null);
-        setAssetTag("");
-        setAssetName("");
-        setModel("");
-        setManufacturer("");
-        setDescription("");
-        setNotes("");
-        setLocation("");
         setHardwareModelId("");
-        setLocationId("");
-        setWarrantyExpiryDate("");
-        setProcessor("");
-        setRamSpec("");
-        setStorageSpec("");
-        setOperatingSystem("");
+        setDeviceDrafts([]);
         notify({
           tone: "success",
           title: "All verified units registered",
-          description: `Asset ${res.data.assetTag} saved (${nextRegistered}/${selectedItem.quantity}). All units from "${selectedItem.itemName}" are now in the Asset Register.`,
+          description: `Generated tag(s): ${tags}. All ${selectedItem.quantity} unit(s) from "${selectedItem.itemName}" are now in the Asset Register.`,
         });
       }
       await queryClient.invalidateQueries({
         queryKey: ["dashboard", "received-items"],
       });
       await queryClient.invalidateQueries({ queryKey: ["dashboard", "assets"] });
+      await queryClient.invalidateQueries({
+        queryKey: ["itam-ops", "hardware-models"],
+      });
     } catch (err) {
       const msg = resolveErrorMessage(err);
       setErrorMsg(msg);
@@ -557,26 +644,29 @@ export function RegistrationWorkspace() {
         />
       ) : null}
 
-      {createdAsset ? (
+      {createdAssets.length > 0 ? (
         <FeedbackBanner
           tone="success"
-          title={`Asset ${createdAsset.assetTag} Registered (${createdAsset.status})`}
-          description={`Persisted "${createdAsset.name}" in Asset Register. Next step: inspect asset record or assign to a department custodian.`}
+          title={`${createdAssets.length} Asset(s) Registered (${createdAssets.map((a) => a.assetTag).join(", ")})`}
+          description={`Persisted ${createdAssets.length} physical device record(s) with unique auto-generated asset tags in the Asset Register.`}
         />
       ) : null}
 
-      {createdAsset ? (
+      {createdAssets.length > 0 ? (
         <div className="flex flex-wrap gap-2">
-          <Link
-            href={`/assets/${createdAsset.id}`}
-            className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90"
-          >
-            <span>Open Asset #{createdAsset.assetTag}</span>
-            <ArrowRight className="size-3.5" aria-hidden="true" />
-          </Link>
+          {createdAssets.slice(0, 5).map((asset) => (
+            <Link
+              key={asset.id}
+              href={`/assets/${asset.id}`}
+              className="inline-flex items-center gap-1.5 rounded-[20px] bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90"
+            >
+              <span>Open {asset.assetTag}</span>
+              <ArrowRight className="size-3.5" aria-hidden="true" />
+            </Link>
+          ))}
           <Link
             href="/assets/assignments"
-            className="inline-flex items-center gap-1.5 rounded-md border bg-background px-3 py-1.5 text-xs font-medium hover:bg-accent"
+            className="inline-flex items-center gap-1.5 rounded-[20px] border bg-background px-3 py-1.5 text-xs font-medium hover:bg-accent"
           >
             <span>Assign to Department Custodian</span>
           </Link>
@@ -589,9 +679,6 @@ export function RegistrationWorkspace() {
             <FileCheck2 className="size-4 text-primary" aria-hidden="true" />
             <span>Step 1 · Qualify Verified Store Items</span>
           </CardTitle>
-          <CardDescription>
-            Store items verified as acceptable await Asset Officer classification (`FIXED_ASSET`, `INVENTORY_ITEM`, or `REJECTED`).
-          </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <DataTable
@@ -626,18 +713,8 @@ export function RegistrationWorkspace() {
           <CardTitle className="text-base">
             Step 2 · Eligible Items Ready for Fixed Asset Registration
           </CardTitle>
-          <CardDescription>
-            Items qualified as `FIXED_ASSET` with remaining unregistered units. Each physical device receives its own unique asset tag and serial number.
-          </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          {canRegister && eligibleForRegistration.length > 0 && !selectedItem ? (
-            <FeedbackBanner
-              tone="info"
-              title={`${eligibleForRegistration.length} qualified Fixed Asset item(s) ready to register`}
-              description="Qualified items do not enter the Asset Register (or Assignments / Transfers / Disposals) until you click 'Prepare Registration' and submit the registration form."
-            />
-          ) : null}
           <DataTable
             columns={registrationQueueColumns}
             data={eligibleForRegistration}
@@ -668,316 +745,566 @@ export function RegistrationWorkspace() {
       {canRegister && selectedItem ? (
         <div ref={registrationFormRef}>
           <Card className="border-primary/40">
-          <CardHeader>
-            <CardTitle className="text-base">
-              Register Fixed Asset from Item #{selectedItem.id} ({selectedItem.itemName}) — Unit{" "}
-              {getRegisteredCount(selectedItem) + 1} of {selectedItem.quantity}
-            </CardTitle>
-            <CardDescription>
-              {getRemainingCount(selectedItem)} unit(s) remaining to register from this verified batch line. Enter a unique asset tag and serial number for each physical device.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleRegisterAsset} className="space-y-4">
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                <FormField htmlFor="reg-tag" label="Asset Tag" required>
-                  <Input
-                    id="reg-tag"
-                    value={assetTag}
-                    onChange={(e) => setAssetTag(e.target.value)}
-                    maxLength={60}
-                    required
-                  />
-                </FormField>
-                <FormField htmlFor="reg-name" label="Asset Name" required>
-                  <Input
-                    id="reg-name"
-                    value={assetName}
-                    onChange={(e) => setAssetName(e.target.value)}
-                    maxLength={180}
-                    required
-                  />
-                </FormField>
-                <FormField htmlFor="reg-category" label="Asset Category" required>
-                  <Select value={effectiveCategoryId} onValueChange={(v) => v && setCategoryId(v)}>
-                    <SelectTrigger id="reg-category">
-                      <SelectValue placeholder="Select active category">
-                        {(val: string | null) => {
-                          const cat = activeCategories.find(
-                            (c) => String(c.id) === String(val),
-                          );
-                          return cat
-                            ? `${cat.code} — ${cat.name}`
-                            : "Select active category";
+            <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <CardTitle className="text-base">
+                Register Physical Assets — {selectedItem.itemName} ({deviceDrafts.length} of{" "}
+                {getRemainingCount(selectedItem)} remaining unit(s))
+              </CardTitle>
+              <Link
+                href="/assets/models-locations"
+                className="text-xs font-medium text-primary hover:underline"
+              >
+                + Manage / Create Hardware Models
+              </Link>
+            </CardHeader>
+            <CardContent>
+              <form onSubmit={handleRegisterAssets} className="space-y-5">
+                {/* Section A: Receiving Information & Hardware Model */}
+                <div className="space-y-3 rounded-lg border bg-muted/20 p-4">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                    Section A · Receiving Information &amp; Product Model
+                  </p>
+                  <div className="grid gap-3 text-xs sm:grid-cols-2 lg:grid-cols-4">
+                    <div className="rounded-md border bg-background p-2.5">
+                      <p className="text-muted-foreground">Receiving Reference</p>
+                      <p className="mt-0.5 font-mono font-semibold">
+                        {selectedItem.receivingReference} (Item #{selectedItem.id})
+                      </p>
+                    </div>
+                    <div className="rounded-md border bg-background p-2.5">
+                      <p className="text-muted-foreground">Item Description</p>
+                      <p className="mt-0.5 font-medium">
+                        {selectedItem.itemName}
+                        {selectedItem.description ? ` — ${selectedItem.description}` : ""}
+                      </p>
+                    </div>
+                    <div className="rounded-md border bg-background p-2.5">
+                      <p className="text-muted-foreground">Received / Registered</p>
+                      <p className="mt-0.5 font-semibold">
+                        {selectedItem.quantity} received · {getRegisteredCount(selectedItem)} registered
+                      </p>
+                    </div>
+                    <div className="rounded-md border bg-background p-2.5">
+                      <p className="text-muted-foreground">Remaining Unregistered</p>
+                      <p className="mt-0.5 font-semibold text-primary">
+                        {getRemainingCount(selectedItem)} unit(s)
+                      </p>
+                    </div>
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <FormField htmlFor="reg-hw-model" label="Hardware Model" required>
+                      <HardwareModelPicker
+                        id="reg-hw-model"
+                        ariaLabel="Hardware Model"
+                        models={activeHardwareModels}
+                        value={hardwareModelId}
+                        isLoading={hardwareModelsQuery.isLoading}
+                        isError={hardwareModelsQuery.isError}
+                        error={hardwareModelsQuery.error}
+                        permissionMissing={!canReadModels}
+                        onRetry={() => void hardwareModelsQuery.refetch()}
+                        placeholder="Select active hardware model"
+                        onSelect={(chosen) => {
+                          if (!chosen) {
+                            setHardwareModelId("");
+                            return;
+                          }
+                          setHardwareModelId(String(chosen.id));
+                          setCategoryId(String(chosen.categoryId));
                         }}
-                      </SelectValue>
-                    </SelectTrigger>
-                    <SelectContent>
-                      {activeCategories.map((cat) => (
-                        <SelectItem key={cat.id} value={String(cat.id)}>
-                          {cat.code} — {cat.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </FormField>
-                <FormField htmlFor="reg-hw-model" label="Hardware Model" required>
-                  <HardwareModelPicker
-                    id="reg-hw-model"
-                    ariaLabel="Hardware Model"
-                    models={activeHardwareModels}
-                    value={hardwareModelId}
-                    isLoading={hardwareModelsQuery.isLoading}
-                    isError={hardwareModelsQuery.isError}
-                    error={hardwareModelsQuery.error}
-                    permissionMissing={!canReadModels}
-                    onRetry={() => void hardwareModelsQuery.refetch()}
-                    placeholder="Select active hardware model"
-                    onSelect={(chosen) => {
-                      if (!chosen) {
-                        setHardwareModelId("");
-                        return;
-                      }
-                      setHardwareModelId(String(chosen.id));
-                      setCategoryId(String(chosen.categoryId));
-                      setModel(chosen.modelName);
-                      setManufacturer(chosen.manufacturer);
-                      setProcessor(chosen.defaultProcessor ?? "");
-                      setRamSpec(chosen.defaultRamSpec ?? "");
-                      setStorageSpec(chosen.defaultStorageSpec ?? "");
-                      setOperatingSystem(chosen.defaultOperatingSystem ?? "");
-                    }}
-                  />
-                </FormField>
-                <FormField htmlFor="reg-serial" label="Serial Number">
-                  <Input
-                    id="reg-serial"
-                    value={serialNumber}
-                    onChange={(e) => setSerialNumber(e.target.value)}
-                    maxLength={120}
-                  />
-                </FormField>
-                <FormField htmlFor="reg-model" label="Model">
-                  <Input
-                    id="reg-model"
-                    value={model}
-                    onChange={(e) => setModel(e.target.value)}
-                    maxLength={100}
-                  />
-                </FormField>
-                <FormField htmlFor="reg-mfg" label="Manufacturer">
-                  <Input
-                    id="reg-mfg"
-                    value={manufacturer}
-                    onChange={(e) => setManufacturer(e.target.value)}
-                    maxLength={100}
-                  />
-                </FormField>
-                <FormField htmlFor="reg-acq-date" label="Acquisition Date">
-                  <Input
-                    id="reg-acq-date"
-                    type="date"
-                    value={acquisitionDate}
-                    onChange={(e) => setAcquisitionDate(e.target.value)}
-                  />
-                </FormField>
-                <FormField htmlFor="reg-acq-cost" label="Acquisition Cost">
-                  <Input
-                    id="reg-acq-cost"
-                    type="number"
-                    min={0}
-                    step="0.01"
-                    value={acquisitionCost}
-                    onChange={(e) => setAcquisitionCost(e.target.value)}
-                  />
-                </FormField>
-                <FormField htmlFor="reg-currency" label="Currency Code (ISO 3-letter)">
-                  <Input
-                    id="reg-currency"
-                    value={currencyCode}
-                    onChange={(e) => setCurrencyCode(e.target.value.toUpperCase())}
-                    maxLength={3}
-                    pattern="^[A-Z]{3}$"
-                  />
-                </FormField>
-                <FormField htmlFor="reg-cond" label="Initial Condition">
-                  <Select
-                    value={initialCondition}
-                    onValueChange={(v) => setInitialCondition(v as AssetCondition)}
-                  >
-                    <SelectTrigger id="reg-cond">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {CONDITIONS.map((cond) => (
-                        <SelectItem key={cond} value={cond}>
-                          {cond}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </FormField>
-                <FormField htmlFor="reg-location" label="Initial Location">
-                  {activeLocations.length > 0 ? (
-                    <Select
-                      value={locationId || "__TEXT__"}
-                      onValueChange={(v) => {
-                        const nextId = !v || v === "__TEXT__" ? "" : v;
-                        setLocationId(nextId);
-                        const chosen = activeLocations.find(
-                          (l) => String(l.id) === nextId,
-                        );
-                        if (chosen) {
-                          setLocation(chosen.name);
+                      />
+                    </FormField>
+                    <FormField htmlFor="reg-model-cat" label="Category (from Model)">
+                      <Input
+                        id="reg-model-cat"
+                        value={
+                          selectedModel
+                            ? `${selectedModel.categoryName} (${selectedModel.manufacturer})`
+                            : "Select a hardware model"
                         }
-                      }}
-                    >
-                      <SelectTrigger id="reg-location">
-                        <SelectValue placeholder="Select structured location">
-                          {(val: string | null) => {
-                            if (!val || val === "__TEXT__") {
-                              return "Custom / Text Location";
-                            }
-                            const chosen = activeLocations.find(
-                              (l) => String(l.id) === String(val),
-                            );
-                            return chosen
-                              ? `${chosen.code} — ${chosen.name}`
-                              : "Select structured location";
-                          }}
-                        </SelectValue>
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="__TEXT__">Custom / Text Location</SelectItem>
-                        {activeLocations.map((l) => (
-                          <SelectItem key={l.id} value={String(l.id)}>
-                            {l.code} — {l.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  ) : (
-                    <Input
-                      id="reg-location"
-                      value={location}
-                      onChange={(e) => setLocation(e.target.value)}
-                      maxLength={180}
-                      placeholder="HQ Vault / IT Stockroom"
-                    />
-                  )}
-                </FormField>
-                <FormField htmlFor="reg-warranty" label="Warranty Expiry Date">
-                  <Input
-                    id="reg-warranty"
-                    type="date"
-                    value={warrantyExpiryDate}
-                    onChange={(e) => setWarrantyExpiryDate(e.target.value)}
-                  />
-                </FormField>
-              </div>
-              <div className="rounded-lg border bg-muted/20 p-3">
-                <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  IT Hardware Technical Specifications
-                </p>
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                  <FormField htmlFor="reg-cpu" label="Processor">
-                    <Input
-                      id="reg-cpu"
-                      value={processor}
-                      onChange={(e) => setProcessor(e.target.value)}
-                      placeholder="Intel Core Ultra 7 / EPYC"
-                      maxLength={150}
-                    />
-                  </FormField>
-                  <FormField htmlFor="reg-ram" label="RAM Specification">
-                    <Input
-                      id="reg-ram"
-                      value={ramSpec}
-                      onChange={(e) => setRamSpec(e.target.value)}
-                      placeholder="32GB DDR5"
-                      maxLength={80}
-                    />
-                  </FormField>
-                  <FormField htmlFor="reg-storage" label="Storage">
-                    <Input
-                      id="reg-storage"
-                      value={storageSpec}
-                      onChange={(e) => setStorageSpec(e.target.value)}
-                      placeholder="1TB NVMe SSD"
-                      maxLength={120}
-                    />
-                  </FormField>
-                  <FormField htmlFor="reg-os" label="Operating System">
-                    <Input
-                      id="reg-os"
-                      value={operatingSystem}
-                      onChange={(e) => setOperatingSystem(e.target.value)}
-                      placeholder="Windows 11 Pro / Ubuntu 24.04"
-                      maxLength={120}
-                    />
-                  </FormField>
-                  <FormField htmlFor="reg-hostname" label="Hostname">
-                    <Input
-                      id="reg-hostname"
-                      value={hostname}
-                      onChange={(e) => setHostname(e.target.value)}
-                      placeholder="eng-lt-01.corp.local"
-                      maxLength={120}
-                    />
-                  </FormField>
-                  <FormField htmlFor="reg-ip" label="IP Address">
-                    <Input
-                      id="reg-ip"
-                      value={ipAddress}
-                      onChange={(e) => setIpAddress(e.target.value)}
-                      placeholder="10.20.1.44"
-                      maxLength={60}
-                    />
-                  </FormField>
-                  <FormField htmlFor="reg-mac" label="MAC Address">
-                    <Input
-                      id="reg-mac"
-                      value={macAddress}
-                      onChange={(e) => setMacAddress(e.target.value)}
-                      placeholder="AA:BB:CC:DD:EE:01"
-                      maxLength={60}
-                    />
-                  </FormField>
+                        readOnly
+                        disabled
+                        className="bg-muted text-muted-foreground"
+                      />
+                    </FormField>
+                  </div>
                 </div>
-              </div>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <FormField htmlFor="reg-desc" label="Description">
-                  <Textarea
-                    id="reg-desc"
-                    value={description}
-                    onChange={(e) => setDescription(e.target.value)}
-                    rows={2}
-                  />
-                </FormField>
-                <FormField htmlFor="reg-notes" label="Registration Notes">
-                  <Textarea
-                    id="reg-notes"
-                    value={notes}
-                    onChange={(e) => setNotes(e.target.value)}
-                    rows={2}
-                  />
-                </FormField>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <Button type="submit" disabled={registering}>
-                  {registering ? "Registering..." : "Register Fixed Asset"}
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setSelectedItem(null)}
-                >
-                  Cancel
-                </Button>
-              </div>
-            </form>
-          </CardContent>
-        </Card>
+
+                {/* Per-Device Entries (Sections B, C, D) */}
+                <div className="space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                      Physical Device Entries ({deviceDrafts.length} /{" "}
+                      {getRemainingCount(selectedItem)} remaining)
+                    </p>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={deviceDrafts.length >= getRemainingCount(selectedItem)}
+                      onClick={handleAddDeviceEntry}
+                    >
+                      <Plus className="size-3.5" aria-hidden="true" />
+                      <span>Add Another Device</span>
+                    </Button>
+                  </div>
+
+                  {deviceDrafts.map((draft, index) => (
+                    <div
+                      key={draft.key}
+                      className="space-y-4 rounded-xl border border-border bg-card p-4"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-sm font-semibold">
+                          Device #{index + 1}
+                          {selectedModel ? ` · ${selectedModel.modelName}` : ""}
+                        </p>
+                        {deviceDrafts.length > 1 ? (
+                          <Button
+                            type="button"
+                            size="xs"
+                            variant="outline"
+                            className="text-destructive"
+                            onClick={() => handleRemoveDeviceEntry(draft.key)}
+                          >
+                            <Trash2 className="size-3.5" aria-hidden="true" />
+                            <span>Remove</span>
+                          </Button>
+                        ) : null}
+                      </div>
+
+                      {/* Section B: Physical Device Identification */}
+                      <div className="space-y-2">
+                        <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                          Section B · Physical Device Identification
+                        </p>
+                        <div className="grid gap-3 sm:grid-cols-3">
+                          <FormField
+                            htmlFor={`${draft.key}-tag`}
+                            label="Asset Tag (System Generated)"
+                          >
+                            <Input
+                              id={`${draft.key}-tag`}
+                              value="Auto-generated (AST-XXXX)"
+                              readOnly
+                              disabled
+                              aria-readonly="true"
+                              className="bg-muted font-mono text-muted-foreground"
+                            />
+                          </FormField>
+                          <FormField
+                            htmlFor={`${draft.key}-name`}
+                            label="Device Name"
+                            required
+                          >
+                            <Input
+                              id={`${draft.key}-name`}
+                              value={draft.name}
+                              onChange={(e) =>
+                                updateDraft(draft.key, { name: e.target.value })
+                              }
+                              maxLength={180}
+                              required
+                            />
+                          </FormField>
+                          <FormField
+                            htmlFor={`${draft.key}-serial`}
+                            label="Serial Number"
+                          >
+                            <Input
+                              id={`${draft.key}-serial`}
+                              value={draft.serialNumber}
+                              onChange={(e) =>
+                                updateDraft(draft.key, {
+                                  serialNumber: e.target.value,
+                                })
+                              }
+                              maxLength={120}
+                              placeholder="Unique device serial"
+                            />
+                          </FormField>
+                        </div>
+                      </div>
+
+                      {/* Section C: Actual Hardware Configuration (category-aware) */}
+                      <div className="space-y-2 rounded-lg border bg-muted/20 p-3">
+                        <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                          Section C · Actual Hardware Configuration (Optional)
+                        </p>
+                        {specProfile === "COMPUTER" ? (
+                          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                            <FormField htmlFor={`${draft.key}-cpu`} label="Processor">
+                              <Input
+                                id={`${draft.key}-cpu`}
+                                value={draft.processor}
+                                onChange={(e) =>
+                                  updateDraft(draft.key, {
+                                    processor: e.target.value,
+                                  })
+                                }
+                                placeholder="e.g. Core i7-1365U"
+                                maxLength={150}
+                              />
+                            </FormField>
+                            <FormField htmlFor={`${draft.key}-ram`} label="RAM">
+                              <Input
+                                id={`${draft.key}-ram`}
+                                value={draft.ramSpec}
+                                onChange={(e) =>
+                                  updateDraft(draft.key, {
+                                    ramSpec: e.target.value,
+                                  })
+                                }
+                                placeholder="e.g. 16 GB DDR5"
+                                maxLength={80}
+                              />
+                            </FormField>
+                            <FormField
+                              htmlFor={`${draft.key}-storage`}
+                              label="Storage"
+                            >
+                              <Input
+                                id={`${draft.key}-storage`}
+                                value={draft.storageSpec}
+                                onChange={(e) =>
+                                  updateDraft(draft.key, {
+                                    storageSpec: e.target.value,
+                                  })
+                                }
+                                placeholder="e.g. 512 GB NVMe"
+                                maxLength={120}
+                              />
+                            </FormField>
+                            <FormField
+                              htmlFor={`${draft.key}-os`}
+                              label="Operating System"
+                            >
+                              <Input
+                                id={`${draft.key}-os`}
+                                value={draft.operatingSystem}
+                                onChange={(e) =>
+                                  updateDraft(draft.key, {
+                                    operatingSystem: e.target.value,
+                                  })
+                                }
+                                placeholder="e.g. Windows 11 Pro"
+                                maxLength={120}
+                              />
+                            </FormField>
+                            <FormField
+                              htmlFor={`${draft.key}-host`}
+                              label="Hostname"
+                            >
+                              <Input
+                                id={`${draft.key}-host`}
+                                value={draft.hostname}
+                                onChange={(e) =>
+                                  updateDraft(draft.key, {
+                                    hostname: e.target.value,
+                                  })
+                                }
+                                maxLength={120}
+                              />
+                            </FormField>
+                            <FormField htmlFor={`${draft.key}-ip`} label="IP Address">
+                              <Input
+                                id={`${draft.key}-ip`}
+                                value={draft.ipAddress}
+                                onChange={(e) =>
+                                  updateDraft(draft.key, {
+                                    ipAddress: e.target.value,
+                                  })
+                                }
+                                maxLength={60}
+                              />
+                            </FormField>
+                            <FormField
+                              htmlFor={`${draft.key}-mac`}
+                              label="MAC Address"
+                            >
+                              <Input
+                                id={`${draft.key}-mac`}
+                                value={draft.macAddress}
+                                onChange={(e) =>
+                                  updateDraft(draft.key, {
+                                    macAddress: e.target.value,
+                                  })
+                                }
+                                maxLength={60}
+                              />
+                            </FormField>
+                          </div>
+                        ) : specProfile !== "OTHER" ? (
+                          <div className="grid gap-3 sm:grid-cols-3">
+                            {CATEGORY_EXTRA_FIELDS[specProfile].map((field) => (
+                              <FormField
+                                key={field.key}
+                                htmlFor={`${draft.key}-${field.key}`}
+                                label={field.label}
+                              >
+                                <Input
+                                  id={`${draft.key}-${field.key}`}
+                                  value={draft.extraFields[field.key] ?? ""}
+                                  onChange={(e) =>
+                                    updateDraftExtra(
+                                      draft.key,
+                                      field.key,
+                                      e.target.value,
+                                    )
+                                  }
+                                  placeholder={field.placeholder}
+                                />
+                              </FormField>
+                            ))}
+                          </div>
+                        ) : null}
+                        <FormField
+                          htmlFor={`${draft.key}-other-specs`}
+                          label="Other Specifications"
+                        >
+                          <Input
+                            id={`${draft.key}-other-specs`}
+                            value={draft.otherSpecs}
+                            onChange={(e) =>
+                              updateDraft(draft.key, {
+                                otherSpecs: e.target.value,
+                              })
+                            }
+                            placeholder="Optional extra device specifications"
+                          />
+                        </FormField>
+                      </div>
+
+                      {/* Section D: Acquisition Information */}
+                      <div className="space-y-2">
+                        <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                          Section D · Acquisition Information
+                        </p>
+                        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                          <FormField
+                            htmlFor={`${draft.key}-acq-cost`}
+                            label="Acquisition Cost"
+                          >
+                            <Input
+                              id={`${draft.key}-acq-cost`}
+                              type="number"
+                              min={0}
+                              step="0.01"
+                              value={draft.acquisitionCost}
+                              onChange={(e) =>
+                                updateDraft(draft.key, {
+                                  acquisitionCost: e.target.value,
+                                })
+                              }
+                            />
+                          </FormField>
+                          <FormField
+                            htmlFor={`${draft.key}-currency`}
+                            label="Currency"
+                          >
+                            <Input
+                              id={`${draft.key}-currency`}
+                              value={draft.currencyCode}
+                              onChange={(e) =>
+                                updateDraft(draft.key, {
+                                  currencyCode: e.target.value.toUpperCase(),
+                                })
+                              }
+                              maxLength={3}
+                              pattern="^[A-Z]{3}$"
+                            />
+                          </FormField>
+                          <FormField
+                            htmlFor={`${draft.key}-acq-date`}
+                            label="Acquisition Date"
+                          >
+                            <Input
+                              id={`${draft.key}-acq-date`}
+                              type="date"
+                              value={draft.acquisitionDate}
+                              onChange={(e) =>
+                                updateDraft(draft.key, {
+                                  acquisitionDate: e.target.value,
+                                })
+                              }
+                            />
+                          </FormField>
+                          <FormField
+                            htmlFor={`${draft.key}-cond`}
+                            label="Initial Condition"
+                          >
+                            <Select
+                              value={draft.initialCondition}
+                              onValueChange={(v) =>
+                                updateDraft(draft.key, {
+                                  initialCondition: v as AssetCondition,
+                                })
+                              }
+                            >
+                              <SelectTrigger id={`${draft.key}-cond`}>
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {CONDITIONS.map((cond) => (
+                                  <SelectItem key={cond} value={cond}>
+                                    {cond}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </FormField>
+                          <FormField
+                            htmlFor={`${draft.key}-w-start`}
+                            label="Warranty Start Date"
+                          >
+                            <Input
+                              id={`${draft.key}-w-start`}
+                              type="date"
+                              value={draft.warrantyStartDate}
+                              onChange={(e) =>
+                                updateDraft(draft.key, {
+                                  warrantyStartDate: e.target.value,
+                                })
+                              }
+                            />
+                          </FormField>
+                          <FormField
+                            htmlFor={`${draft.key}-w-end`}
+                            label="Warranty End Date"
+                          >
+                            <Input
+                              id={`${draft.key}-w-end`}
+                              type="date"
+                              value={draft.warrantyExpiryDate}
+                              onChange={(e) =>
+                                updateDraft(draft.key, {
+                                  warrantyExpiryDate: e.target.value,
+                                })
+                              }
+                            />
+                          </FormField>
+                          <FormField
+                            htmlFor={`${draft.key}-location`}
+                            label="Initial Location"
+                            className="sm:col-span-2"
+                          >
+                            {activeLocations.length > 0 ? (
+                              <Select
+                                value={draft.locationId || "__TEXT__"}
+                                onValueChange={(v) => {
+                                  const nextId =
+                                    !v || v === "__TEXT__" ? "" : v;
+                                  const chosen = activeLocations.find(
+                                    (l) => String(l.id) === nextId,
+                                  );
+                                  updateDraft(draft.key, {
+                                    locationId: nextId,
+                                    location: chosen
+                                      ? chosen.name
+                                      : draft.location,
+                                  });
+                                }}
+                              >
+                                <SelectTrigger id={`${draft.key}-location`}>
+                                  <SelectValue placeholder="Select structured location">
+                                    {(val: string | null) => {
+                                      if (!val || val === "__TEXT__") {
+                                        return "Custom / Text Location";
+                                      }
+                                      const chosen = activeLocations.find(
+                                        (l) => String(l.id) === String(val),
+                                      );
+                                      return chosen
+                                        ? `${chosen.code} — ${chosen.name}`
+                                        : "Select structured location";
+                                    }}
+                                  </SelectValue>
+                                </SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="__TEXT__">
+                                    Custom / Text Location
+                                  </SelectItem>
+                                  {activeLocations.map((l) => (
+                                    <SelectItem key={l.id} value={String(l.id)}>
+                                      {l.code} — {l.name}
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            ) : (
+                              <Input
+                                id={`${draft.key}-location`}
+                                value={draft.location}
+                                onChange={(e) =>
+                                  updateDraft(draft.key, {
+                                    location: e.target.value,
+                                  })
+                                }
+                                maxLength={180}
+                                placeholder="HQ Vault / IT Stockroom"
+                              />
+                            )}
+                          </FormField>
+                        </div>
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <FormField
+                            htmlFor={`${draft.key}-desc`}
+                            label="Description"
+                          >
+                            <Textarea
+                              id={`${draft.key}-desc`}
+                              value={draft.description}
+                              onChange={(e) =>
+                                updateDraft(draft.key, {
+                                  description: e.target.value,
+                                })
+                              }
+                              rows={2}
+                            />
+                          </FormField>
+                          <FormField
+                            htmlFor={`${draft.key}-notes`}
+                            label="Additional Notes"
+                          >
+                            <Textarea
+                              id={`${draft.key}-notes`}
+                              value={draft.notes}
+                              onChange={(e) =>
+                                updateDraft(draft.key, {
+                                  notes: e.target.value,
+                                })
+                              }
+                              rows={2}
+                            />
+                          </FormField>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  <Button type="submit" disabled={registering}>
+                    {registering
+                      ? "Registering..."
+                      : deviceDrafts.length > 1
+                        ? `Register ${deviceDrafts.length} Devices`
+                        : "Register Asset"}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => {
+                      setSelectedItem(null);
+                      setDeviceDrafts([]);
+                    }}
+                  >
+                    Cancel
+                  </Button>
+                </div>
+              </form>
+            </CardContent>
+          </Card>
         </div>
       ) : null}
     </div>
