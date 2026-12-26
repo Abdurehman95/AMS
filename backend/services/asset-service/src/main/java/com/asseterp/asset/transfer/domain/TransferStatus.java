@@ -5,6 +5,7 @@ public enum TransferStatus {
     APPROVED,
     REJECTED,
     PROCESSED,
+    AWAITING_RECEIPT,
     RECEIVED,
     CANCELLED
 }
