@@ -281,6 +281,7 @@ describe("Module Launcher & Role Workspaces", () => {
         content: [
           {
             id: 42,
+            transferReference: "TRF-0042",
             assetId: 9,
             assetTag: "AST-0009",
             fromDepartmentId: 1,
@@ -318,6 +319,7 @@ describe("Module Launcher & Role Workspaces", () => {
         correlationId: "cid-2",
         data: {
           id: 42,
+          transferReference: "TRF-0042",
           assetId: 9,
           assetTag: "AST-0009",
           fromDepartmentId: 1,
@@ -452,7 +454,7 @@ describe("Module Launcher & Role Workspaces", () => {
       await screen.findByText(/Internal Work Order · MNT-TEST01/),
     ).toBeInTheDocument();
     const completeBtn = await screen.findByRole("button", {
-      name: "Complete Repair & Mark Ready for Collection",
+      name: "Complete Repair",
     });
     expect(completeBtn).toBeDisabled();
   });
@@ -535,6 +537,7 @@ describe("Module Launcher & Role Workspaces", () => {
           content: [
             {
               id: 77,
+              transferReference: "TRF-0077",
               assetId: 44,
               assetTag: "AST-TR-44",
               fromDepartmentId: 1,
@@ -573,6 +576,7 @@ describe("Module Launcher & Role Workspaces", () => {
         correlationId: "cid-3",
         data: {
           id: 77,
+          transferReference: "TRF-0077",
           assetId: 44,
           assetTag: "AST-TR-44",
           fromDepartmentId: 1,
@@ -602,17 +606,24 @@ describe("Module Launcher & Role Workspaces", () => {
 
     expect(await screen.findByText(/AST-TR-44/)).toBeInTheDocument();
     expect(listTransfersSpy).toHaveBeenCalledWith({
-      status: "PROCESSED",
       page: 0,
-      size: 10,
+      size: 50,
     });
 
     fireEvent.click(
-      screen.getByRole("button", { name: "Confirm Transfer Receipt" }),
+      screen.getByRole("button", { name: /^Confirm Receipt$/i }),
     );
+    const confirmBtns = await screen.findAllByRole("button", {
+      name: /^Confirm Receipt$/i,
+    });
+    fireEvent.click(confirmBtns[confirmBtns.length - 1]!);
 
     await waitFor(() => {
-      expect(confirmReceiptSpy).toHaveBeenCalledWith(77);
+      expect(confirmReceiptSpy).toHaveBeenCalledWith(77, {
+        receiptRemarks: undefined,
+        confirmedLocationId: undefined,
+        observedCondition: undefined,
+      });
     });
   });
 

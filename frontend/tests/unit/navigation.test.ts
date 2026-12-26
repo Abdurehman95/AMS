@@ -47,6 +47,7 @@ describe("workspace navigation configuration", () => {
       "/custodian/receipts",
       "/custodian/requests",
       "/custodian/software",
+      "/custodian/software-requests",
       "/custodian/summary",
     ]);
     expect(hrefs).not.toContain("/assets");
@@ -133,6 +134,7 @@ describe("workspace navigation configuration", () => {
       "/admin/maintenance",
       "/admin/departments",
       "/admin/employees",
+      "/admin/offboarding-tasks",
       "/admin/users",
       "/admin/roles",
       "/admin/role-assignments",

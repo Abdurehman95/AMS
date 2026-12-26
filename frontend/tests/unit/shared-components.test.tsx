@@ -14,6 +14,7 @@ import { AppProviders } from "@/shared/providers/AppProviders";
 
 vi.mock("next/navigation", () => ({
   usePathname: vi.fn(() => "/assets"),
+  useRouter: vi.fn(() => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() })),
 }));
 
 function SearchHarness() {
@@ -125,9 +126,9 @@ describe("P1 shared components and AppShell", () => {
 
     expect(screen.getByRole("heading", { name: "Assets Workspace" })).toBeInTheDocument();
     expect(screen.queryByText("Current Workspace")).not.toBeInTheDocument();
-    expect(
-      screen.getAllByText("IT Asset Management").length,
-    ).toBeGreaterThan(0);
+    const searchBtn = screen.getByRole("button", { name: "Search workspace" });
+    expect(searchBtn).toBeInTheDocument();
+    expect(screen.queryByText("ITAM")).not.toBeInTheDocument();
     const sidebarNav = screen.getByRole("navigation", { name: "Primary navigation" });
     expect(within(sidebarNav).getByRole("link", { name: "Dashboard" })).toHaveAttribute(
       "aria-current",

@@ -91,10 +91,6 @@ describe("P8 ITAM Snipe-IT-inspired Capabilities UI", () => {
           categoryCode: "IT-HW",
           categoryName: "IT Workstations",
           productNumber: "LAT-5440",
-          defaultProcessor: "Intel Core i7",
-          defaultRamSpec: "16GB",
-          defaultStorageSpec: "512GB NVMe",
-          defaultOperatingSystem: "Windows 11 Pro",
           defaultWarrantyMonths: 36,
           description: null,
           active: true,
@@ -363,10 +359,6 @@ describe("P8 ITAM Snipe-IT-inspired Capabilities UI", () => {
             categoryCode: "LAPTOP",
             categoryName: "Laptop",
             productNumber: null,
-            defaultProcessor: "Intel Core i7",
-            defaultRamSpec: "16GB",
-            defaultStorageSpec: "512GB NVMe",
-            defaultOperatingSystem: "Windows 11 Pro",
             defaultWarrantyMonths: 36,
             description: null,
             active: true,
@@ -383,10 +375,6 @@ describe("P8 ITAM Snipe-IT-inspired Capabilities UI", () => {
             categoryCode: "DESKTOP",
             categoryName: "Desktop",
             productNumber: null,
-            defaultProcessor: null,
-            defaultRamSpec: null,
-            defaultStorageSpec: null,
-            defaultOperatingSystem: null,
             defaultWarrantyMonths: 36,
             description: null,
             active: true,
@@ -403,10 +391,6 @@ describe("P8 ITAM Snipe-IT-inspired Capabilities UI", () => {
             categoryCode: "LAPTOP",
             categoryName: "Laptop",
             productNumber: null,
-            defaultProcessor: null,
-            defaultRamSpec: null,
-            defaultStorageSpec: null,
-            defaultOperatingSystem: null,
             defaultWarrantyMonths: null,
             description: null,
             active: false,
@@ -513,7 +497,7 @@ describe("P8 ITAM Snipe-IT-inspired Capabilities UI", () => {
     expect(hwTrigger).toHaveTextContent("Dell Latitude 5440 (MOD-LAT5440)");
 
     // Add second row (inventory item) and save
-    fireEvent.click(screen.getByRole("button", { name: /Add Item Row/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Add Item/i }));
     const invTrigger = await screen.findByRole("combobox", {
       name: "Inventory Item",
     });

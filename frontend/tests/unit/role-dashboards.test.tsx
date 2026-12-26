@@ -203,6 +203,7 @@ describe("P3 seven role-specific dashboards (data, empty, and error states)", ()
       pageEnvelope([
         {
           id: 31,
+          transferReference: "TRF-0031",
           assetId: 1,
           assetTag: "AST-100",
           fromDepartmentId: 1,

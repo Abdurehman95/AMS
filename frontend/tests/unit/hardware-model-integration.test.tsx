@@ -45,10 +45,6 @@ const laptopModel = {
   categoryCode: "LAPTOP",
   categoryName: "Laptop",
   productNumber: "LAT-5440",
-  defaultProcessor: "Intel Core i7-1365U",
-  defaultRamSpec: "16GB DDR5",
-  defaultStorageSpec: "512GB NVMe",
-  defaultOperatingSystem: "Windows 11 Pro",
   defaultWarrantyMonths: 36,
   description: "Enterprise laptop",
   active: true,
@@ -66,10 +62,6 @@ const desktopModel = {
   categoryCode: "DESKTOP",
   categoryName: "Desktop",
   productNumber: "OPT-7010",
-  defaultProcessor: "Intel Core i5-13500",
-  defaultRamSpec: "32GB DDR4",
-  defaultStorageSpec: "1TB NVMe",
-  defaultOperatingSystem: "Windows 11 Pro",
   defaultWarrantyMonths: 36,
   description: "Desktop workstation",
   active: true,
@@ -145,7 +137,7 @@ describe("Hardware Model integration across Registration & Asset Register", () =
     );
   });
 
-  it("requires hardware model selection and auto-populates default specs in Qualify & Register", async () => {
+  it("registers multiple physical devices with independent specs under one model", async () => {
     vi.spyOn(assetServiceClient, "listReceivedItems").mockImplementation(
       async (params) => {
         if (params?.qualificationStatus === "FIXED_ASSET") {
@@ -185,38 +177,75 @@ describe("Hardware Model integration across Registration & Asset Register", () =
       },
     );
 
-    const registerSpy = vi
-      .spyOn(assetServiceClient, "registerAsset")
+    const batchSpy = vi
+      .spyOn(assetServiceClient, "registerAssetBatch")
       .mockResolvedValue(
-        okSingle({
-          id: 100,
-          assetTag: "IT-8-001-2026",
-          name: "Dell Laptop Batch",
-          description: "Batch delivery",
-          categoryId: 1,
-          categoryCode: "LAPTOP",
-          categoryName: "Laptop",
-          receivedItemId: 8,
-          serialNumber: "SN-UNIT-1",
-          model: "Latitude 5440",
-          manufacturer: "Dell",
-          acquisitionDate: "2026-12-20",
-          acquisitionCost: 1200,
-          currencyCode: "ETB",
-          status: "AVAILABLE",
-          currentCondition: "NEW",
-          location: "IT Store Room",
-          notes: null,
-          currentDepartmentId: null,
-          currentDepartmentCode: null,
-          currentCustodianSubjectId: null,
-          hardwareModelId: 21,
-          hardwareModelCode: "MOD-LAT5440",
-          hardwareModelName: "Latitude 5440",
-          version: 0,
-          createdAt: "2026-12-23T00:00:00Z",
-          updatedAt: "2026-12-23T00:00:00Z",
-        }),
+        okSingle([
+          {
+            id: 100,
+            assetTag: "AST-0001",
+            name: "Dell Laptop Batch",
+            description: "Batch delivery",
+            categoryId: 1,
+            categoryCode: "LAPTOP",
+            categoryName: "Laptop",
+            receivedItemId: 8,
+            serialNumber: "SN-UNIT-1",
+            model: "Latitude 5440",
+            manufacturer: "Dell",
+            acquisitionDate: "2026-12-20",
+            acquisitionCost: 1200,
+            currencyCode: "ETB",
+            status: "AVAILABLE",
+            currentCondition: "NEW",
+            location: "IT Store Room",
+            notes: null,
+            currentDepartmentId: null,
+            currentDepartmentCode: null,
+            currentCustodianSubjectId: null,
+            hardwareModelId: 21,
+            hardwareModelCode: "MOD-LAT5440",
+            hardwareModelName: "Latitude 5440",
+            processor: "Core i5",
+            ramSpec: "8 GB",
+            storageSpec: "256 GB",
+            version: 0,
+            createdAt: "2026-12-23T00:00:00Z",
+            updatedAt: "2026-12-23T00:00:00Z",
+          },
+          {
+            id: 101,
+            assetTag: "AST-0002",
+            name: "Dell Laptop Batch",
+            description: "Batch delivery",
+            categoryId: 1,
+            categoryCode: "LAPTOP",
+            categoryName: "Laptop",
+            receivedItemId: 8,
+            serialNumber: "SN-UNIT-2",
+            model: "Latitude 5440",
+            manufacturer: "Dell",
+            acquisitionDate: "2026-12-20",
+            acquisitionCost: 1200,
+            currencyCode: "ETB",
+            status: "AVAILABLE",
+            currentCondition: "NEW",
+            location: "IT Store Room",
+            notes: null,
+            currentDepartmentId: null,
+            currentDepartmentCode: null,
+            currentCustodianSubjectId: null,
+            hardwareModelId: 21,
+            hardwareModelCode: "MOD-LAT5440",
+            hardwareModelName: "Latitude 5440",
+            processor: "Core i7",
+            ramSpec: "16 GB",
+            storageSpec: "512 GB",
+            version: 0,
+            createdAt: "2026-12-23T00:00:00Z",
+            updatedAt: "2026-12-23T00:00:00Z",
+          },
+        ]),
       );
 
     render(
@@ -231,14 +260,14 @@ describe("Hardware Model integration across Registration & Asset Register", () =
 
     // Submitting without hardware model is blocked
     fireEvent.click(
-      screen.getByRole("button", { name: "Register Fixed Asset" }),
+      screen.getByRole("button", { name: "Register Asset" }),
     );
     expect(
-      await screen.findByText(/Select an active Hardware Model template/i),
+      await screen.findByText(/Please select a hardware model\./i),
     ).toBeInTheDocument();
-    expect(registerSpy).not.toHaveBeenCalled();
+    expect(batchSpy).not.toHaveBeenCalled();
 
-    // Selecting hardware model auto-populates model, manufacturer, and default specs
+    // Selecting hardware model links the model without copying device-level specs
     const modelTrigger = screen.getByRole("combobox", {
       name: "Hardware Model",
     });
@@ -250,31 +279,53 @@ describe("Hardware Model integration across Registration & Asset Register", () =
       }),
     );
 
-    expect(screen.getByLabelText("Model")).toHaveValue("Latitude 5440");
-    expect(screen.getByLabelText("Manufacturer")).toHaveValue("Dell");
-    expect(screen.getByLabelText("Processor")).toHaveValue("Intel Core i7-1365U");
-    expect(screen.getByLabelText("RAM Specification")).toHaveValue("16GB DDR5");
-    expect(screen.getByLabelText("Storage")).toHaveValue("512GB NVMe");
-    expect(screen.getByLabelText("Operating System")).toHaveValue("Windows 11 Pro");
+    // Enter distinct specs for Device #1
+    const cpuInputs1 = screen.getAllByLabelText("Processor");
+    const ramInputs1 = screen.getAllByLabelText("RAM");
+    fireEvent.change(cpuInputs1[0], { target: { value: "Core i5" } });
+    fireEvent.change(ramInputs1[0], { target: { value: "8 GB" } });
+
+    // Add Device #2 (now at remaining limit 2/2, so button disables)
+    const addBtn = screen.getByRole("button", { name: /Add Another Device/i });
+    fireEvent.click(addBtn);
+    expect(addBtn).toBeDisabled();
+
+    const serialInputs = screen.getAllByLabelText("Serial Number");
+    const cpuInputs = screen.getAllByLabelText("Processor");
+    const ramInputs = screen.getAllByLabelText("RAM");
+    fireEvent.change(serialInputs[1], { target: { value: "SN-UNIT-2" } });
+    fireEvent.change(cpuInputs[1], { target: { value: "Core i7" } });
+    fireEvent.change(ramInputs[1], { target: { value: "16 GB" } });
 
     fireEvent.click(
-      screen.getByRole("button", { name: "Register Fixed Asset" }),
+      screen.getByRole("button", { name: "Register 2 Devices" }),
     );
 
     await waitFor(() => {
-      expect(registerSpy).toHaveBeenCalledWith(
+      expect(batchSpy).toHaveBeenCalledWith(
         expect.objectContaining({
           receivedItemId: 8,
           hardwareModelId: 21,
-          model: "Latitude 5440",
-          manufacturer: "Dell",
-          processor: "Intel Core i7-1365U",
-          ramSpec: "16GB DDR5",
-          storageSpec: "512GB NVMe",
-          operatingSystem: "Windows 11 Pro",
+          categoryId: 1,
+          devices: [
+            expect.objectContaining({
+              serialNumber: "SN-UNIT-1",
+              processor: "Core i5",
+              ramSpec: "8 GB",
+            }),
+            expect.objectContaining({
+              serialNumber: "SN-UNIT-2",
+              processor: "Core i7",
+              ramSpec: "16 GB",
+            }),
+          ],
         }),
       );
     });
+
+    expect(
+      await screen.findByText(/2 Asset\(s\) Registered \(AST-0001, AST-0002\)/i),
+    ).toBeInTheDocument();
   });
 
   it("links an existing unlinked laptop asset only to compatible active models in AssetDetailView", async () => {

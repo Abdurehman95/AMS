@@ -489,7 +489,7 @@ test.describe("P3 landing, 7 role dashboards, navigation & responsive E2E", () =
     ).toBeVisible();
 
     // Sign In CTA routes to existing /login authentication flow
-    await page.getByRole("button", { name: /Sign In to ITAM/i }).first().click();
+    await page.getByRole("button", { name: /Sign In to Assetra/i }).first().click();
     await expect(page).toHaveURL(/\/login/);
 
     for (const route of PROTECTED_ROUTES) {
@@ -498,7 +498,7 @@ test.describe("P3 landing, 7 role dashboards, navigation & responsive E2E", () =
         new RegExp(`/login\\?callbackUrl=${encodeURIComponent(route)}`),
       );
       await expect(
-        page.getByRole("heading", { name: "Asset-ERP" }),
+        page.getByRole("heading", { name: "Assetra" }),
       ).toBeVisible();
     }
     expect(pageErrors).toEqual([]);
@@ -514,7 +514,7 @@ test.describe("P3 landing, 7 role dashboards, navigation & responsive E2E", () =
       await page.setViewportSize({ width: vp.width, height: vp.height });
       await page.goto("/login?error=SessionExpired");
       await expect(
-        page.getByRole("heading", { name: "Asset-ERP" }),
+        page.getByRole("heading", { name: "Assetra" }),
       ).toBeVisible();
       await expect(page.getByLabel("Username", { exact: true })).toBeVisible();
       await expect(page.getByLabel("Password", { exact: true })).toBeVisible();
@@ -526,7 +526,7 @@ test.describe("P3 landing, 7 role dashboards, navigation & responsive E2E", () =
       ).toBeVisible();
       await expect(
         page
-          .getByRole("region", { name: "Asset-ERP" })
+          .getByRole("region", { name: "Assetra" })
           .getByRole("alert"),
       ).toContainText("Session expired");
 
@@ -678,7 +678,7 @@ test.describe("P3 landing, 7 role dashboards, navigation & responsive E2E", () =
     await noRolePage.goto("/");
     await expect(noRolePage).toHaveURL(/\/unauthorized\?reason=no_role/);
     await expect(
-      noRolePage.getByRole("heading", { name: /No Asset-ERP Role Assigned/i }),
+      noRolePage.getByRole("heading", { name: /No Assetra Role Assigned/i }),
     ).toBeVisible();
     await noRoleContext.close();
 
@@ -931,7 +931,7 @@ test.describe("P3 landing, 7 role dashboards, navigation & responsive E2E", () =
     await expect(page.getByText("@multi.admin")).toBeVisible();
     await page.getByRole("button", { name: "Sign Out" }).click();
     await expect(
-      page.getByRole("heading", { name: "Sign out of Asset-ERP?" }),
+      page.getByRole("heading", { name: "Sign out of Assetra?" }),
     ).toBeVisible();
     await page.getByRole("button", { name: "Cancel" }).click();
 
