@@ -6,6 +6,7 @@ import com.asseterp.asset.asset.persistence.AssetRepository;
 import com.asseterp.asset.assignment.domain.AssetAssignment;
 import com.asseterp.asset.assignment.domain.AssignmentStatus;
 import com.asseterp.asset.assignment.persistence.AssetAssignmentRepository;
+import com.asseterp.asset.config.IdentifierConfig;
 import com.asseterp.asset.audit.AuditPublisher;
 import com.asseterp.asset.disposal.api.dto.CompleteDisposalDto;
 import com.asseterp.asset.disposal.api.dto.CreateDisposalRequestDto;
@@ -20,6 +21,7 @@ import com.asseterp.common.error.BusinessRuleException;
 import com.asseterp.common.error.ForbiddenOperationException;
 import com.asseterp.common.error.ResourceConflictException;
 import com.asseterp.common.error.ResourceNotFoundException;
+import com.asseterp.common.identifier.BusinessIdentifierGenerator;
 import com.asseterp.common.pagination.PageResponse;
 import com.asseterp.common.pagination.PageableValidator;
 import java.util.List;
@@ -44,18 +46,21 @@ public class AssetDisposalService {
     private final AssetRepository assetRepository;
     private final AssetAssignmentRepository assignmentRepository;
     private final AuditPublisher auditPublisher;
+    private final BusinessIdentifierGenerator identifierGenerator;
 
     public AssetDisposalService(
             AssetDisposalRequestRepository disposalRequestRepository,
             DisposalRecordRepository disposalRecordRepository,
             AssetRepository assetRepository,
             AssetAssignmentRepository assignmentRepository,
-            AuditPublisher auditPublisher) {
+            AuditPublisher auditPublisher,
+            BusinessIdentifierGenerator identifierGenerator) {
         this.disposalRequestRepository = disposalRequestRepository;
         this.disposalRecordRepository = disposalRecordRepository;
         this.assetRepository = assetRepository;
         this.assignmentRepository = assignmentRepository;
         this.auditPublisher = auditPublisher;
+        this.identifierGenerator = identifierGenerator;
     }
 
     @Transactional
@@ -77,8 +82,10 @@ public class AssetDisposalService {
                     "An open disposal request already exists for this asset.");
         }
 
+        String disposalRef = identifierGenerator.nextId(
+                IdentifierConfig.PREFIX_DISPOSAL, IdentifierConfig.SEQ_DISPOSAL);
         AssetDisposalRequest saved = disposalRequestRepository.saveAndFlush(AssetDisposalRequest.create(
-                asset, actorSubjectId, request.reason(), request.requestedDate(), request.submitForApproval()));
+                disposalRef, asset, actorSubjectId, request.reason(), request.requestedDate(), request.submitForApproval()));
 
         if (request.submitForApproval()) {
             asset.transitionStatus(AssetStatus.PENDING_DISPOSAL);
@@ -86,7 +93,9 @@ public class AssetDisposalService {
         }
 
         auditPublisher.publish("DISPOSAL_REQUEST", saved.getId(), "CREATE_DISPOSAL_REQUEST",
-                Map.of("assetId", asset.getId(), "status", saved.getStatus().name()));
+                Map.of("disposalReference", saved.getDisposalReference(),
+                        "assetId", asset.getId(),
+                        "status", saved.getStatus().name()));
 
         return DisposalRequestResponse.from(saved);
     }

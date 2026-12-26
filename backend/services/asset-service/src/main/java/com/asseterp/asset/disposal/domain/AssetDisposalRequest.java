@@ -26,6 +26,9 @@ public class AssetDisposalRequest extends AuditableEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(name = "disposal_reference", nullable = false, unique = true, length = 50, updatable = false)
+    private String disposalReference;
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "asset_id", nullable = false)
     private Asset asset;
@@ -63,12 +66,14 @@ public class AssetDisposalRequest extends AuditableEntity {
     }
 
     public static AssetDisposalRequest create(
+            String disposalReference,
             Asset asset,
             String requestedBySubjectId,
             String reason,
             LocalDate requestedDate,
             boolean submitImmediately) {
         AssetDisposalRequest dr = new AssetDisposalRequest();
+        dr.disposalReference = Objects.requireNonNull(disposalReference, "disposalReference").trim();
         dr.asset = Objects.requireNonNull(asset, "asset");
         dr.requestedBySubjectId = Objects.requireNonNull(requestedBySubjectId, "requestedBySubjectId");
         dr.reason = Objects.requireNonNull(reason, "reason").trim();
@@ -107,6 +112,10 @@ public class AssetDisposalRequest extends AuditableEntity {
 
     public Long getId() {
         return id;
+    }
+
+    public String getDisposalReference() {
+        return disposalReference;
     }
 
     public Asset getAsset() {

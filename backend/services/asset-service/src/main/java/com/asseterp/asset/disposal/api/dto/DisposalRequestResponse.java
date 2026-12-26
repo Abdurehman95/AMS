@@ -7,6 +7,7 @@ import java.time.LocalDate;
 
 public record DisposalRequestResponse(
         Long id,
+        String disposalReference,
         Long assetId,
         String assetTag,
         String assetName,
@@ -24,6 +25,7 @@ public record DisposalRequestResponse(
     public static DisposalRequestResponse from(AssetDisposalRequest req) {
         return new DisposalRequestResponse(
                 req.getId(),
+                req.getDisposalReference(),
                 req.getAsset().getId(),
                 req.getAsset().getAssetTag(),
                 req.getAsset().getName(),
