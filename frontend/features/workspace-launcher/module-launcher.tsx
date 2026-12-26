@@ -17,7 +17,6 @@ import {
   type ResolvedWorkspaceModule,
 } from "@/features/workspace-launcher/workspace-modules";
 import { EmptyState } from "@/shared/components/feedback/empty-state";
-import { FeedbackBanner } from "@/shared/components/feedback/feedback-banner";
 import { LoadingState } from "@/shared/components/feedback/loading-state";
 import type { ApplicationRole } from "@/shared/constants/roles";
 import { cn } from "cn";
@@ -63,7 +62,7 @@ export function ModuleLauncher({
       : (initialRoles ?? []);
 
   if (isLoading && effectiveRoles.length === 0) {
-    return <LoadingState label="Resolving authorized Asset-ERP modules..." />;
+    return <LoadingState label="Resolving authorized Assetra modules..." />;
   }
 
   const modules = resolveVisibleWorkspaceModules(effectiveRoles);
@@ -73,25 +72,13 @@ export function ModuleLauncher({
       <EmptyState
         icon={<ShieldAlert className="size-5" aria-hidden="true" />}
         title="No Authorized Workspaces"
-        description="Your account does not currently hold any recognized Asset-ERP realm role. Contact a Keycloak administrator to assign an Asset-ERP role."
+        description="Your account does not currently hold any recognized Assetra realm role. Contact a Keycloak administrator to assign an Assetra role."
       />
     );
   }
 
-  const hasOversightOrRestricted = modules.some(
-    (mod) => mod.accessLevel !== "FULL",
-  );
-
   return (
     <div className="space-y-6">
-      {hasOversightOrRestricted ? (
-        <FeedbackBanner
-          tone="info"
-          title="Role-Enforced Workspace Directory"
-          description="Directory visibility does not grant or impersonate actor permissions. Workspaces without an assigned write role remain read-only or require an account holding that specific role."
-        />
-      ) : null}
-
       <div
         className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
         data-testid="module-launcher-grid"
