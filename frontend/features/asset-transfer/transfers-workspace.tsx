@@ -2,16 +2,22 @@
 
 import { useMemo, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { useQueryClient } from "@tanstack/react-query";
-import { ArrowLeftRight, PlayCircle } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { AlertTriangle, ArrowLeftRight, PlayCircle, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   Select,
   SelectContent,
@@ -67,9 +73,19 @@ export function TransfersWorkspace() {
   const [reason, setReason] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [processingId, setProcessingId] = useState<number | null>(null);
+  const [cancelTarget, setCancelTarget] = useState<AssetTransfer | null>(null);
+  const [cancelReason, setCancelReason] = useState("");
+  const [cancelling, setCancelling] = useState(false);
   const [inspectedTransfer, setInspectedTransfer] =
     useState<AssetTransfer | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const historyQuery = useQuery({
+    queryKey: ["dashboard", "transfers", "history", inspectedTransfer?.id ?? 0],
+    enabled: Boolean(inspectedTransfer),
+    queryFn: async () =>
+      (await assetServiceClient.getTransferHistory(inspectedTransfer!.id)).data,
+  });
 
   const transfersQuery = useTransfersQuery({
     status: statusFilter === "ALL" ? undefined : statusFilter,
@@ -114,6 +130,7 @@ export function TransfersWorkspace() {
             (t) =>
               t.status === "PENDING_APPROVAL" ||
               t.status === "APPROVED" ||
+              t.status === "AWAITING_RECEIPT" ||
               t.status === "PROCESSED",
           )
           .map((t) => t.assetId),
@@ -196,8 +213,8 @@ export function TransfersWorkspace() {
       setInspectedTransfer(res.data);
       notify({
         tone: "success",
-        title: "Transfer processed",
-        description: `Transfer #${res.data.id} moved to PROCESSED. Next step: destination custodian receipt confirmation.`,
+        title: "Transfer prepared — awaiting receipt",
+        description: `Transfer ${res.data.transferReference} moved to AWAITING RECEIPT. Previous custodian remains ACTIVE and physical location unchanged until confirmation.`,
       });
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["dashboard", "transfers"] }),
@@ -218,6 +235,43 @@ export function TransfersWorkspace() {
     }
   };
 
+  const handleCancel = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!cancelTarget || !cancelReason.trim()) {
+      setErrorMsg("Enter a cancellation reason.");
+      return;
+    }
+    setErrorMsg(null);
+    setCancelling(true);
+    try {
+      const res = await assetServiceClient.cancelTransfer(
+        cancelTarget.id,
+        cancelReason.trim(),
+      );
+      if (inspectedTransfer?.id === cancelTarget.id) {
+        setInspectedTransfer(res.data);
+      }
+      setCancelTarget(null);
+      setCancelReason("");
+      notify({
+        tone: "warning",
+        title: `Transfer ${res.data.transferReference} cancelled`,
+        description: "Previous active assignment and original location preserved.",
+      });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["dashboard", "transfers"] }),
+        queryClient.invalidateQueries({ queryKey: ["dashboard", "assignments"] }),
+      ]);
+    } catch (err) {
+      setErrorMsg(resolveErrorMessage(err));
+    } finally {
+      setCancelling(false);
+    }
+  };
+
+  const isAwaitingReceipt = (s: TransferStatus) =>
+    s === "AWAITING_RECEIPT" || s === "PROCESSED";
+
   const columns: readonly DataTableColumn<AssetTransfer>[] = [
     {
       key: "asset",
@@ -225,11 +279,17 @@ export function TransfersWorkspace() {
       cell: (row) => (
         <div>
           <p className="font-mono text-xs font-semibold">
-            #{row.id} · {row.assetTag}
+            {row.transferReference} · {row.assetTag}
           </p>
           <p className="text-xs text-muted-foreground">
             {row.fromDepartmentCode} → {row.toDepartmentCode} (to {row.toCustodianSubjectId})
           </p>
+          {row.problemReportReason ? (
+            <p className="mt-1 flex items-center gap-1 text-[11px] font-medium text-destructive">
+              <AlertTriangle className="size-3" aria-hidden="true" />
+              <span>Problem: {row.problemReportReason}</span>
+            </p>
+          ) : null}
         </div>
       ),
     },
@@ -249,9 +309,11 @@ export function TransfersWorkspace() {
               ? "Next: Authorized Manager approval"
               : row.status === "APPROVED"
                 ? "Next: Asset Officer processing"
-                : row.status === "PROCESSED"
-                  ? "Next: Destination custodian receipt confirmation"
-                  : row.decisionNotes ?? "Finalized"}
+                : isAwaitingReceipt(row.status)
+                  ? "Next: Destination custodian confirms receipt"
+                  : row.status === "CANCELLED"
+                    ? row.cancellationReason ?? "Cancelled"
+                    : row.decisionNotes ?? "Finalized"}
           </p>
         </div>
       ),
@@ -272,6 +334,24 @@ export function TransfersWorkspace() {
               <span>
                 {processingId === row.id ? "Processing..." : "Process Transfer"}
               </span>
+            </Button>
+          ) : null}
+          {canProcess &&
+          (row.status === "PENDING_APPROVAL" ||
+            row.status === "APPROVED" ||
+            isAwaitingReceipt(row.status)) ? (
+            <Button
+              type="button"
+              size="xs"
+              variant="outline"
+              onClick={() => {
+                setCancelTarget(row);
+                setCancelReason("");
+                setErrorMsg(null);
+              }}
+            >
+              <XCircle className="size-3.5" aria-hidden="true" />
+              <span>Cancel</span>
             </Button>
           ) : null}
           <Button
@@ -298,69 +378,102 @@ export function TransfersWorkspace() {
       ) : null}
 
       {inspectedTransfer ? (
-        <WorkflowStepper
-          title={`Transfer #${inspectedTransfer.id} · ${inspectedTransfer.assetTag}`}
-          reference={`${inspectedTransfer.fromDepartmentCode} → ${inspectedTransfer.toDepartmentCode}`}
-          currentStatusLabel={inspectedTransfer.status}
-          nextStepSummary={
-            inspectedTransfer.status === "PENDING_APPROVAL"
-              ? "Authorized Manager must approve or reject in Manager Approvals."
-              : inspectedTransfer.status === "APPROVED"
-                ? "Asset Officer executes Process Transfer to update department location and issue pending assignment."
-                : inspectedTransfer.status === "PROCESSED"
-                  ? `Destination Custodian (${inspectedTransfer.toCustodianSubjectId}) confirms receipt of Transfer #${inspectedTransfer.id}.`
-                  : inspectedTransfer.status === "REJECTED"
-                    ? `Rejected: ${inspectedTransfer.decisionNotes ?? "No reason recorded"}`
-                    : "Transfer completed and new custody confirmed."
-          }
-          steps={[
-            {
-              key: "submit",
-              label: "Transfer Submitted",
-              actor: "ASSET_OFFICER / CUSTODIAN",
-              state: "completed",
-              timestamp: inspectedTransfer.requestedAt,
-            },
-            {
-              key: "approve",
-              label: "Manager Approval",
-              actor: "AUTHORIZED_MANAGER",
-              state:
-                inspectedTransfer.status === "PENDING_APPROVAL"
-                  ? "current"
-                  : inspectedTransfer.status === "REJECTED"
-                    ? "rejected"
-                    : "completed",
-              timestamp: inspectedTransfer.decidedAt,
-              detail: inspectedTransfer.decisionNotes,
-            },
-            {
-              key: "process",
-              label: "Officer Processing",
-              actor: "ASSET_OFFICER",
-              state:
-                inspectedTransfer.status === "APPROVED"
-                  ? "current"
-                  : inspectedTransfer.status === "PROCESSED" ||
-                      inspectedTransfer.status === "RECEIVED"
-                    ? "completed"
-                    : "upcoming",
-              timestamp: inspectedTransfer.processedAt,
-            },
-            {
-              key: "receive",
-              label: "Custodian Receipt",
-              actor: "DEPARTMENT_CUSTODIAN",
-              state:
-                inspectedTransfer.status === "PROCESSED"
+        <div className="space-y-3">
+          <WorkflowStepper
+            title={`Transfer ${inspectedTransfer.transferReference} · ${inspectedTransfer.assetTag}`}
+            reference={`${inspectedTransfer.fromDepartmentCode} → ${inspectedTransfer.toDepartmentCode}`}
+            currentStatusLabel={inspectedTransfer.status}
+            nextStepSummary={
+              inspectedTransfer.status === "PENDING_APPROVAL"
+                ? "Authorized Manager must approve or reject in Manager Approvals."
+                : inspectedTransfer.status === "APPROVED"
+                  ? "Asset Officer processes to prepare a pending assignment (previous assignment stays ACTIVE)."
+                  : isAwaitingReceipt(inspectedTransfer.status)
+                    ? `Destination Custodian (${inspectedTransfer.toCustodianSubjectId}) confirms physical receipt of ${inspectedTransfer.transferReference}.`
+                    : inspectedTransfer.status === "REJECTED"
+                      ? `Rejected: ${inspectedTransfer.decisionNotes ?? "No reason recorded"}`
+                      : inspectedTransfer.status === "CANCELLED"
+                        ? `Cancelled: ${inspectedTransfer.cancellationReason ?? "No reason recorded"}`
+                        : "Transfer completed and new custody confirmed."
+            }
+            steps={[
+              {
+                key: "submit",
+                label: "Transfer Submitted",
+                actor: "ASSET_OFFICER / CUSTODIAN",
+                state: "completed",
+                timestamp: inspectedTransfer.requestedAt,
+              },
+              {
+                key: "approve",
+                label: "Manager Approval",
+                actor: "AUTHORIZED_MANAGER",
+                state:
+                  inspectedTransfer.status === "PENDING_APPROVAL"
+                    ? "current"
+                    : inspectedTransfer.status === "REJECTED"
+                      ? "rejected"
+                      : "completed",
+                timestamp: inspectedTransfer.decidedAt,
+                detail: inspectedTransfer.decisionNotes,
+              },
+              {
+                key: "process",
+                label: "Officer Processing",
+                actor: "ASSET_OFFICER",
+                state:
+                  inspectedTransfer.status === "APPROVED"
+                    ? "current"
+                    : isAwaitingReceipt(inspectedTransfer.status) ||
+                        inspectedTransfer.status === "RECEIVED"
+                      ? "completed"
+                      : inspectedTransfer.status === "CANCELLED"
+                        ? "rejected"
+                        : "upcoming",
+                timestamp: inspectedTransfer.processedAt,
+              },
+              {
+                key: "receive",
+                label: "Custodian Receipt",
+                actor: "DEPARTMENT_CUSTODIAN",
+                state: isAwaitingReceipt(inspectedTransfer.status)
                   ? "current"
                   : inspectedTransfer.status === "RECEIVED"
                     ? "completed"
-                    : "upcoming",
-              timestamp: inspectedTransfer.receivedAt,
-            },
-          ]}
-        />
+                    : inspectedTransfer.status === "CANCELLED"
+                      ? "rejected"
+                      : "upcoming",
+                timestamp: inspectedTransfer.receivedAt,
+                detail: inspectedTransfer.confirmedLocationName ?? undefined,
+              },
+            ]}
+          />
+          {(historyQuery.data?.length ?? 0) > 0 ? (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-sm">Transfer Audit History</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-2 text-xs">
+                {historyQuery.data!.map((h) => (
+                  <div
+                    key={h.id}
+                    className="flex flex-wrap justify-between gap-2 border-b pb-1.5 last:border-b-0 last:pb-0"
+                  >
+                    <div>
+                      <p className="font-medium">{h.action.replaceAll("_", " ")}</p>
+                      {h.remarks ? (
+                        <p className="text-muted-foreground">{h.remarks}</p>
+                      ) : null}
+                    </div>
+                    <span className="font-mono text-[11px] text-muted-foreground">
+                      {new Date(h.occurredAt).toLocaleString()}
+                    </span>
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+          ) : null}
+        </div>
       ) : null}
 
       {canSubmit ? (
@@ -370,9 +483,6 @@ export function TransfersWorkspace() {
               <ArrowLeftRight className="size-4 text-primary" aria-hidden="true" />
               <span>Submit Departmental Asset Transfer</span>
             </CardTitle>
-            <CardDescription>
-              Requires an asset with an ACTIVE assignment and a destination department different from the current department.
-            </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             {!assetsLoading && assignedAssets.length === 0 ? (
@@ -576,7 +686,7 @@ export function TransfersWorkspace() {
 
               <div>
                 <Button type="submit" disabled={submitting || assignedAssets.length === 0}>
-                  {submitting ? "Submitting..." : "Submit Transfer Request"}
+                  {submitting ? "Submitting..." : "Submit"}
                 </Button>
               </div>
             </form>
@@ -588,9 +698,6 @@ export function TransfersWorkspace() {
         <CardHeader className="gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <CardTitle className="text-base">Transfer Requests</CardTitle>
-            <CardDescription>
-              Process `APPROVED` transfers and monitor downstream custodian receipt.
-            </CardDescription>
           </div>
           <Select
             value={statusFilter}
@@ -600,15 +707,22 @@ export function TransfersWorkspace() {
             }}
           >
             <SelectTrigger className="w-full sm:w-52">
-              <SelectValue />
+              <SelectValue>
+                {(val: string | null) =>
+                  !val || val === "ALL"
+                    ? "All Statuses"
+                    : val.replaceAll("_", " ")
+                }
+              </SelectValue>
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="ALL">All Statuses</SelectItem>
               <SelectItem value="PENDING_APPROVAL">PENDING APPROVAL</SelectItem>
               <SelectItem value="APPROVED">APPROVED</SelectItem>
-              <SelectItem value="PROCESSED">PROCESSED</SelectItem>
+              <SelectItem value="AWAITING_RECEIPT">AWAITING RECEIPT</SelectItem>
               <SelectItem value="RECEIVED">RECEIVED</SelectItem>
               <SelectItem value="REJECTED">REJECTED</SelectItem>
+              <SelectItem value="CANCELLED">CANCELLED</SelectItem>
             </SelectContent>
           </Select>
         </CardHeader>
@@ -637,6 +751,43 @@ export function TransfersWorkspace() {
           />
         </CardContent>
       </Card>
+
+      <Dialog
+        open={Boolean(cancelTarget)}
+        onOpenChange={(open) => !open && setCancelTarget(null)}
+      >
+        <DialogContent className="w-[calc(100vw-2rem)] overflow-x-hidden rounded-3xl sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>
+              Cancel Transfer {cancelTarget?.transferReference}
+            </DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleCancel} className="space-y-4">
+            <FormField htmlFor="tr-cancel-reason" label="Cancellation Reason" required>
+              <Textarea
+                id="tr-cancel-reason"
+                rows={3}
+                value={cancelReason}
+                onChange={(e) => setCancelReason(e.target.value)}
+                placeholder="Explain why this transfer is being cancelled..."
+                required
+              />
+            </FormField>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setCancelTarget(null)}
+              >
+                Close
+              </Button>
+              <Button type="submit" variant="destructive" disabled={cancelling}>
+                {cancelling ? "Cancelling..." : "Confirm Cancel"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
