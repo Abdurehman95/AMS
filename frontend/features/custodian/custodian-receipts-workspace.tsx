@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, Search } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { AlertTriangle, CheckCircle2, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -11,12 +11,29 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import type { AssetCondition } from "@/entities/asset/model/asset.types";
 import type { AssetAssignment } from "@/entities/assignment/model/assignment.types";
 import type { AssetTransfer } from "@/entities/transfer/model/transfer.types";
 import { useAuth } from "@/features/authentication/hooks/use-auth";
 import { formatQueryError, resolveErrorMessage } from "@/features/dashboards/shared/format-error";
 import { assetServiceClient } from "@/services/asset-service";
+import { itamOpsServiceClient } from "@/services/itam-ops-service";
 import {
   DataTable,
   type DataTableColumn,
@@ -44,6 +61,12 @@ export function CustodianReceiptsWorkspace() {
 
   const [busyAssignmentId, setBusyAssignmentId] = useState<number | null>(null);
   const [busyTransferId, setBusyTransferId] = useState<number | null>(null);
+  const [confirmTarget, setConfirmTarget] = useState<AssetTransfer | null>(null);
+  const [receiptRemarks, setReceiptRemarks] = useState("");
+  const [confirmedLocationId, setConfirmedLocationId] = useState("");
+  const [observedCondition, setObservedCondition] = useState<string>("");
+  const [problemTarget, setProblemTarget] = useState<AssetTransfer | null>(null);
+  const [problemReason, setProblemReason] = useState("");
   const [lookupTransferId, setLookupTransferId] = useState("");
   const [lookedUpTransfer, setLookedUpTransfer] =
     useState<AssetTransfer | null>(null);
@@ -60,18 +83,30 @@ export function CustodianReceiptsWorkspace() {
     size: historyPagination.size,
   });
   const myTransfersQuery = useTransfersQuery({
-    status: "PROCESSED",
-    page: transferPagination.page,
-    size: transferPagination.size,
+    page: 0,
+    size: 50,
   });
+  const locationsQuery = useQuery({
+    queryKey: ["itam-ops", "locations", "transfer-receipt"],
+    queryFn: async () =>
+      (await itamOpsServiceClient.listLocations({ active: true, page: 0, size: 100 })).data,
+  });
+  const activeLocations = (locationsQuery.data?.content ?? []).filter((l) => l.active);
 
   const paginatedAssignments = paginateClientItems(
-    pendingAssignmentsQuery.data ?? [],
+    (pendingAssignmentsQuery.data ?? []).filter((a) => !a.transferRequestId),
     assignPagination.page,
     assignPagination.size,
   );
 
-  const processedTransfers = myTransfersQuery.data?.content ?? [];
+  const processedTransfers = (myTransfersQuery.data?.content ?? []).filter(
+    (t) => t.status === "AWAITING_RECEIPT" || t.status === "PROCESSED",
+  );
+  const paginatedTransfers = paginateClientItems(
+    processedTransfers,
+    transferPagination.page,
+    transferPagination.size,
+  );
 
   const handleConfirmAssignment = async (assignment: AssetAssignment) => {
     setErrorMsg(null);
@@ -101,18 +136,32 @@ export function CustodianReceiptsWorkspace() {
     }
   };
 
-  const handleConfirmTransferReceipt = async (transfer: AssetTransfer) => {
+  const handleConfirmTransferReceipt = async (
+    transfer: AssetTransfer,
+    opts?: {
+      receiptRemarks?: string;
+      confirmedLocationId?: number;
+      observedCondition?: string;
+    },
+  ) => {
     setErrorMsg(null);
     setBusyTransferId(transfer.id);
     try {
-      const res = await assetServiceClient.confirmTransferReceipt(transfer.id);
+      const res = await assetServiceClient.confirmTransferReceipt(
+        transfer.id,
+        opts,
+      );
       if (lookedUpTransfer?.id === transfer.id) {
         setLookedUpTransfer(res.data);
       }
+      setConfirmTarget(null);
+      setReceiptRemarks("");
+      setConfirmedLocationId("");
+      setObservedCondition("");
       notify({
         tone: "success",
         title: "Transfer receipt confirmed",
-        description: `Transfer #${res.data.id} (${res.data.assetTag}) marked RECEIVED and custody activated.`,
+        description: `Transfer ${res.data.transferReference} (${res.data.assetTag}) marked RECEIVED and custody activated.`,
       });
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["dashboard", "transfers"] }),
@@ -128,6 +177,37 @@ export function CustodianReceiptsWorkspace() {
         title: "Transfer confirmation failed",
         description: msg,
       });
+    } finally {
+      setBusyTransferId(null);
+    }
+  };
+
+  const handleReportProblem = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!problemTarget || !problemReason.trim()) {
+      setErrorMsg("Describe the handover problem.");
+      return;
+    }
+    setErrorMsg(null);
+    setBusyTransferId(problemTarget.id);
+    try {
+      const res = await assetServiceClient.reportTransferProblem(
+        problemTarget.id,
+        problemReason.trim(),
+      );
+      if (lookedUpTransfer?.id === problemTarget.id) {
+        setLookedUpTransfer(res.data);
+      }
+      setProblemTarget(null);
+      setProblemReason("");
+      notify({
+        tone: "warning",
+        title: `Problem reported on ${res.data.transferReference}`,
+        description: "Asset Officer notified to investigate before handover closes.",
+      });
+      await queryClient.invalidateQueries({ queryKey: ["dashboard", "transfers"] });
+    } catch (err) {
+      setErrorMsg(resolveErrorMessage(err));
     } finally {
       setBusyTransferId(null);
     }
@@ -225,7 +305,7 @@ export function CustodianReceiptsWorkspace() {
       cell: (row) => (
         <div>
           <p className="font-mono text-xs font-semibold">
-            #{row.id} · {row.assetTag}
+            {row.transferReference} · {row.assetTag}
           </p>
           <p className="text-xs text-muted-foreground">
             {row.fromDepartmentCode} → {row.toDepartmentCode}
@@ -249,25 +329,45 @@ export function CustodianReceiptsWorkspace() {
       key: "action",
       header: "Receipt Action",
       cell: (row) =>
-        row.status === "PROCESSED" &&
+        (row.status === "AWAITING_RECEIPT" || row.status === "PROCESSED") &&
         user?.id &&
         row.toCustodianSubjectId === user.id ? (
-          <Button
-            type="button"
-            size="xs"
-            disabled={busyTransferId === row.id}
-            onClick={() => void handleConfirmTransferReceipt(row)}
-          >
-            <CheckCircle2 className="size-3.5" aria-hidden="true" />
-            <span>
-              {busyTransferId === row.id
-                ? "Confirming..."
-                : "Confirm Transfer Receipt"}
-            </span>
-          </Button>
+          <div className="flex flex-wrap gap-1.5">
+            <Button
+              type="button"
+              size="xs"
+              disabled={busyTransferId === row.id}
+              onClick={() => {
+                setConfirmTarget(row);
+                setReceiptRemarks("");
+                setConfirmedLocationId("");
+                setObservedCondition("");
+                setErrorMsg(null);
+              }}
+            >
+              <CheckCircle2 className="size-3.5" aria-hidden="true" />
+              <span>
+                {busyTransferId === row.id ? "Confirming..." : "Confirm Receipt"}
+              </span>
+            </Button>
+            <Button
+              type="button"
+              size="xs"
+              variant="outline"
+              disabled={busyTransferId === row.id}
+              onClick={() => {
+                setProblemTarget(row);
+                setProblemReason("");
+                setErrorMsg(null);
+              }}
+            >
+              <AlertTriangle className="size-3.5" aria-hidden="true" />
+              <span>Report Problem</span>
+            </Button>
+          </div>
         ) : (
           <span className="text-xs text-muted-foreground">
-            {row.status === "PROCESSED"
+            {row.status === "AWAITING_RECEIPT" || row.status === "PROCESSED"
               ? "Assigned to destination custodian"
               : "Completed / pending prior step"}
           </span>
@@ -290,9 +390,6 @@ export function CustodianReceiptsWorkspace() {
           <CardTitle className="text-base">
             Pending Assignment Confirmations
           </CardTitle>
-          <CardDescription>
-            Assignments issued to your account (`{user?.id ?? "—"}`) awaiting confirmation.
-          </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <DataTable
@@ -325,19 +422,10 @@ export function CustodianReceiptsWorkspace() {
       <Card>
         <CardHeader>
           <CardTitle className="text-base">
-            Processed Incoming Transfer Confirmation
+            Incoming Transfers Awaiting Receipt
           </CardTitle>
-          <CardDescription>
-            Look up a processed transfer by Transfer ID when initiated by another user, or confirm directly below.
-          </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <FeedbackBanner
-            tone="info"
-            title="Incoming Transfer Lookup"
-            description="Processed transfers addressed to your account appear automatically in the incoming table above. You can also enter a specific Transfer ID below to inspect and confirm receipt."
-          />
-
           <form
             onSubmit={handleLookupTransfer}
             className="flex flex-wrap items-end gap-3"
@@ -366,7 +454,7 @@ export function CustodianReceiptsWorkspace() {
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3 text-xs">
               <div>
                 <p className="font-mono font-semibold">
-                  Transfer #{lookedUpTransfer.id} · {lookedUpTransfer.assetTag}
+                  Transfer {lookedUpTransfer.transferReference} · {lookedUpTransfer.assetTag}
                 </p>
                 <p className="text-muted-foreground">
                   {lookedUpTransfer.fromDepartmentCode} →{" "}
@@ -378,15 +466,19 @@ export function CustodianReceiptsWorkspace() {
               </div>
               <div className="flex items-center gap-2">
                 <WorkflowStatusBadge status={lookedUpTransfer.status} />
-                {lookedUpTransfer.status === "PROCESSED" &&
+                {(lookedUpTransfer.status === "AWAITING_RECEIPT" ||
+                  lookedUpTransfer.status === "PROCESSED") &&
                 lookedUpTransfer.toCustodianSubjectId === user?.id ? (
                   <Button
                     type="button"
                     size="xs"
                     disabled={busyTransferId === lookedUpTransfer.id}
-                    onClick={() =>
-                      void handleConfirmTransferReceipt(lookedUpTransfer)
-                    }
+                    onClick={() => {
+                      setConfirmTarget(lookedUpTransfer);
+                      setReceiptRemarks("");
+                      setConfirmedLocationId("");
+                      setObservedCondition("");
+                    }}
                   >
                     <CheckCircle2 className="size-3.5" aria-hidden="true" />
                     <span>Confirm Receipt</span>
@@ -398,7 +490,7 @@ export function CustodianReceiptsWorkspace() {
 
           <DataTable
             columns={transferColumns}
-            data={processedTransfers}
+            data={paginatedTransfers.items}
             rowKey={(row) => String(row.id)}
             isLoading={myTransfersQuery.isLoading}
             errorMessage={
@@ -407,14 +499,14 @@ export function CustodianReceiptsWorkspace() {
                 : null
             }
             onRetry={() => void myTransfersQuery.refetch()}
-            emptyTitle="No processed transfers in your list"
-            emptyDescription="Processed incoming transfers will appear here if requested by your account."
+            emptyTitle="No incoming transfers awaiting receipt"
+            emptyDescription="Processed incoming transfers addressed to you appear here."
           />
           <Pagination
-            page={transferPagination.page}
-            pageSize={transferPagination.size}
-            totalPages={myTransfersQuery.data?.totalPages ?? 0}
-            totalElements={myTransfersQuery.data?.totalElements ?? 0}
+            page={paginatedTransfers.page}
+            pageSize={paginatedTransfers.size}
+            totalPages={paginatedTransfers.totalPages}
+            totalElements={paginatedTransfers.totalElements}
             onPageChange={transferPagination.setPage}
             onPageSizeChange={transferPagination.setSize}
             itemLabel="transfers"
@@ -459,6 +551,136 @@ export function CustodianReceiptsWorkspace() {
           />
         </CardContent>
       </Card>
+
+      <Dialog
+        open={Boolean(confirmTarget)}
+        onOpenChange={(open) => !open && setConfirmTarget(null)}
+      >
+        <DialogContent className="w-[calc(100vw-2rem)] overflow-x-hidden rounded-3xl sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>
+              Confirm Physical Receipt — {confirmTarget?.transferReference}
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 text-xs">
+            <div className="rounded-lg border p-3">
+              <p className="font-mono font-semibold">{confirmTarget?.assetTag}</p>
+              <p className="text-muted-foreground">
+                From {confirmTarget?.fromDepartmentCode} to {confirmTarget?.toDepartmentCode}
+                {confirmTarget?.previousLocationSnapshot
+                  ? ` · Current location: ${confirmTarget.previousLocationSnapshot}`
+                  : ""}
+              </p>
+            </div>
+            <FormField htmlFor="tr-loc-select" label="Confirmed Physical Location (Optional)">
+              <Select
+                value={confirmedLocationId}
+                onValueChange={(v) => setConfirmedLocationId(v ?? "")}
+              >
+                <SelectTrigger id="tr-loc-select">
+                  <SelectValue placeholder="Keep current location">
+                    {(val: string | null) => {
+                      const loc = activeLocations.find((l) => String(l.id) === val);
+                      return loc ? `${loc.name} (${loc.code})` : "Keep current location";
+                    }}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  {activeLocations.map((loc) => (
+                    <SelectItem key={loc.id} value={String(loc.id)}>
+                      {loc.name} ({loc.code})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </FormField>
+            <FormField htmlFor="tr-cond-select" label="Observed Condition (Optional)">
+              <Select
+                value={observedCondition}
+                onValueChange={(v) => setObservedCondition(v ?? "")}
+              >
+                <SelectTrigger id="tr-cond-select">
+                  <SelectValue placeholder="Select condition">
+                    {(val: string | null) => val || "Select condition"}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  {(["NEW", "GOOD", "FAIR", "POOR", "DAMAGED"] as AssetCondition[]).map(
+                    (c) => (
+                      <SelectItem key={c} value={c}>
+                        {c}
+                      </SelectItem>
+                    ),
+                  )}
+                </SelectContent>
+              </Select>
+            </FormField>
+            <FormField htmlFor="tr-receipt-remarks" label="Receipt Remarks (Optional)">
+              <Textarea
+                id="tr-receipt-remarks"
+                rows={2}
+                value={receiptRemarks}
+                onChange={(e) => setReceiptRemarks(e.target.value)}
+                placeholder="Notes upon physical handover"
+              />
+            </FormField>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setConfirmTarget(null)}>
+              Cancel
+            </Button>
+            <Button
+              disabled={Boolean(busyTransferId)}
+              onClick={() =>
+                confirmTarget &&
+                void handleConfirmTransferReceipt(confirmTarget, {
+                  receiptRemarks: receiptRemarks.trim() || undefined,
+                  confirmedLocationId: confirmedLocationId
+                    ? Number(confirmedLocationId)
+                    : undefined,
+                  observedCondition: observedCondition || undefined,
+                })
+              }
+            >
+              <CheckCircle2 className="size-4" aria-hidden="true" />
+              <span>Confirm Receipt</span>
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={Boolean(problemTarget)}
+        onOpenChange={(open) => !open && setProblemTarget(null)}
+      >
+        <DialogContent className="w-[calc(100vw-2rem)] overflow-x-hidden rounded-3xl sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>
+              Report Handover Problem — {problemTarget?.transferReference}
+            </DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleReportProblem} className="space-y-4">
+            <FormField htmlFor="tr-problem-reason" label="Problem Description" required>
+              <Textarea
+                id="tr-problem-reason"
+                rows={3}
+                value={problemReason}
+                onChange={(e) => setProblemReason(e.target.value)}
+                placeholder="Describe damage, missing accessories, or why handover cannot complete..."
+                required
+              />
+            </FormField>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setProblemTarget(null)}>
+                Cancel
+              </Button>
+              <Button type="submit" variant="destructive" disabled={Boolean(busyTransferId)}>
+                Submit Problem
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
