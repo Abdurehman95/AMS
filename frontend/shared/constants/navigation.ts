@@ -168,6 +168,13 @@ export const WORKSPACE_NAVIGATIONS: readonly WorkspaceNavigation[] = [
             icon: Users,
             allowedRoles: ADMIN_ROLES,
           },
+          {
+            id: "admin-offboarding-tasks",
+            label: "Offboarding Tasks",
+            href: "/admin/offboarding-tasks",
+            icon: UserCheck,
+            allowedRoles: ADMIN_ROLES,
+          },
         ],
       },
       {
@@ -376,6 +383,14 @@ export const WORKSPACE_NAVIGATIONS: readonly WorkspaceNavigation[] = [
           requiredPermission: "SOFTWARE_READ",
         },
         {
+          id: "assets-software-requests",
+          label: "Software Requests",
+          href: "/assets/software-requests",
+          icon: ClipboardCheck,
+          allowedRoles: ASSET_ROLES,
+          requiredPermission: "SOFTWARE_READ",
+        },
+        {
           id: "assets-models-locations",
           label: "Models & Locations",
           href: "/assets/models-locations",
@@ -453,6 +468,14 @@ export const WORKSPACE_NAVIGATIONS: readonly WorkspaceNavigation[] = [
           label: "My Software Seats",
           href: "/custodian/software",
           icon: KeyRound,
+          allowedRoles: CUSTODIAN_ROLES,
+          requiredPermission: "SOFTWARE_READ",
+        },
+        {
+          id: "custodian-software-requests",
+          label: "Software Requests",
+          href: "/custodian/software-requests",
+          icon: ClipboardCheck,
           allowedRoles: CUSTODIAN_ROLES,
           requiredPermission: "SOFTWARE_READ",
         },

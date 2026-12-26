@@ -24,6 +24,7 @@ export function getAssetStatusTone(status: string): StatusTone {
     case "PENDING_CONFIRMATION":
     case "PENDING_APPROVAL":
     case "PENDING_DISPOSAL":
+    case "AWAITING_RECEIPT":
     case "REQUESTED":
     case "DRAFT":
     case "OPEN":
@@ -41,7 +42,8 @@ export function getAssetStatusTone(status: string): StatusTone {
 }
 
 export function WorkflowStatusBadge({ status }: { status: string }) {
-  return <StatusBadge label={status.replaceAll("_", " ")} tone={getAssetStatusTone(status)} />;
+  const label = status === "PROCESSED" ? "AWAITING RECEIPT" : status.replaceAll("_", " ");
+  return <StatusBadge label={label} tone={getAssetStatusTone(status)} />;
 }
 
 const ASSET_STATUS_LABELS: Record<string, string> = {
