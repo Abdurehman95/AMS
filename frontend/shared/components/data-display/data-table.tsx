@@ -172,7 +172,7 @@ export function DataTable<T>({
   }
 
   return (
-    <div className="w-full min-w-0 overflow-x-auto rounded-xl border border-border/90 bg-card shadow-xs">
+    <div className="w-full min-w-0 overflow-x-auto rounded-2xl border border-border/75 bg-card">
       <Table>
         {caption ? <caption className="sr-only">{caption}</caption> : null}
         <TableHeader>
