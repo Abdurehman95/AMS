@@ -82,11 +82,7 @@ export function HardwareModelsWorkspace({
     manufacturer: "",
     categoryId: "",
     productNumber: "",
-    defaultProcessor: "",
-    defaultRamSpec: "",
-    defaultStorageSpec: "",
-    defaultOperatingSystem: "",
-    defaultWarrantyMonths: "36",
+    defaultWarrantyMonths: "12",
     description: "",
   });
 
@@ -121,11 +117,7 @@ export function HardwareModelsWorkspace({
       manufacturer: "",
       categoryId: "",
       productNumber: "",
-      defaultProcessor: "",
-      defaultRamSpec: "",
-      defaultStorageSpec: "",
-      defaultOperatingSystem: "",
-      defaultWarrantyMonths: "36",
+      defaultWarrantyMonths: "12",
       description: "",
     });
   };
@@ -160,18 +152,13 @@ export function HardwareModelsWorkspace({
           manufacturer: form.manufacturer.trim(),
           categoryId: Number(form.categoryId),
           productNumber: form.productNumber.trim() || undefined,
-          defaultProcessor: form.defaultProcessor.trim() || undefined,
-          defaultRamSpec: form.defaultRamSpec.trim() || undefined,
-          defaultStorageSpec: form.defaultStorageSpec.trim() || undefined,
-          defaultOperatingSystem:
-            form.defaultOperatingSystem.trim() || undefined,
           defaultWarrantyMonths: warrantyMonths,
           description: form.description.trim() || undefined,
         });
         notify({
           tone: "success",
           title: "Hardware model updated",
-          description: `${form.modelName} saved. Existing assets keep their individual values.`,
+          description: `${form.modelName} saved. Existing assets keep their individual specifications.`,
         });
       } else {
         const payload: CreateHardwareModelPayload = {
@@ -180,11 +167,6 @@ export function HardwareModelsWorkspace({
           manufacturer: form.manufacturer.trim(),
           categoryId: Number(form.categoryId),
           productNumber: form.productNumber.trim() || undefined,
-          defaultProcessor: form.defaultProcessor.trim() || undefined,
-          defaultRamSpec: form.defaultRamSpec.trim() || undefined,
-          defaultStorageSpec: form.defaultStorageSpec.trim() || undefined,
-          defaultOperatingSystem:
-            form.defaultOperatingSystem.trim() || undefined,
           defaultWarrantyMonths: warrantyMonths,
           description: form.description.trim() || undefined,
         };
@@ -291,22 +273,14 @@ export function HardwareModelsWorkspace({
       ),
     },
     {
-      key: "specs",
-      header: "Default Specs",
+      key: "warranty",
+      header: "Default Warranty",
       cell: (row) => (
-        <div className="space-y-0.5 text-xs text-muted-foreground">
-          <p>
-            {[row.defaultProcessor, row.defaultRamSpec, row.defaultStorageSpec]
-              .filter(Boolean)
-              .join(" · ") || "—"}
-          </p>
-          <p>
-            Warranty:{" "}
-            {row.defaultWarrantyMonths != null
-              ? `${row.defaultWarrantyMonths} mo`
-              : "—"}
-          </p>
-        </div>
+        <span className="text-xs text-muted-foreground">
+          {row.defaultWarrantyMonths != null
+            ? `${row.defaultWarrantyMonths} mo`
+            : "—"}
+        </span>
       ),
     },
     {
@@ -347,10 +321,6 @@ export function HardwareModelsWorkspace({
                       manufacturer: row.manufacturer,
                       categoryId: String(row.categoryId),
                       productNumber: row.productNumber ?? "",
-                      defaultProcessor: row.defaultProcessor ?? "",
-                      defaultRamSpec: row.defaultRamSpec ?? "",
-                      defaultStorageSpec: row.defaultStorageSpec ?? "",
-                      defaultOperatingSystem: row.defaultOperatingSystem ?? "",
                       defaultWarrantyMonths:
                         row.defaultWarrantyMonths != null
                           ? String(row.defaultWarrantyMonths)
@@ -457,9 +427,18 @@ export function HardwareModelsWorkspace({
                     placeholder="e.g. Dell"
                   />
                 </FormField>
-                <FormField label="Hardware Category" required>
+                <FormField
+                  label="Hardware Category"
+                  required
+                  hint={
+                    editing && editing.linkedAssetCount > 0
+                      ? "Locked while registered assets reference this model."
+                      : undefined
+                  }
+                >
                   <Select
                     value={form.categoryId}
+                    disabled={Boolean(editing && editing.linkedAssetCount > 0)}
                     onValueChange={(val) =>
                       setForm((p) => ({ ...p, categoryId: val ?? "" }))
                     }
@@ -478,47 +457,14 @@ export function HardwareModelsWorkspace({
                 </FormField>
               </div>
 
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-                <FormField label="Product / Part Number">
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <FormField label="Product Number (Optional)">
                   <Input
                     value={form.productNumber}
                     onChange={(e) =>
                       setForm((p) => ({ ...p, productNumber: e.target.value }))
                     }
                     placeholder="e.g. LAT-5440"
-                  />
-                </FormField>
-                <FormField label="Default Processor">
-                  <Input
-                    value={form.defaultProcessor}
-                    onChange={(e) =>
-                      setForm((p) => ({
-                        ...p,
-                        defaultProcessor: e.target.value,
-                      }))
-                    }
-                    placeholder="Intel Core i7"
-                  />
-                </FormField>
-                <FormField label="Default RAM">
-                  <Input
-                    value={form.defaultRamSpec}
-                    onChange={(e) =>
-                      setForm((p) => ({ ...p, defaultRamSpec: e.target.value }))
-                    }
-                    placeholder="16GB DDR5"
-                  />
-                </FormField>
-                <FormField label="Default Storage">
-                  <Input
-                    value={form.defaultStorageSpec}
-                    onChange={(e) =>
-                      setForm((p) => ({
-                        ...p,
-                        defaultStorageSpec: e.target.value,
-                      }))
-                    }
-                    placeholder="512GB NVMe"
                   />
                 </FormField>
                 <FormField label="Default Warranty (Months)">
@@ -532,22 +478,7 @@ export function HardwareModelsWorkspace({
                         defaultWarrantyMonths: e.target.value,
                       }))
                     }
-                    placeholder="36"
-                  />
-                </FormField>
-              </div>
-
-              <div className="grid gap-4 sm:grid-cols-2">
-                <FormField label="Default OS">
-                  <Input
-                    value={form.defaultOperatingSystem}
-                    onChange={(e) =>
-                      setForm((p) => ({
-                        ...p,
-                        defaultOperatingSystem: e.target.value,
-                      }))
-                    }
-                    placeholder="Windows 11 Pro"
+                    placeholder="12"
                   />
                 </FormField>
                 <FormField label="Description">
@@ -557,7 +488,7 @@ export function HardwareModelsWorkspace({
                     onChange={(e) =>
                       setForm((p) => ({ ...p, description: e.target.value }))
                     }
-                    placeholder="Standard specifications and notes"
+                    placeholder="General product description and notes"
                   />
                 </FormField>
               </div>
@@ -588,10 +519,6 @@ export function HardwareModelsWorkspace({
             <CardTitle className="text-base">
               Hardware Models ({modelsQuery.data?.totalElements ?? 0})
             </CardTitle>
-            <CardDescription>
-              Reusable hardware templates associated with individual registered
-              assets.
-            </CardDescription>
           </div>
           <div className="flex flex-wrap gap-2">
             <Select

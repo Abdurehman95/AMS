@@ -15,14 +15,12 @@ import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -296,7 +294,7 @@ export function OnboardingKitsWorkspace({
       );
       notify({
         tone: "success",
-        title: "Onboarding kit issued",
+        title: `Onboarding kit issued (${res.data.issueReference})`,
         description: `${res.data.lines.length} resource line(s) issued (${res.data.status}). Pending custodian confirmation for hardware.`,
       });
       setIssueModalKit(null);
@@ -365,7 +363,7 @@ export function OnboardingKitsWorkspace({
                 onClick={() => void openIssueModal(row)}
               >
                 <Send className="mr-1.5 size-3.5" />
-                Check & Issue Kit
+                Issue Kit
               </Button>
             ),
           },
@@ -379,6 +377,9 @@ export function OnboardingKitsWorkspace({
       header: "Kit Issued",
       cell: (row) => (
         <div>
+          <p className="font-mono text-xs font-semibold text-[#0756A5]">
+            {row.issueReference}
+          </p>
           <p className="font-semibold text-[#252B35]">
             {row.kitNameSnapshot}
           </p>
@@ -458,11 +459,6 @@ export function OnboardingKitsWorkspace({
                     <PackageCheck className="size-4 text-[#0756A5]" />
                     <span>Create Onboarding Kit Template</span>
                   </CardTitle>
-                  <CardDescription>
-                    Bundle reusable hardware models and accessories. Issuing a
-                    kit creates individual traceable assignments requiring
-                    custodian confirmation.
-                  </CardDescription>
                 </CardHeader>
                 <CardContent>
                   <form onSubmit={handleCreateKit} className="space-y-4">
@@ -507,7 +503,7 @@ export function OnboardingKitsWorkspace({
                           }
                         >
                           <Plus className="mr-1 size-3.5" />
-                          Add Item Row
+                          Add Item
                         </Button>
                       </div>
 
@@ -779,10 +775,6 @@ export function OnboardingKitsWorkspace({
                   Onboarding Kit Templates (
                   {kitsQuery.data?.totalElements ?? 0})
                 </CardTitle>
-                <CardDescription>
-                  Verify stock and select individual hardware tags prior to
-                  issuing.
-                </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
                 <DataTable
@@ -823,10 +815,6 @@ export function OnboardingKitsWorkspace({
                   : "Onboarding Kit Issue History"}{" "}
                 ({issuesQuery.data?.totalElements ?? 0})
               </CardTitle>
-              <CardDescription>
-                Immutable snapshots preserving exact issued tags and quantities
-                regardless of later template edits.
-              </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <DataTable
@@ -862,20 +850,16 @@ export function OnboardingKitsWorkspace({
         open={Boolean(issueModalKit)}
         onOpenChange={(open) => !open && setIssueModalKit(null)}
       >
-        <DialogContent className="max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>
-              Issue Onboarding Kit — {issueModalKit?.name}
+        <DialogContent className="w-[calc(100vw-2rem)] max-h-[88vh] overflow-y-auto overflow-x-hidden rounded-3xl p-5 sm:max-w-xl sm:p-6">
+          <DialogHeader className="pr-8">
+            <DialogTitle className="truncate text-lg font-semibold">
+              Issue Kit · {issueModalKit?.name}
             </DialogTitle>
-            <DialogDescription>
-              Review live stock availability and pick physical tagged devices for
-              the custodian. Custody confirmation remains required.
-            </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-4">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <FormField label="Active Department" required>
+          <div className="min-w-0 space-y-4">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <FormField label="Department" required className="min-w-0">
                 <Select
                   value={issueDeptId}
                   onValueChange={(v) => {
@@ -883,7 +867,7 @@ export function OnboardingKitsWorkspace({
                     setIssueEmpSubject("");
                   }}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger className="w-full min-w-0">
                     <SelectValue placeholder="Select department" />
                   </SelectTrigger>
                   <SelectContent>
@@ -896,12 +880,12 @@ export function OnboardingKitsWorkspace({
                 </Select>
               </FormField>
 
-              <FormField label="Eligible Custodian" required>
+              <FormField label="Custodian" required className="min-w-0">
                 <Select
                   value={issueEmpSubject}
                   onValueChange={(v) => setIssueEmpSubject(v ?? "")}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger className="w-full min-w-0">
                     <SelectValue placeholder="Select custodian" />
                   </SelectTrigger>
                   <SelectContent>
@@ -919,113 +903,114 @@ export function OnboardingKitsWorkspace({
             </div>
 
             {loadingAvail ? (
-              <p className="text-sm text-muted-foreground">
-                Checking live asset & inventory availability...
+              <p className="py-2 text-sm text-muted-foreground">
+                Checking availability...
               </p>
             ) : availability ? (
-              <div className="space-y-3 rounded-xl border border-[#DCE2EA] bg-[#F3F5F8]/60 p-4">
-                <div className="flex items-center justify-between">
-                  <span className="text-sm font-semibold text-[#252B35]">
-                    Availability Check
+              <div className="min-w-0 space-y-3 rounded-2xl border border-[#DCE2EA] bg-[#F3F5F8]/60 p-3.5 sm:p-4 dark:border-border dark:bg-muted/30">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-sm font-semibold text-foreground">
+                    Availability
                   </span>
                   <StatusBadge
                     tone={availability.fullyAvailable ? "success" : "warning"}
                     label={
-                      availability.fullyAvailable
-                        ? "FULLY AVAILABLE"
-                        : "PARTIAL AVAILABILITY"
+                      availability.fullyAvailable ? "AVAILABLE" : "PARTIAL"
                     }
                   />
                 </div>
-                {availability.items.map((item) => (
-                  <div
-                    key={`${item.itemType}-${item.referenceId}`}
-                    className="space-y-2 rounded-lg border border-[#DCE2EA] bg-white p-3"
-                  >
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-semibold text-[#252B35]">
-                        {item.referenceName}
-                      </span>
-                      <span
-                        className={
-                          item.sufficient
-                            ? "font-semibold text-[#0756A5]"
-                            : "font-semibold text-[#9A4802]"
-                        }
-                      >
-                        Need {item.requiredQuantity} / {item.availableQuantity}{" "}
-                        available
-                      </span>
+                <div className="space-y-2.5">
+                  {availability.items.map((item) => (
+                    <div
+                      key={`${item.itemType}-${item.referenceId}`}
+                      className="min-w-0 space-y-2 rounded-xl border border-[#DCE2EA] bg-background p-3 dark:border-border"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-1.5 text-xs">
+                        <span className="truncate font-semibold text-foreground">
+                          {item.referenceName}
+                        </span>
+                        <span
+                          className={
+                            item.sufficient
+                              ? "shrink-0 font-semibold text-[#0756A5]"
+                              : "shrink-0 font-semibold text-[#9A4802]"
+                          }
+                        >
+                          {item.requiredQuantity} / {item.availableQuantity}
+                        </span>
+                      </div>
+                      {item.itemType === "HARDWARE_MODEL" &&
+                      item.candidateAssets.length > 0 ? (
+                        <Select
+                          value={selectedAssetByModel[item.referenceId] ?? ""}
+                          onValueChange={(v) =>
+                            setSelectedAssetByModel((p) => ({
+                              ...p,
+                              [item.referenceId]: v ?? "",
+                            }))
+                          }
+                        >
+                          <SelectTrigger className="w-full min-w-0">
+                            <SelectValue placeholder="Auto-select or pick tag..." />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {item.candidateAssets.map((ca) => (
+                              <SelectItem
+                                key={ca.assetId}
+                                value={String(ca.assetId)}
+                              >
+                                {ca.assetTag} — {ca.name}
+                                {ca.serialNumber ? ` (${ca.serialNumber})` : ""}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      ) : item.itemType === "HARDWARE_MODEL" ? (
+                        <p className="text-xs text-[#9A4802]">
+                          No available devices linked to this model.
+                        </p>
+                      ) : null}
                     </div>
-                    {item.itemType === "HARDWARE_MODEL" &&
-                    item.candidateAssets.length > 0 ? (
-                      <Select
-                        value={selectedAssetByModel[item.referenceId] ?? ""}
-                        onValueChange={(v) =>
-                          setSelectedAssetByModel((p) => ({
-                            ...p,
-                            [item.referenceId]: v ?? "",
-                          }))
-                        }
-                      >
-                        <SelectTrigger>
-                          <SelectValue placeholder="Auto-pick available device or select tag..." />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {item.candidateAssets.map((ca) => (
-                            <SelectItem
-                              key={ca.assetId}
-                              value={String(ca.assetId)}
-                            >
-                              {ca.assetTag} — {ca.name}
-                              {ca.serialNumber ? ` (${ca.serialNumber})` : ""}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    ) : item.itemType === "HARDWARE_MODEL" ? (
-                      <p className="text-xs text-[#9A4802]">
-                        No registered assets with status AVAILABLE are currently
-                        linked to this hardware model. Register or link a device
-                        in Qualify &amp; Register before issuing.
-                      </p>
-                    ) : null}
-                  </div>
-                ))}
+                  ))}
+                </div>
                 {!availability.fullyAvailable ? (
-                  <label className="flex items-center gap-2 text-xs font-medium text-[#252B35]">
+                  <label className="flex items-center gap-2 text-xs font-medium text-foreground">
                     <input
                       type="checkbox"
                       checked={allowPartial}
                       onChange={(e) => setAllowPartial(e.target.checked)}
                     />
-                    <span>
-                      Allow partial kit issuance for currently available items
-                    </span>
+                    <span>Allow partial issue</span>
                   </label>
                 ) : null}
               </div>
             ) : null}
 
-            <FormField label="Issuance Notes">
+            <FormField label="Notes" className="min-w-0">
               <Input
                 value={issueNotes}
                 onChange={(e) => setIssueNotes(e.target.value)}
-                placeholder="Optional handover remarks"
+                placeholder="Optional notes"
+                className="w-full"
               />
             </FormField>
           </div>
 
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setIssueModalKit(null)}>
+          <DialogFooter className="flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
+            <Button
+              variant="outline"
+              className="w-full sm:w-auto"
+              onClick={() => setIssueModalKit(null)}
+            >
               Cancel
             </Button>
             <Button
+              className="w-full sm:w-auto"
               disabled={submitting || loadingAvail}
               onClick={() => void handleConfirmIssue()}
             >
               <CheckCircle2 className="mr-1.5 size-4" />
-              {submitting ? "Issuing Kit..." : "Confirm & Create Assignments"}
+              {submitting ? "Issuing..." : "Issue Kit"}
             </Button>
           </DialogFooter>
         </DialogContent>

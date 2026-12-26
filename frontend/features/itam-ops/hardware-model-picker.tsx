@@ -205,8 +205,10 @@ export function HardwareModelPicker({
                       </span>
                       <span className="block text-[11px] text-muted-foreground">
                         {m.categoryName}
-                        {m.defaultProcessor ? ` · ${m.defaultProcessor}` : ""}
-                        {m.defaultRamSpec ? ` · ${m.defaultRamSpec}` : ""}
+                        {m.productNumber ? ` · ${m.productNumber}` : ""}
+                        {m.defaultWarrantyMonths != null
+                          ? ` · ${m.defaultWarrantyMonths} mo warranty`
+                          : ""}
                       </span>
                     </span>
                   </button>

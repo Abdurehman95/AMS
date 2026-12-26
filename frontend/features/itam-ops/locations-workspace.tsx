@@ -15,7 +15,6 @@ import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -484,10 +483,6 @@ export function LocationsWorkspace({
                       : "Register Physical Location"}
                   </span>
                 </CardTitle>
-                <CardDescription>
-                  Locations track physical placement separately from
-                  organizational department membership.
-                </CardDescription>
               </CardHeader>
               <CardContent>
                 <form onSubmit={handleSaveLocation} className="space-y-4">
@@ -592,10 +587,6 @@ export function LocationsWorkspace({
                 <CardTitle className="text-base">
                   Locations ({locationsQuery.data?.totalElements ?? 0})
                 </CardTitle>
-                <CardDescription>
-                  Inactivating a location preserves associated assets and
-                  historical movements.
-                </CardDescription>
               </div>
               <div className="flex flex-wrap gap-2">
                 <Select
@@ -663,10 +654,6 @@ export function LocationsWorkspace({
                 <ArrowRightLeft className="size-4 text-[#0756A5]" />
                 <span>Physical Location Movement & History</span>
               </CardTitle>
-              <CardDescription>
-                Select an asset to inspect its location history or record a
-                completed physical movement.
-              </CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
               <form onSubmit={handleMoveAsset} className="space-y-4">
