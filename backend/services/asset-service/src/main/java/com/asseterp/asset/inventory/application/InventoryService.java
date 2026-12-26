@@ -2,6 +2,7 @@ package com.asseterp.asset.inventory.application;
 
 import com.asseterp.asset.activity.application.OperationalActivityService;
 import com.asseterp.asset.activity.domain.ActivityScope;
+import com.asseterp.asset.config.IdentifierConfig;
 import com.asseterp.asset.category.domain.AssetCategory;
 import com.asseterp.asset.category.persistence.AssetCategoryRepository;
 import com.asseterp.asset.inventory.api.dto.InventoryDtos.CreateInventoryItemRequest;
@@ -23,6 +24,7 @@ import com.asseterp.asset.location.domain.Location;
 import com.asseterp.asset.location.persistence.LocationRepository;
 import com.asseterp.common.error.ResourceConflictException;
 import com.asseterp.common.error.ResourceNotFoundException;
+import com.asseterp.common.identifier.BusinessIdentifierGenerator;
 import com.asseterp.common.pagination.PageResponse;
 import com.asseterp.common.pagination.PageableValidator;
 import com.asseterp.common.security.SecuritySubjectUtils;
@@ -51,6 +53,7 @@ public class InventoryService {
     private final AssetCategoryRepository categoryRepository;
     private final LocationRepository locationRepository;
     private final OperationalActivityService activityService;
+    private final BusinessIdentifierGenerator identifierGenerator;
 
     public InventoryService(
             InventoryItemRepository itemRepository,
@@ -58,13 +61,15 @@ public class InventoryService {
             InventoryAlertRepository alertRepository,
             AssetCategoryRepository categoryRepository,
             LocationRepository locationRepository,
-            OperationalActivityService activityService) {
+            OperationalActivityService activityService,
+            BusinessIdentifierGenerator identifierGenerator) {
         this.itemRepository = itemRepository;
         this.txRepository = txRepository;
         this.alertRepository = alertRepository;
         this.categoryRepository = categoryRepository;
         this.locationRepository = locationRepository;
         this.activityService = activityService;
+        this.identifierGenerator = identifierGenerator;
     }
 
     @Transactional(readOnly = true)
@@ -104,10 +109,8 @@ public class InventoryService {
 
     @Transactional
     public InventoryItemResponse create(CreateInventoryItemRequest request, Authentication auth) {
-        String sku = request.sku().trim().toUpperCase(Locale.ROOT);
-        if (itemRepository.existsBySkuIgnoreCase(sku)) {
-            throw new ResourceConflictException("INVENTORY_SKU_EXISTS", "Inventory SKU already exists: " + sku);
-        }
+        String sku = identifierGenerator.nextId(
+                IdentifierConfig.PREFIX_INVENTORY, IdentifierConfig.SEQ_INVENTORY);
         AssetCategory category = request.categoryId() != null
                 ? categoryRepository.findById(request.categoryId())
                         .orElseThrow(() -> new ResourceNotFoundException("Category not found: " + request.categoryId()))

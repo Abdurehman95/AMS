@@ -3,6 +3,7 @@ package com.asseterp.asset.inventory.api.dto;
 import com.asseterp.asset.inventory.domain.InventoryAlertStatus;
 import com.asseterp.asset.inventory.domain.InventoryItemType;
 import com.asseterp.asset.inventory.domain.InventoryTransactionType;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -14,8 +15,8 @@ public final class InventoryDtos {
     private InventoryDtos() {
     }
 
+    @JsonIgnoreProperties(ignoreUnknown = false)
     public record CreateInventoryItemRequest(
-            @NotBlank @Size(max = 60) String sku,
             @NotBlank @Size(max = 180) String name,
             @NotNull InventoryItemType itemType,
             Long categoryId,
@@ -26,6 +27,7 @@ public final class InventoryDtos {
             @Min(0) int minimumQuantity) {
     }
 
+    @JsonIgnoreProperties(ignoreUnknown = false)
     public record UpdateInventoryItemRequest(
             @Size(max = 180) String name,
             Long categoryId,

@@ -28,7 +28,7 @@ public class InventoryItem extends AuditableEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "sku", nullable = false, unique = true, length = 60)
+    @Column(name = "sku", nullable = false, unique = true, length = 60, updatable = false)
     private String sku;
 
     @Column(name = "name", nullable = false, length = 180)
