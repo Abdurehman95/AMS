@@ -5,7 +5,6 @@ import Link from "next/link";
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -209,7 +208,6 @@ export function AuditorHistoriesWorkspace() {
         <Card>
           <CardHeader>
             <CardTitle className="text-base">Read-Only Assignment History</CardTitle>
-            <CardDescription>Click any asset tag to open its full lifecycle audit page.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <DataTable

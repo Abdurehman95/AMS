@@ -6,7 +6,6 @@ import { FileBarChart2 } from "lucide-react";
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -24,7 +23,6 @@ import {
   DataTable,
   type DataTableColumn,
 } from "@/shared/components/data-display/data-table";
-import { FeedbackBanner } from "@/shared/components/feedback/feedback-banner";
 import {
   Pagination,
   usePagination,
@@ -132,12 +130,6 @@ export function AuditorReportsWorkspace() {
 
   return (
     <div className="space-y-6">
-      <FeedbackBanner
-        tone="info"
-        title="Read-Only Reporting Scope"
-        description="Reporting Service provides live compliance query reports and persists generation audit entries. Server-side PDF/CSV file exports are not currently enabled."
-      />
-
       <Card>
         <CardHeader className="gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
@@ -145,9 +137,6 @@ export function AuditorReportsWorkspace() {
               <FileBarChart2 className="size-4 text-primary" aria-hidden="true" />
               <span>Operational Compliance Reports</span>
             </CardTitle>
-            <CardDescription>
-              Select an authoritative report endpoint from `reporting-service`.
-            </CardDescription>
           </div>
           <Select
             value={selectedReport}
@@ -206,9 +195,6 @@ export function AuditorReportsWorkspace() {
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Report Execution History</CardTitle>
-          <CardDescription>
-            Audited log of generated compliance reports.
-          </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <DataTable
