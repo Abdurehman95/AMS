@@ -486,7 +486,7 @@ export function AiItSupportAssistant() {
                               onClick={() => setDraftOpen(true)}
                             >
                               <Wrench className="size-3" aria-hidden="true" />
-                              <span>Create Maintenance Request</span>
+                              <span>Report Issue</span>
                             </Button>
                           </div>
                         ) : (

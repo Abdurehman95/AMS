@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -276,17 +275,12 @@ export function CustodianSoftwareWorkspace() {
               <RotateCcw className="size-4 text-primary" aria-hidden="true" />
               <span>Request Hardware Asset Return</span>
             </CardTitle>
-            <CardDescription>
-              Initiate returning an actively assigned IT hardware asset to central inventory. Asset Officer inspection closes custody cleanly.
-            </CardDescription>
           </CardHeader>
           <CardContent>
             {activeAssignments.length === 0 ? (
-              <FeedbackBanner
-                tone="info"
-                title="No active assignments eligible for return"
-                description="Confirm pending receipts or wait for an assignment before submitting a hardware return."
-              />
+              <p className="text-sm text-muted-foreground">
+                No active assignments eligible for return. Confirm pending receipts or wait for an assignment before submitting a hardware return.
+              </p>
             ) : (
               <form onSubmit={handleRequestReturn} className="grid gap-3 md:grid-cols-4">
                 <FormField htmlFor="ret-assign" label="Assigned Asset" required>
@@ -366,9 +360,6 @@ export function CustodianSoftwareWorkspace() {
               <KeyRound className="size-4 text-primary" aria-hidden="true" />
               <span>My Software License Allocations</span>
             </CardTitle>
-            <CardDescription>
-              User and device license entitlements assigned to your custody scope.
-            </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <DataTable
@@ -402,9 +393,6 @@ export function CustodianSoftwareWorkspace() {
               <Layers className="size-4 text-primary" aria-hidden="true" />
               <span>Software Installed on My Hardware</span>
             </CardTitle>
-            <CardDescription>
-              Software installations tracked across your assigned IT assets.
-            </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <DataTable
