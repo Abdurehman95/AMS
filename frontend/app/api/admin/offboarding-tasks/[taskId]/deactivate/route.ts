@@ -1,11 +1,11 @@
-import { getToken } from "next-auth/jwt";
 import { NextResponse, type NextRequest } from "next/server";
 import { requireSystemAdminApi } from "@/app/api/admin/keycloak/guard";
-import { getAuthCookieConfig } from "@/services/auth-service/auth-config";
+import { isSameOriginMutation } from "@/services/auth-service/csrf";
 import { getServerAuthEnv } from "@/services/auth-service/env.server";
 import {
   getKeycloakUserById,
   KeycloakAdminError,
+  logoutKeycloakUserSessions,
   setKeycloakUserEnabled,
 } from "@/services/keycloak-admin/client";
 
@@ -13,6 +13,13 @@ export async function POST(
   request: NextRequest,
   context: { params: Promise<{ taskId: string }> },
 ) {
+  if (!isSameOriginMutation(request)) {
+    return NextResponse.json(
+      { detail: "Cross-origin state-changing request was blocked." },
+      { status: 403 },
+    );
+  }
+
   const auth = await requireSystemAdminApi(request);
   if (auth instanceof NextResponse) {
     return auth;
@@ -26,30 +33,10 @@ export async function POST(
     );
   }
 
-  const env = getServerAuthEnv();
-  const cookieCfg = getAuthCookieConfig();
-  const token = await getToken({
-    req: request,
-    secret: env.authSecret,
-    secureCookie: cookieCfg.useSecureCookies,
-    salt: cookieCfg.sessionTokenName,
-  });
-
-  if (!token || typeof token.accessToken !== "string") {
-    return NextResponse.json(
-      { detail: "Authenticated backend token required." },
-      { status: 401 },
-    );
-  }
-
-  const gatewayUrl = (
-    process.env.API_GATEWAY_URL ??
-    process.env.NEXT_PUBLIC_API_GATEWAY_URL ??
-    "http://localhost:8080"
-  ).replace(/\/+$/, "");
+  const gatewayUrl = getServerAuthEnv().apiBaseUrl;
 
   const backendHeaders = {
-    Authorization: `Bearer ${token.accessToken}`,
+    Authorization: `Bearer ${auth.accessToken}`,
     "Content-Type": "application/json",
   };
 
@@ -80,7 +67,7 @@ export async function POST(
   };
   const { attemptId, keycloakUserId } = startJson.data;
 
-  // 2. Check live Keycloak account state and disable (never delete)
+  // 2. Check live Keycloak account state, disable (never delete), and revoke active sessions
   let succeeded = false;
   let alreadyDisabled = false;
   let errorMessage: string | undefined;
@@ -93,6 +80,11 @@ export async function POST(
     } else {
       await setKeycloakUserEnabled(keycloakUserId, false);
       succeeded = true;
+    }
+    try {
+      await logoutKeycloakUserSessions(keycloakUserId);
+    } catch {
+      // Best-effort session revocation; account is already disabled in Keycloak.
     }
   } catch (err) {
     succeeded = false;
@@ -131,4 +123,3 @@ export async function POST(
   const completeJson = await completeRes.json();
   return NextResponse.json(completeJson, { status: succeeded ? 200 : 502 });
 }
-

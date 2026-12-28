@@ -1,8 +1,6 @@
-import { getToken } from "next-auth/jwt";
 import { NextResponse, type NextRequest } from "next/server";
-import { getAuthCookieConfig } from "@/services/auth-service/auth-config";
+import { requireSystemAdminApi } from "@/app/api/admin/keycloak/guard";
 import { getServerAuthEnv } from "@/services/auth-service/env.server";
-import type { ApplicationRole } from "@/shared/constants/roles";
 import packageJson from "../../../../package.json";
 
 export interface ServiceHealthCheckResult {
@@ -118,43 +116,12 @@ function normalizeServiceOrigin(rawUrl: string): string {
 }
 
 export async function GET(request: NextRequest) {
+  const auth = await requireSystemAdminApi(request);
+  if (auth instanceof NextResponse) {
+    return auth;
+  }
+
   const env = getServerAuthEnv();
-  const cookieCfg = getAuthCookieConfig();
-
-  const token = await getToken({
-    req: request,
-    secret: env.authSecret,
-    secureCookie: cookieCfg.useSecureCookies,
-    salt: cookieCfg.sessionTokenName,
-  });
-
-  if (!token?.sub || token.error === "RefreshAccessTokenError") {
-    return NextResponse.json(
-      {
-        status: 401,
-        title: "Authentication required",
-        detail: "Sign in to view system health information.",
-        errorCode: "UNAUTHENTICATED",
-      },
-      { status: 401 },
-    );
-  }
-
-  const roles = (
-    Array.isArray(token.roles) ? token.roles : []
-  ) as ApplicationRole[];
-
-  if (!roles.includes("SYSTEM_ADMIN")) {
-    return NextResponse.json(
-      {
-        status: 403,
-        title: "Access denied",
-        detail: "SYSTEM_ADMIN role is required for system health monitoring.",
-        errorCode: "ACCESS_DENIED",
-      },
-      { status: 403 },
-    );
-  }
 
   const gatewayBase = normalizeServiceOrigin(env.apiBaseUrl);
   const discoveryBase = normalizeServiceOrigin(
