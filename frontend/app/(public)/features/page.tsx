@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { LandingCapabilitiesStrip } from "@/components/landing/landing-capabilities-strip";
 import { LandingCta } from "@/components/landing/landing-cta";
 import { LandingFeatures } from "@/components/landing/landing-features";
 import { LandingPageBanner } from "@/components/landing/landing-page-banner";
@@ -15,14 +14,12 @@ export default function FeaturesPage() {
   return (
     <PublicPageShell>
       <LandingPageBanner
-        eyebrow="Platform Capabilities"
         breadcrumb="Features"
         title="Assetra Core Features"
-        description="Centralize hardware asset registers, software license entitlements, department custodian assignments, and internal IT maintenance operations within one integrated system."
+        description="Manage hardware, licenses, assignments, and IT support in one platform."
         secondaryHref="/lifecycle"
-        secondaryLabel="Explore Asset Lifecycle"
+        secondaryLabel="Asset Lifecycle"
       />
-      <LandingCapabilitiesStrip />
       <LandingFeatures />
       <LandingCta />
     </PublicPageShell>

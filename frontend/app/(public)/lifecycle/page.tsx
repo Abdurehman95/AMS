@@ -14,12 +14,11 @@ export default function LifecyclePage() {
   return (
     <PublicPageShell>
       <LandingPageBanner
-        eyebrow="End-to-End Governance"
         breadcrumb="Asset Lifecycle"
         title="IT Asset & License Lifecycle"
-        description="Follow every coordinated handoff from initial intake verification and registration through department custody, technical support, renewals, and compliant retirement."
+        description="Track hardware and software from intake through retirement."
         secondaryHref="/about"
-        secondaryLabel="About Assetra Architecture"
+        secondaryLabel="About Assetra"
       />
       <LandingLifecycle />
       <LandingCta />
