@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { JWT } from "next-auth/jwt";
 import {
   extractRealmRolesFromJwt,
@@ -8,6 +9,8 @@ import { buildKeycloakOidcConfig } from "@/services/auth-service/keycloak.config
 import { resolveBackendAccessFromToken } from "@/services/auth-service/resolve-backend-access";
 
 const TOKEN_REFRESH_BUFFER_SECONDS = 60;
+const REFRESH_GRACE_TTL_MS = 30_000;
+const MAX_GRACE_CACHE_ENTRIES = 256;
 
 interface KeycloakTokenResponse {
   access_token: string;
@@ -18,6 +21,23 @@ interface KeycloakTokenResponse {
 }
 
 const inFlightRefreshes = new Map<string, Promise<JWT>>();
+const recentlyRefreshedTokens = new Map<
+  string,
+  { token: JWT; expiresAtMs: number }
+>();
+
+function pruneGraceCache(nowMs: number): void {
+  for (const [key, entry] of recentlyRefreshedTokens.entries()) {
+    if (nowMs >= entry.expiresAtMs) {
+      recentlyRefreshedTokens.delete(key);
+    }
+  }
+  while (recentlyRefreshedTokens.size > MAX_GRACE_CACHE_ENTRIES) {
+    const oldestKey = recentlyRefreshedTokens.keys().next().value;
+    if (!oldestKey) break;
+    recentlyRefreshedTokens.delete(oldestKey);
+  }
+}
 
 export function isAccessTokenExpiringSoon(
   expiresAt?: number,
@@ -65,6 +85,7 @@ async function performKeycloakRefresh(token: JWT): Promise<JWT> {
       },
       body: body.toString(),
       cache: "no-store",
+      signal: AbortSignal.timeout(10_000),
     });
 
     const data = (await response.json()) as Partial<KeycloakTokenResponse>;
@@ -127,23 +148,47 @@ async function performKeycloakRefresh(token: JWT): Promise<JWT> {
 
 /**
  * Single-flight refresh helper respecting Keycloak refresh-token rotation.
- * Concurrent calls referencing the same refresh token share one network exchange.
+ * Concurrent calls referencing the same refresh token share one network exchange,
+ * and a short grace cache prevents staggered parallel dashboard requests from
+ * replaying an already-rotated single-use refresh token.
  */
 export async function refreshKeycloakAccessToken(token: JWT): Promise<JWT> {
-  const flightKey = `${token.sub ?? "anon"}:${token.refreshToken?.slice(-12) ?? "none"}`;
+  const tokenFingerprint = token.refreshToken
+    ? createHash("sha256").update(token.refreshToken).digest("hex").slice(0, 24)
+    : "none";
+  const flightKey = `${token.sub ?? "anon"}:${tokenFingerprint}`;
+
+  const nowMs = Date.now();
+  pruneGraceCache(nowMs);
+  const cached = recentlyRefreshedTokens.get(flightKey);
+  if (cached && nowMs < cached.expiresAtMs && cached.token.accessToken) {
+    return cached.token;
+  }
+
   const existing = inFlightRefreshes.get(flightKey);
   if (existing) {
     return existing;
   }
 
-  const refreshPromise = performKeycloakRefresh(token).finally(() => {
-    inFlightRefreshes.delete(flightKey);
-  });
+  const refreshPromise = performKeycloakRefresh(token)
+    .then((result) => {
+      if (result.accessToken && result.error !== "RefreshAccessTokenError") {
+        recentlyRefreshedTokens.set(flightKey, {
+          token: result,
+          expiresAtMs: Date.now() + REFRESH_GRACE_TTL_MS,
+        });
+      }
+      return result;
+    })
+    .finally(() => {
+      inFlightRefreshes.delete(flightKey);
+    });
   inFlightRefreshes.set(flightKey, refreshPromise);
   return refreshPromise;
 }
 
 export function resetInFlightRefreshesForTest(): void {
   inFlightRefreshes.clear();
+  recentlyRefreshedTokens.clear();
 }
 
