@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu, Monitor } from "lucide-react";
+import { ChevronDown, Menu } from "lucide-react";
 import {
   Sheet,
   SheetContent,
@@ -11,7 +11,12 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
+import {
+  MobileRolesAccordion,
+  RolesMegaMenuPanel,
+} from "@/components/landing/landing-roles-mega-menu";
 import { LandingSignInButton } from "@/components/landing/landing-sign-in-button";
+import { AssetraLogo } from "@/shared/components/branding/assetra-logo";
 import { cn } from "@/lib/utils";
 
 export const LANDING_NAV_LINKS = [
@@ -28,140 +33,298 @@ function isNavItemActive(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
+function AssetraLogoMark({ size = "md" }: { size?: "sm" | "md" }) {
+  return (
+    <AssetraLogo
+      size={size === "sm" ? 30 : 34}
+      className={size === "sm" ? "size-[30px]" : "size-[34px]"}
+    />
+  );
+}
+
 export function LandingNavbar() {
   const pathname = usePathname() || "/";
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [rolesOpen, setRolesOpen] = useState(false);
+  const navContainerRef = useRef<HTMLDivElement | null>(null);
+  const rolesTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const closeTimerRef = useRef<number | null>(null);
+
+  const clearCloseTimer = () => {
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+  };
+
+  const openRolesMenu = () => {
+    clearCloseTimer();
+    setRolesOpen(true);
+  };
+
+  const scheduleCloseRolesMenu = () => {
+    clearCloseTimer();
+    closeTimerRef.current = window.setTimeout(() => {
+      setRolesOpen(false);
+    }, 140);
+  };
 
   useEffect(() => {
-    const onScroll = () => {
-      setScrolled(window.scrollY > 8);
-    };
+    const onScroll = () => setScrolled(window.scrollY > 12);
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
+  useEffect(() => {
+    return () => clearCloseTimer();
+  }, []);
+
+  useEffect(() => {
+    if (!rolesOpen) {
+      return;
+    }
+
+    const onPointerDown = (event: MouseEvent | TouchEvent) => {
+      const container = navContainerRef.current;
+      if (container && !container.contains(event.target as Node)) {
+        setRolesOpen(false);
+      }
+    };
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setRolesOpen(false);
+        rolesTriggerRef.current?.focus();
+      }
+    };
+
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("touchstart", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("touchstart", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [rolesOpen]);
+
+  const renderDesktopLink = (item: (typeof LANDING_NAV_LINKS)[number]) => {
+    const isActive = isNavItemActive(pathname, item.href);
+    return (
+      <Link
+        key={item.id}
+        href={item.href}
+        aria-current={isActive ? "page" : undefined}
+        onClick={() => setRolesOpen(false)}
+        className={cn(
+          "relative rounded-full px-4 py-2 text-[14px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0756A5]",
+          isActive && !rolesOpen
+            ? "bg-[#EEF5FC] font-semibold text-[#0756A5]"
+            : "font-medium text-[#4E5867] hover:bg-[#F3F5F8] hover:text-[#0756A5]",
+        )}
+      >
+        <span>{item.label}</span>
+        {isActive && !rolesOpen ? (
+          <span
+            aria-hidden="true"
+            className="absolute bottom-1 left-1/2 size-1 -translate-x-1/2 rounded-full bg-[#F58220]"
+          />
+        ) : null}
+      </Link>
+    );
+  };
+
   return (
-    <header
-      className={cn(
-        "sticky top-0 z-40 w-full border-b border-[#DCE2EA] bg-white transition-shadow duration-200 motion-reduce:transition-none",
-        scrolled && "shadow-[0_4px_16px_rgba(37,43,53,0.06)]",
-      )}
-    >
-      <div className="mx-auto flex h-16 max-w-[1280px] items-center justify-between gap-4 px-4 sm:px-8 md:h-[78px] lg:px-12">
-        <Link
-          href="/"
-          className="flex min-w-0 items-center gap-3 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0756A5]"
+    <header className="sticky top-0 z-40 w-full px-3 pt-3 sm:px-6 sm:pt-4">
+      <div ref={navContainerRef} className="relative mx-auto max-w-[1200px]">
+        <div
+          className={cn(
+            "flex h-16 items-center justify-between gap-4 rounded-full border border-white/80 bg-white/85 px-4 backdrop-blur-xl transition-all duration-200 sm:px-6 motion-reduce:transition-none",
+            scrolled || rolesOpen
+              ? "bg-white/95 shadow-[0_14px_34px_-14px_rgba(7,86,165,0.28)] ring-1 ring-[#DCE2EA]/80"
+              : "shadow-[0_10px_28px_-14px_rgba(7,86,165,0.22)] ring-1 ring-[#DCE2EA]/70",
+          )}
         >
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-[10px] bg-[#0756A5] text-white">
-            <Monitor className="size-5" aria-hidden="true" />
-          </span>
-          <span className="flex min-w-0 flex-col">
-            <span className="text-base font-bold tracking-tight text-[#252B35]">
+          <Link
+            href="/"
+            onClick={(event) => {
+              setRolesOpen(false);
+              if (pathname === "/") {
+                event.preventDefault();
+                window.location.reload();
+              }
+            }}
+            className="flex min-w-0 items-center gap-2.5 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0756A5]"
+          >
+            <AssetraLogoMark />
+            <span className="truncate text-[16px] font-bold tracking-[-0.025em] text-[#252B35]">
               Assetra
             </span>
-            <span className="hidden truncate text-[12px] font-medium text-[#525C6B] sm:block">
-              IT Asset Management System
-            </span>
-          </span>
-        </Link>
+          </Link>
 
-        <nav
-          aria-label="Landing navigation"
-          className="hidden items-center gap-1 md:flex"
-        >
-          {LANDING_NAV_LINKS.map((item) => {
-            const isActive = isNavItemActive(pathname, item.href);
-            return (
-              <Link
-                key={item.id}
-                href={item.href}
-                aria-current={isActive ? "page" : undefined}
+          <nav
+            aria-label="Landing navigation"
+            className="hidden items-center gap-1 md:flex"
+          >
+            {renderDesktopLink(LANDING_NAV_LINKS[0])}
+            {renderDesktopLink(LANDING_NAV_LINKS[1])}
+            {renderDesktopLink(LANDING_NAV_LINKS[2])}
+
+            <div
+              onMouseEnter={openRolesMenu}
+              onMouseLeave={scheduleCloseRolesMenu}
+              className="relative"
+            >
+              <button
+                ref={rolesTriggerRef}
+                type="button"
+                aria-expanded={rolesOpen}
+                aria-controls="roles-mega-menu"
+                onClick={() => {
+                  clearCloseTimer();
+                  setRolesOpen((prev) => !prev);
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === "ArrowDown" && !rolesOpen) {
+                    event.preventDefault();
+                    setRolesOpen(true);
+                  }
+                }}
                 className={cn(
-                  "relative rounded-md px-3.5 py-2 text-[15px] font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0756A5] motion-reduce:transition-none",
-                  isActive
-                    ? "font-semibold text-[#0756A5]"
-                    : "text-[#252B35]/80 hover:text-[#0756A5]",
+                  "inline-flex items-center gap-1 rounded-full px-4 py-2 text-[14px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0756A5]",
+                  rolesOpen
+                    ? "bg-[#04264A] font-semibold text-white shadow-xs"
+                    : "font-medium text-[#4E5867] hover:bg-[#F3F5F8] hover:text-[#04264A]",
                 )}
               >
-                <span>{item.label}</span>
-                {isActive ? (
-                  <span
-                    aria-hidden="true"
-                    className="absolute inset-x-3.5 -bottom-0.5 flex items-center gap-1"
-                  >
-                    <span className="h-0.5 flex-1 rounded-full bg-[#0756A5]" />
-                    <span className="size-1 rounded-full bg-[#F58220]" />
-                  </span>
-                ) : null}
-              </Link>
-            );
-          })}
-        </nav>
+                <span>Roles</span>
+                <ChevronDown
+                  className={cn(
+                    "size-3.5 transition-transform duration-200 motion-reduce:transition-none",
+                    rolesOpen && "rotate-180",
+                  )}
+                  aria-hidden="true"
+                />
+              </button>
+            </div>
 
-        <div className="flex items-center gap-2">
-          <div className="hidden sm:block">
-            <LandingSignInButton label="Sign In" className="px-4 py-2 text-[15px]" />
-          </div>
+            {renderDesktopLink(LANDING_NAV_LINKS[3])}
+          </nav>
 
-          <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-            <SheetTrigger
-              type="button"
-              aria-label="Open navigation menu"
-              className="inline-flex size-10 items-center justify-center rounded-[20px] border border-[#DCE2EA] bg-white text-[#252B35] hover:bg-[#F3F5F8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0756A5] md:hidden"
-            >
-              <Menu className="size-5" aria-hidden="true" />
-            </SheetTrigger>
-            <SheetContent side="right" className="w-72 bg-white text-[#252B35]">
-              <SheetHeader className="border-b border-[#DCE2EA] pb-4 text-left">
-                <SheetTitle className="flex items-center gap-2.5 text-[#252B35]">
-                  <span className="flex size-8 items-center justify-center rounded-lg bg-[#0756A5] text-white">
-                    <Monitor className="size-4" aria-hidden="true" />
-                  </span>
-                  <span>Assetra Navigation</span>
-                </SheetTitle>
-              </SheetHeader>
-              <nav
-                aria-label="Mobile landing navigation"
-                className="mt-4 flex flex-col gap-1 px-4"
+          <div className="flex items-center gap-2">
+            <div className="hidden sm:block">
+              <LandingSignInButton
+                label="Login"
+                onNavigate={() => setRolesOpen(false)}
+                className="rounded-full px-5 py-2 text-[14px] shadow-[0_8px_20px_-10px_rgba(7,86,165,0.65)]"
+              />
+            </div>
+
+            <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
+              <SheetTrigger
+                type="button"
+                aria-label="Open navigation menu"
+                className="inline-flex size-10 items-center justify-center rounded-full border border-[#DCE2EA] bg-white text-[#252B35] hover:bg-[#F3F5F8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0756A5] md:hidden"
               >
-                {LANDING_NAV_LINKS.map((item) => {
-                  const isActive = isNavItemActive(pathname, item.href);
-                  return (
-                    <Link
-                      key={item.id}
-                      href={item.href}
-                      aria-current={isActive ? "page" : undefined}
-                      onClick={() => setMobileOpen(false)}
-                      className={cn(
-                        "flex items-center justify-between rounded-lg px-3 py-2.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0756A5]",
-                        isActive
-                          ? "bg-[#F3F5F8] font-semibold text-[#0756A5]"
-                          : "text-[#252B35] hover:bg-[#F3F5F8]",
-                      )}
-                    >
-                      <span>{item.label}</span>
-                      {isActive ? (
-                        <span
-                          aria-hidden="true"
-                          className="size-2 rounded-full bg-[#F58220]"
-                        />
-                      ) : null}
-                    </Link>
-                  );
-                })}
-                <div className="mt-4 border-t border-[#DCE2EA] pt-4">
-                  <LandingSignInButton
-                    label="Sign In"
-                    className="w-full"
-                    onNavigate={() => setMobileOpen(false)}
-                  />
-                </div>
-              </nav>
-            </SheetContent>
-          </Sheet>
+                <Menu className="size-5" aria-hidden="true" />
+              </SheetTrigger>
+              <SheetContent
+                side="right"
+                className="w-[300px] overflow-y-auto bg-white text-[#252B35]"
+              >
+                <SheetHeader className="border-b border-[#DCE2EA] pb-4 text-left">
+                  <SheetTitle className="flex items-center gap-2.5 text-[#252B35]">
+                    <AssetraLogoMark size="sm" />
+                    <span>Assetra</span>
+                  </SheetTitle>
+                </SheetHeader>
+                <nav
+                  aria-label="Mobile landing navigation"
+                  className="mt-4 flex flex-col gap-1 px-4 pb-6"
+                >
+                  {LANDING_NAV_LINKS.slice(0, 3).map((item) => {
+                    const isActive = isNavItemActive(pathname, item.href);
+                    return (
+                      <Link
+                        key={item.id}
+                        href={item.href}
+                        aria-current={isActive ? "page" : undefined}
+                        onClick={() => setMobileOpen(false)}
+                        className={cn(
+                          "flex items-center justify-between rounded-xl px-3.5 py-2.5 text-sm transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0756A5]",
+                          isActive
+                            ? "bg-[#EEF5FC] font-semibold text-[#0756A5]"
+                            : "font-medium text-[#252B35] hover:bg-[#F3F5F8]",
+                        )}
+                      >
+                        <span>{item.label}</span>
+                        {isActive ? (
+                          <span
+                            aria-hidden="true"
+                            className="size-2 rounded-full bg-[#F58220]"
+                          />
+                        ) : null}
+                      </Link>
+                    );
+                  })}
+
+                  <MobileRolesAccordion onNavigate={() => setMobileOpen(false)} />
+
+                  {(() => {
+                    const aboutItem = LANDING_NAV_LINKS[3];
+                    const isActive = isNavItemActive(pathname, aboutItem.href);
+                    return (
+                      <Link
+                        key={aboutItem.id}
+                        href={aboutItem.href}
+                        aria-current={isActive ? "page" : undefined}
+                        onClick={() => setMobileOpen(false)}
+                        className={cn(
+                          "flex items-center justify-between rounded-xl px-3.5 py-2.5 text-sm transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0756A5]",
+                          isActive
+                            ? "bg-[#EEF5FC] font-semibold text-[#0756A5]"
+                            : "font-medium text-[#252B35] hover:bg-[#F3F5F8]",
+                        )}
+                      >
+                        <span>{aboutItem.label}</span>
+                        {isActive ? (
+                          <span
+                            aria-hidden="true"
+                            className="size-2 rounded-full bg-[#F58220]"
+                          />
+                        ) : null}
+                      </Link>
+                    );
+                  })()}
+
+                  <div className="mt-4 border-t border-[#DCE2EA] pt-4">
+                    <LandingSignInButton
+                      label="Login"
+                      className="w-full rounded-full"
+                      onNavigate={() => setMobileOpen(false)}
+                    />
+                  </div>
+                </nav>
+              </SheetContent>
+            </Sheet>
+          </div>
         </div>
+
+        {/* Desktop & tablet floating Roles Mega Menu panel */}
+        {rolesOpen ? (
+          <div
+            id="roles-mega-menu"
+            onMouseEnter={openRolesMenu}
+            onMouseLeave={scheduleCloseRolesMenu}
+            className="absolute top-full right-0 left-0 z-50 hidden pt-3 md:block"
+          >
+            <div className="w-full rounded-3xl border border-[#DCE2EA] bg-white p-6 shadow-[0_24px_60px_-20px_rgba(4,38,74,0.22)] transition-all duration-200 lg:p-8">
+              <RolesMegaMenuPanel onNavigate={() => setRolesOpen(false)} />
+            </div>
+          </div>
+        ) : null}
       </div>
     </header>
   );
