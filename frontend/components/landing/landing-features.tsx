@@ -1,210 +1,247 @@
-"use client";
-
-import { useState } from "react";
-import { AppWindow, Monitor, Pause, Play, Users, Wrench } from "lucide-react";
+import type { ReactNode } from "react";
 import { ScrollReveal } from "@/components/landing/scroll-reveal";
 import { cn } from "@/lib/utils";
 
-const FEATURES = [
-  {
-    index: "01",
-    shortLabel: "Hardware",
-    title: "Hardware Asset Management",
-    icon: Monitor,
-    summary:
-      "Maintain complete visibility across enterprise laptops, workstations, servers, and networking hardware.",
-    points: [
-      "Hardware registration and asset identification",
-      "Technical specs and warranty tracking",
-      "Lifecycle status control and searchable register",
-    ],
-  },
-  {
-    index: "02",
-    shortLabel: "Licenses",
-    title: "Software License Management",
-    icon: AppWindow,
-    summary:
-      "Control software product catalogs, license entitlements, seat capacity, and upcoming renewal cycles.",
-    points: [
-      "Software catalog and license registration",
-      "User and device seat allocation tracking",
-      "Expiration monitoring and approval-backed renewals",
-    ],
-  },
-  {
-    index: "03",
-    shortLabel: "Tracking",
-    title: "Asset Assignment and Tracking",
-    icon: Users,
-    summary:
-      "Enforce accountable department and employee custody with verified handovers and asset returns.",
-    points: [
-      "Department-scoped custodian assignments",
-      "Physical receipt confirmations and hardware returns",
-      "Controlled inter-department transfers and audit history",
-    ],
-  },
-  {
-    index: "04",
-    shortLabel: "Maintenance",
-    title: "IT Support and Maintenance",
-    icon: Wrench,
-    summary:
-      "Coordinate internal technical diagnostics, repair work orders, spare parts, and installation checks.",
-    points: [
-      "Custodian issue reporting and triage",
-      "Work order inspections, diagnoses, and repairs",
-      "Complete hardware and software service records",
-    ],
-  },
-] as const;
-
-type FeatureItem = (typeof FEATURES)[number];
-
-function FeatureCard({ feature }: { feature: FeatureItem }) {
-  const Icon = feature.icon;
-  return (
-    <article className="group relative flex w-[310px] shrink-0 flex-col overflow-hidden rounded-[16px] border border-[#DCE2EA] bg-white p-6 shadow-[0_4px_16px_rgba(37,43,53,0.03)] transition-all duration-300 hover:-translate-y-1 hover:border-[#0756A5]/45 hover:shadow-[0_18px_38px_rgba(7,86,165,0.10)] sm:w-[400px] sm:p-7 lg:w-[440px] motion-reduce:transition-none motion-reduce:hover:translate-y-0">
-      <span
-        aria-hidden="true"
-        className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#0756A5] via-[#0756A5] to-[#F58220] opacity-0 transition-opacity duration-300 group-hover:opacity-100"
-      />
-
-      <div className="flex items-start justify-between gap-4">
-        <span className="flex size-12 shrink-0 items-center justify-center rounded-[12px] bg-[#0756A5] text-white transition-transform duration-300 group-hover:scale-105 motion-reduce:transition-none">
-          <Icon className="size-5" aria-hidden="true" />
-        </span>
-
-        <div className="flex items-center gap-2">
-          <span className="rounded-full bg-[#F58220]/12 px-2.5 py-0.5 text-[11px] font-semibold tracking-wide text-[#B85704] uppercase">
-            {feature.shortLabel}
-          </span>
-          <span className="font-mono text-sm font-bold text-[#0756A5]">
-            {feature.index}
-          </span>
-        </div>
-      </div>
-
-      <div className="mt-5 flex-1 space-y-2">
-        <h3 className="text-[19px] font-semibold text-[#252B35] sm:text-[21px]">
-          {feature.title}
-        </h3>
-        <p className="text-sm leading-relaxed text-[#525C6B] sm:text-[15px]">
-          {feature.summary}
-        </p>
-      </div>
-
-      <ul className="mt-6 space-y-2.5 border-t border-[#F3F5F8] pt-5 text-sm text-[#252B35]">
-        {feature.points.map((point) => (
-          <li key={point} className="flex items-start gap-2.5">
-            <span
-              aria-hidden="true"
-              className="mt-2 size-1.5 shrink-0 rounded-full bg-[#F58220]"
-            />
-            <span>{point}</span>
-          </li>
-        ))}
-      </ul>
-    </article>
-  );
+interface FeatureItem {
+  title: string;
+  description: string;
+  icon: ReactNode;
 }
 
-export function LandingFeatures() {
-  const [paused, setPaused] = useState(false);
+const FEATURES: readonly FeatureItem[] = [
+  {
+    title: "Hardware Asset Management",
+    description:
+      "Register, assign, transfer, return, and retire physical IT equipment with unique tags and full history.",
+    icon: (
+      <svg viewBox="0 0 64 64" className="size-16" aria-hidden="true">
+        <rect x="10" y="14" width="44" height="30" rx="5" fill="#1D74C8" />
+        <rect x="14" y="18" width="36" height="22" rx="2" fill="#DCEBF8" />
+        <path d="M22 48h20l3 4H19l3-4z" fill="#0756A5" />
+        <rect x="28" y="44" width="8" height="4" fill="#04396E" />
+        <circle cx="44" cy="24" r="9" fill="#F58220" />
+        <path
+          d="M40.5 24l2.5 2.5 4.8-5"
+          fill="none"
+          stroke="#FFFFFF"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    ),
+  },
+  {
+    title: "Control over asset lifecycles",
+    description:
+      "Govern every stage of hardware and software licenses, from receiving and allocation to compliant disposal.",
+    icon: (
+      <svg viewBox="0 0 64 64" className="size-16" aria-hidden="true">
+        <circle
+          cx="32"
+          cy="32"
+          r="21"
+          fill="none"
+          stroke="#F58220"
+          strokeWidth="2.5"
+          strokeDasharray="10 6"
+        />
+        <rect x="22" y="22" width="20" height="20" rx="3" fill="#1D74C8" />
+        <path d="M22 28h20" stroke="#DCEBF8" strokeWidth="2.5" />
+        <path d="M29 22h6v10l-3-2-3 2V22z" fill="#FFA048" />
+        <circle cx="32" cy="11" r="3" fill="#0756A5" />
+        <circle cx="53" cy="32" r="3" fill="#0756A5" />
+        <circle cx="32" cy="53" r="3" fill="#0756A5" />
+        <circle cx="11" cy="32" r="3" fill="#0756A5" />
+      </svg>
+    ),
+  },
+  {
+    title: "Software License Management",
+    description:
+      "Track software products, entitlements, seat allocations, upcoming renewals, and expiration dates.",
+    icon: (
+      <svg viewBox="0 0 64 64" className="size-16" aria-hidden="true">
+        <circle cx="24" cy="24" r="13" fill="#DCEBF8" stroke="#1D74C8" strokeWidth="3.5" />
+        <circle cx="24" cy="24" r="5" fill="#F58220" />
+        <path
+          d="M34 34l16 16"
+          stroke="#0756A5"
+          strokeWidth="5"
+          strokeLinecap="round"
+        />
+        <path
+          d="M44 44l5-5M48 48l5-5"
+          stroke="#F58220"
+          strokeWidth="3"
+          strokeLinecap="round"
+        />
+      </svg>
+    ),
+  },
+  {
+    title: "IT Support & Maintenance",
+    description:
+      "Coordinate support requests, technician assignments, workshop diagnostics, approvals, and repair logs.",
+    icon: (
+      <svg viewBox="0 0 64 64" className="size-16" aria-hidden="true">
+        <path
+          d="M42.5 14a11 11 0 0 0-9.7 16.2L15 48l5 5 17.8-17.8A11 11 0 0 0 51 21l-6 6-5-5 6-6a11 11 0 0 0-3.5-2z"
+          fill="#1D74C8"
+        />
+        <circle cx="19" cy="49" r="3" fill="#DCEBF8" />
+        <circle cx="21" cy="21" r="9" fill="#F58220" />
+        <path
+          d="M21 16v5l3 2"
+          fill="none"
+          stroke="#FFFFFF"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    ),
+  },
+  {
+    title: "Audit & compliance",
+    description:
+      "Stay audit-ready with immutable activity trails, role-based access control, and read-only oversight views.",
+    icon: (
+      <svg viewBox="0 0 64 64" className="size-16" aria-hidden="true">
+        <rect x="16" y="10" width="30" height="42" rx="4" fill="#3B93E6" />
+        <rect x="22" y="19" width="16" height="3" rx="1.5" fill="#DCEBF8" />
+        <rect x="22" y="26" width="18" height="3" rx="1.5" fill="#DCEBF8" />
+        <rect x="22" y="33" width="11" height="3" rx="1.5" fill="#DCEBF8" />
+        <circle cx="44" cy="42" r="10" fill="#F58220" />
+        <path
+          d="M39.5 42l3 3 6-6"
+          fill="none"
+          stroke="#FFFFFF"
+          strokeWidth="2.6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    ),
+  },
+  {
+    title: "Strategic decision-making",
+    description:
+      "Use live inventory counts, maintenance metrics, and executive reports to guide IT resource planning.",
+    icon: (
+      <svg viewBox="0 0 64 64" className="size-16" aria-hidden="true">
+        <rect x="13" y="34" width="9" height="18" rx="2" fill="#8BC0F5" />
+        <rect x="26" y="24" width="9" height="28" rx="2" fill="#1D74C8" />
+        <rect x="39" y="14" width="9" height="38" rx="2" fill="#0756A5" />
+        <path
+          d="M15 26l14-9 14-6"
+          fill="none"
+          stroke="#F58220"
+          strokeWidth="3"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <circle cx="15" cy="26" r="3.5" fill="#F58220" />
+        <circle cx="29" cy="17" r="3.5" fill="#F58220" />
+        <circle cx="43" cy="11" r="4.5" fill="#FFA048" />
+      </svg>
+    ),
+  },
+];
 
+export function LandingFeatures() {
   return (
     <section
       id="features"
-      className="relative overflow-x-clip bg-white py-14 sm:py-20 lg:py-24"
+      className="bg-[#F4F8FD] py-16 sm:py-20 lg:py-24"
     >
-      <div className="mx-auto w-full max-w-[1280px] px-4 sm:px-8 lg:px-12">
-        <ScrollReveal variant="up">
-          <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
-            <div className="max-w-2xl space-y-3">
-              <p className="inline-flex items-center gap-2 text-xs font-semibold tracking-wider text-[#0756A5] uppercase">
+      <div className="mx-auto max-w-[1200px] px-5 sm:px-6 lg:px-8">
+        <ScrollReveal className="mx-auto max-w-2xl text-center">
+          <h2 className="text-[28px] leading-[1.18] font-bold tracking-[-0.025em] text-[#04264A] sm:text-[36px] lg:text-[42px]">
+            Everything You Need to Manage Your IT Assets
+          </h2>
+        </ScrollReveal>
+
+        <div className="relative mt-14 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
+          {FEATURES.map((feature, index) => {
+            const isTopRowDesktop = index < 3;
+            const isLeftColDesktop = index % 3 === 0;
+            const isTopRowTablet = index < 4;
+
+            return (
+              <ScrollReveal
+                key={feature.title}
+                delayMs={(index % 3) * 80}
+                className={cn(
+                  "group relative flex cursor-default flex-col items-center px-7 py-10 text-center transition-all duration-300 ease-out hover:z-10 hover:bg-white hover:shadow-[0_18px_40px_-20px_rgba(7,86,165,0.24)] motion-reduce:transition-none sm:px-10 sm:py-12",
+                  // Mobile divider
+                  index < FEATURES.length - 1 && "border-b border-[#D8E3F0]",
+                  // Tablet 2-col dividers
+                  isTopRowTablet
+                    ? "md:border-b md:border-[#D8E3F0]"
+                    : "md:border-b-0",
+                  index % 2 === 0 && "md:border-r md:border-[#D8E3F0]",
+                  index % 2 === 1 && "md:border-r-0",
+                  // Desktop 3-col dividers (matching ManageEngine AssetExplorer cross-hair grid)
+                  isTopRowDesktop
+                    ? "lg:border-b lg:border-[#D8E3F0]"
+                    : "lg:border-b-0",
+                  !isLeftColDesktop
+                    ? "lg:border-l lg:border-[#D8E3F0]"
+                    : "lg:border-l-0",
+                  "lg:border-r-0",
+                )}
+              >
+                {/* Subtle intersection dot at top-left of inner cells (desktop) */}
+                {!isTopRowDesktop && !isLeftColDesktop ? (
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute -top-[4px] -left-[4px] hidden size-2 rounded-full bg-[#DCE6F5] lg:block"
+                  />
+                ) : null}
+
+                {/* Subtle end dots along the horizontal center divider (desktop) */}
+                {!isTopRowDesktop && isLeftColDesktop ? (
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute -top-[4px] left-0 hidden size-2 rounded-full bg-[#DCE6F5] lg:block"
+                  />
+                ) : null}
+                {!isTopRowDesktop && index === 5 ? (
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute -top-[4px] right-0 hidden size-2 rounded-full bg-[#DCE6F5] lg:block"
+                  />
+                ) : null}
+
+                {/* Subtle top edge dots on vertical dividers (desktop) */}
+                {isTopRowDesktop && !isLeftColDesktop ? (
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute top-0 -left-[4px] hidden size-2 rounded-full bg-[#DCE6F5] lg:block"
+                  />
+                ) : null}
+
+                {/* Bottom accent bar revealed smoothly on hover */}
                 <span
                   aria-hidden="true"
-                  className="size-1.5 rounded-full bg-[#F58220]"
+                  className="pointer-events-none absolute right-0 bottom-0 left-0 h-[3px] origin-center scale-x-0 bg-gradient-to-r from-[#0756A5] via-[#1D74C8] to-[#F58220] transition-transform duration-300 ease-out group-hover:scale-x-100 motion-reduce:transition-none"
                 />
-                <span>Platform Capabilities</span>
-              </p>
-              <h2 className="text-[28px] leading-tight font-bold tracking-tight text-[#252B35] sm:text-[36px] lg:text-[42px]">
-                Everything You Need to Manage Your IT Assets
-              </h2>
-              <p className="text-base leading-relaxed text-[#525C6B]">
-                Manage hardware, software licenses, assignments, and technical
-                maintenance through centralized records and structured workflows.
-              </p>
-            </div>
 
-            <button
-              type="button"
-              onClick={() => setPaused((prev) => !prev)}
-              aria-pressed={paused}
-              aria-label={
-                paused ? "Resume feature scrolling" : "Pause feature scrolling"
-              }
-              className="inline-flex w-fit shrink-0 items-center gap-2 rounded-[20px] border border-[#DCE2EA] bg-[#F3F5F8] px-4 py-2 text-xs font-semibold text-[#252B35] transition-colors hover:border-[#0756A5] hover:bg-white hover:text-[#0756A5] motion-reduce:hidden"
-            >
-              {paused ? (
-                <>
-                  <Play
-                    className="size-3.5 text-[#0756A5]"
-                    aria-hidden="true"
-                  />
-                  <span>Play</span>
-                </>
-              ) : (
-                <>
-                  <Pause
-                    className="size-3.5 text-[#0756A5]"
-                    aria-hidden="true"
-                  />
-                  <span>Pause</span>
-                </>
-              )}
-            </button>
-          </div>
-        </ScrollReveal>
-      </div>
+                <div className="mb-5 flex size-16 items-center justify-center transition-transform duration-300 ease-out group-hover:-translate-y-1.5 group-hover:scale-105 motion-reduce:transform-none motion-reduce:transition-none">
+                  {feature.icon}
+                </div>
 
-      {/* Endless seamless autoscroll marquee */}
-      <div
-        className="features-marquee-viewport relative mt-10 w-full overflow-hidden py-3"
-        aria-label="Assetra platform features showcase"
-      >
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 left-0 z-10 w-10 bg-gradient-to-r from-white to-transparent sm:w-24 motion-reduce:hidden"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 right-0 z-10 w-10 bg-gradient-to-l from-white to-transparent sm:w-24 motion-reduce:hidden"
-        />
+                <h3 className="text-[18px] leading-snug font-bold tracking-[-0.015em] text-[#04264A] transition-colors duration-200 group-hover:text-[#0756A5]">
+                  {feature.title}
+                </h3>
 
-        <div
-          style={{ animationPlayState: paused ? "paused" : undefined }}
-          className={cn(
-            "animate-features-marquee flex w-max will-change-transform motion-reduce:w-full motion-reduce:transform-none",
-          )}
-        >
-          {/* Primary track */}
-          <div className="flex shrink-0 items-stretch gap-6 pr-6 motion-reduce:grid motion-reduce:w-full motion-reduce:grid-cols-1 motion-reduce:px-4 motion-reduce:pr-4 md:motion-reduce:grid-cols-2 lg:motion-reduce:mx-auto lg:motion-reduce:max-w-[1280px] lg:motion-reduce:px-12">
-            {FEATURES.map((feature) => (
-              <FeatureCard key={feature.title} feature={feature} />
-            ))}
-          </div>
-
-          {/* Seamless duplicate track for endless loop */}
-          <div
-            aria-hidden="true"
-            className="flex shrink-0 items-stretch gap-6 pr-6 motion-reduce:hidden"
-          >
-            {FEATURES.map((feature) => (
-              <FeatureCard key={`clone-${feature.title}`} feature={feature} />
-            ))}
-          </div>
+                <p className="mt-2.5 max-w-[30ch] text-[14.5px] leading-relaxed text-[#4E5867] transition-colors duration-200 group-hover:text-[#252B35]">
+                  {feature.description}
+                </p>
+              </ScrollReveal>
+            );
+          })}
         </div>
       </div>
     </section>
