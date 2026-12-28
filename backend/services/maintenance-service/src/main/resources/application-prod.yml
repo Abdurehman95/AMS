@@ -1,0 +1,19 @@
+asseterp:
+  monitoring:
+    require-scrape-token: true
+  security:
+    swagger-public: false
+    jwt:
+      expected-audience: ${JWT_AUDIENCE:asset-erp-api}
+    rbac:
+      allow-default-fallback: false
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+spring:
+  datasource:
+    password: ${DB_PASSWORD}
