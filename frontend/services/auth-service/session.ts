@@ -153,9 +153,12 @@ export async function forceRefreshServerAccessToken(
   };
 }
 
+const MAX_COOKIE_CHUNK_BYTES = 3800;
+
 export async function persistRefreshedSessionCookie(
   response: NextResponse | Response,
   jwtPayload: JWT,
+  request?: NextRequest,
 ): Promise<void> {
   const env = getServerAuthEnv();
   const cookieCfg = getAuthCookieConfig();
@@ -167,13 +170,65 @@ export async function persistRefreshedSessionCookie(
     maxAge: 8 * 60 * 60,
   });
 
-  if ("cookies" in response && typeof response.cookies?.set === "function") {
-    response.cookies.set(cookieCfg.sessionTokenName, sealed, {
-      httpOnly: true,
-      sameSite: "lax",
-      path: "/",
-      secure: cookieCfg.useSecureCookies,
+  if (!("cookies" in response) || typeof response.cookies?.set !== "function") {
+    return;
+  }
+
+  const baseName = cookieCfg.sessionTokenName;
+  const baseOptions = {
+    httpOnly: true,
+    sameSite: "lax" as const,
+    path: "/",
+    secure: cookieCfg.useSecureCookies,
+  };
+
+  // Determine how many existing chunk cookies need clearing if payload shrank.
+  let maxExistingChunks = 0;
+  if (request) {
+    const chunkPrefix = `${baseName}.`;
+    for (const c of request.cookies.getAll()) {
+      if (c.name.startsWith(chunkPrefix)) {
+        const idx = Number(c.name.slice(chunkPrefix.length));
+        if (Number.isInteger(idx) && idx >= maxExistingChunks) {
+          maxExistingChunks = idx + 1;
+        }
+      }
+    }
+  }
+
+  if (sealed.length <= MAX_COOKIE_CHUNK_BYTES) {
+    response.cookies.set(baseName, sealed, {
+      ...baseOptions,
       maxAge: 8 * 60 * 60,
+    });
+    for (let i = 0; i < Math.max(maxExistingChunks, 4); i++) {
+      if (request || i < maxExistingChunks) {
+        response.cookies.set(`${baseName}.${i}`, "", {
+          ...baseOptions,
+          maxAge: 0,
+        });
+      }
+    }
+    return;
+  }
+
+  // Split large sealed JWTs into Auth.js-compatible .0, .1, ... chunks so browsers never drop them.
+  response.cookies.set(baseName, "", { ...baseOptions, maxAge: 0 });
+  const chunkCount = Math.ceil(sealed.length / MAX_COOKIE_CHUNK_BYTES);
+  for (let i = 0; i < chunkCount; i++) {
+    const slice = sealed.slice(
+      i * MAX_COOKIE_CHUNK_BYTES,
+      (i + 1) * MAX_COOKIE_CHUNK_BYTES,
+    );
+    response.cookies.set(`${baseName}.${i}`, slice, {
+      ...baseOptions,
+      maxAge: 8 * 60 * 60,
+    });
+  }
+  for (let i = chunkCount; i < maxExistingChunks; i++) {
+    response.cookies.set(`${baseName}.${i}`, "", {
+      ...baseOptions,
+      maxAge: 0,
     });
   }
 }
