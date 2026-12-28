@@ -1,371 +1,382 @@
-"use client";
-
-import { useState, type KeyboardEvent } from "react";
-import { AppWindow, Monitor } from "lucide-react";
-import { ScrollReveal, useScrollReveal } from "@/components/landing/scroll-reveal";
+import { Check, KeyRound, Monitor, RefreshCw, Wrench } from "lucide-react";
+import { ScrollReveal } from "@/components/landing/scroll-reveal";
 import { cn } from "@/lib/utils";
 
-type LifecycleTrack = "hardware" | "software";
-
-interface LifecycleStage {
-  step: number;
+interface LifecycleStep {
+  step: string;
   title: string;
-  actor: string;
-  detail: string;
-  outcome: string;
+  description: string;
+  attention?: boolean;
 }
 
-const HARDWARE_STAGES: readonly LifecycleStage[] = [
+interface LifecycleCardData {
+  id: string;
+  eyebrow: string;
+  badge?: string;
+  title: string;
+  tone: "blue" | "orange";
+  icon: typeof Monitor;
+  column: 1 | 2;
+  steps: readonly LifecycleStep[];
+}
+
+const LIFECYCLE_CARDS: readonly LifecycleCardData[] = [
   {
-    step: 1,
-    title: "Acquisition & Receiving",
-    actor: "IT Receiving",
-    detail:
-      "Store officers log purchase or donation shipments with hardware manufacturer, model, serial number, and intake condition, then verify physical arrival.",
-    outcome: "Verified intake enters Asset Officer qualification.",
+    id: "hardware-intake",
+    eyebrow: "Hardware Asset Lifecycle",
+    badge: "8 stages",
+    title: "Intake, Registration & Assignment",
+    tone: "blue",
+    icon: Monitor,
+    column: 1,
+    steps: [
+      {
+        step: "01",
+        title: "Receiving",
+        description: "Hardware arrives and is logged at the point of intake.",
+      },
+      {
+        step: "02",
+        title: "Qualification",
+        description: "Inspection and specification checks confirm readiness.",
+      },
+      {
+        step: "03",
+        title: "Registration",
+        description: "Each unit is registered with a unique asset identity.",
+      },
+      {
+        step: "04",
+        title: "Assignment",
+        description: "Assets are issued to employees or departments.",
+      },
+    ],
   },
   {
-    step: 2,
-    title: "Registration & Tagging",
-    actor: "IT Asset Management",
-    detail:
-      "Asset officers qualify items as fixed assets, assign unique asset tags, and record technical specs including CPU, RAM, storage, OS, network identity, and warranty.",
-    outcome: "Asset enters inventory as AVAILABLE with initial condition history.",
+    id: "software-setup",
+    eyebrow: "Software License Lifecycle",
+    badge: "7 stages",
+    title: "Setup & Seat Allocation",
+    tone: "orange",
+    icon: KeyRound,
+    column: 2,
+    steps: [
+      {
+        step: "01",
+        title: "Product Setup",
+        description: "The software product is defined in the central catalog.",
+      },
+      {
+        step: "02",
+        title: "License Registration",
+        description: "Entitlements, quantities, and expiry dates are recorded.",
+      },
+      {
+        step: "03",
+        title: "Seat Allocation",
+        description: "Available seats are allocated to authorized users.",
+      },
+      {
+        step: "04",
+        title: "Utilization",
+        description: "Assigned software is tracked against its holder.",
+      },
+    ],
   },
   {
-    step: 3,
-    title: "Assignment & Deployment",
-    actor: "Asset Officer & Custodian",
-    detail:
-      "Equipment is issued to an eligible department custodian, who inspects and confirms physical custody receipt in their workspace.",
-    outcome: "Custody becomes ACTIVE with accountable department tracking.",
+    id: "hardware-ops",
+    eyebrow: "Hardware Operations",
+    title: "Maintenance, Transfer & Disposal",
+    tone: "blue",
+    icon: Wrench,
+    column: 1,
+    steps: [
+      {
+        step: "05",
+        title: "Utilization",
+        description: "Active usage is tracked against the accountable owner.",
+      },
+      {
+        step: "06",
+        title: "Maintenance",
+        description: "Workshop repairs and service history are recorded.",
+        attention: true,
+      },
+      {
+        step: "07",
+        title: "Return / Transfer",
+        description: "Assets move between employees, departments, or storage.",
+      },
+      {
+        step: "08",
+        title: "Disposal",
+        description: "End-of-life assets are retired through a controlled process.",
+        attention: true,
+      },
+    ],
   },
   {
-    step: 4,
-    title: "Maintenance & Support",
-    actor: "IT Support & Manager",
-    detail:
-      "Custodians submit maintenance issues; IT support technicians diagnose faults, record repairs and parts used, escalate major repairs if needed, and complete service.",
-    outcome: "Condition updated and asset returned safely to operation.",
-  },
-  {
-    step: 5,
-    title: "Transfer & Reassignment",
-    actor: "Custodian, Manager & Officer",
-    detail:
-      "Custodians or asset officers submit transfers or asset return requests; managers authorize transfers and destination custodians confirm handover.",
-    outcome: "Custody chain updates cleanly with historical continuity.",
-  },
-  {
-    step: 6,
-    title: "Retirement & Disposal",
-    actor: "Asset Officer, Manager & Auditor",
-    detail:
-      "End-of-life hardware undergoes formal disposal request, managerial authorization, final execution, and immutable audit logging.",
-    outcome: "Hardware transitions to DISPOSED with full compliance trace.",
+    id: "software-renewal",
+    eyebrow: "License Governance",
+    title: "Monitoring, Renewal & Recovery",
+    tone: "orange",
+    icon: RefreshCw,
+    column: 2,
+    steps: [
+      {
+        step: "05",
+        title: "Expiration Monitoring",
+        description: "Upcoming expirations surface before they become gaps.",
+        attention: true,
+      },
+      {
+        step: "06",
+        title: "Renewal",
+        description: "Renewal activity extends entitlement coverage.",
+        attention: true,
+      },
+      {
+        step: "07",
+        title: "Reallocation / Return",
+        description: "Seats are recovered or reassigned to another employee.",
+      },
+    ],
   },
 ];
 
-const SOFTWARE_STAGES: readonly LifecycleStage[] = [
-  {
-    step: 1,
-    title: "License Acquisition",
-    actor: "IT Receiving",
-    detail:
-      "Receiving records capture software purchase agreements, publisher details, license model, seat count, and initial intake verification.",
-    outcome: "Verified software intake passes to licensing qualification.",
-  },
-  {
-    step: 2,
-    title: "Verification & Entitlement Registration",
-    actor: "IT Asset Management",
-    detail:
-      "Asset officers qualify verified intake as SOFTWARE_LICENSE, catalog the product, and register purchased seat quantities, validity dates, and masked keys.",
-    outcome: "Active or perpetual license pool is ready for allocation.",
-  },
-  {
-    step: 3,
-    title: "Seat Allocation & Deployment",
-    actor: "Asset Officer & IT Support",
-    detail:
-      "Licenses are allocated to employees or hardware devices within available seat capacity while technicians log deployments on target machines.",
-    outcome: "Allocated count updates automatically with device trace.",
-  },
-  {
-    step: 4,
-    title: "Usage & Compliance Tracking",
-    actor: "IT Support & Auditor",
-    detail:
-      "Allocations and installations remain continuously visible. Unlinked installations requiring verification are flagged REVIEW_REQUIRED without false claims.",
-    outcome: "Audit-ready seat utilization and compliance reporting.",
-  },
-  {
-    step: 5,
-    title: "Expiration & Renewal Monitoring",
-    actor: "Asset Officer & Authorized Manager",
-    detail:
-      "Subscription entitlements approaching expiration surface proactive alerts so asset officers submit renewal requests with seat and cost justification.",
-    outcome: "Managerial approval workflow gates renewal execution.",
-  },
-  {
-    step: 6,
-    title: "Renewal or Deprovisioning",
-    actor: "IT Asset Management",
-    detail:
-      "Approved renewals extend dates and seat quantities while preserving prior history; unneeded seats are cleanly deallocated back to the pool.",
-    outcome: "Continuous entitlement hygiene across fiscal cycles.",
-  },
-];
+const BLUE_WAVE_PATTERN = `url("data:image/svg+xml,${encodeURIComponent(
+  `<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'>
+    <g fill='none' stroke='#FFFFFF' stroke-opacity='0.04' stroke-width='2'>
+      <circle cx='0' cy='60' r='22'/>
+      <circle cx='0' cy='60' r='36'/>
+      <circle cx='0' cy='60' r='50'/>
+      <circle cx='120' cy='60' r='22'/>
+      <circle cx='120' cy='60' r='36'/>
+      <circle cx='120' cy='60' r='50'/>
+      <circle cx='60' cy='0' r='22'/>
+      <circle cx='60' cy='0' r='36'/>
+      <circle cx='60' cy='120' r='22'/>
+      <circle cx='60' cy='120' r='36'/>
+    </g>
+  </svg>`,
+)}")`;
 
-export function LandingLifecycle() {
-  const [track, setTrack] = useState<LifecycleTrack>("hardware");
-  const [selectedStep, setSelectedStep] = useState<number>(1);
-  const { ref: timelineRef, isVisible: timelineVisible } =
-    useScrollReveal<HTMLDivElement>({ threshold: 0.15 });
-
-  const stages = track === "hardware" ? HARDWARE_STAGES : SOFTWARE_STAGES;
-  const activeStage =
-    stages.find((s) => s.step === selectedStep) ?? stages[0];
-
-  const handleTrackChange = (next: LifecycleTrack) => {
-    setTrack(next);
-    setSelectedStep(1);
-  };
-
-  const handleTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
-    if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
-      event.preventDefault();
-      handleTrackChange(track === "hardware" ? "software" : "hardware");
-    }
-  };
+function LifecycleCard({
+  card,
+  delayMs,
+}: {
+  card: LifecycleCardData;
+  delayMs: number;
+}) {
+  const Icon = card.icon;
 
   return (
-    <section id="lifecycle" className="overflow-x-clip bg-[#F3F5F8] py-14 sm:py-20 lg:py-24">
-      <div className="mx-auto max-w-[1280px] px-4 sm:px-8 lg:px-12">
-        <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
-          <ScrollReveal variant="up" className="max-w-2xl space-y-3">
-            <p className="inline-flex items-center gap-2 text-xs font-semibold tracking-wider text-[#0756A5] uppercase">
-              <span aria-hidden="true" className="size-1.5 rounded-full bg-[#F58220]" />
-              <span>End-to-End Governance</span>
-            </p>
-            <h2 className="text-[28px] leading-tight font-bold tracking-tight text-[#252B35] sm:text-[36px] lg:text-[42px]">
-              Interactive IT Asset Lifecycle
-            </h2>
-            <p className="text-base leading-relaxed text-[#525C6B]">
-              Select a lifecycle track and click any stage to review how
-              accountable records progress across roles.
-            </p>
-          </ScrollReveal>
+    <ScrollReveal delayMs={delayMs} variant="up">
+      <article className="group rounded-2xl bg-white p-6 shadow-[0_24px_50px_-22px_rgba(4,33,63,0.48)] transition-all duration-300 ease-out hover:-translate-y-1.5 hover:shadow-[0_30px_60px_-22px_rgba(4,33,63,0.58)] motion-reduce:transform-none motion-reduce:transition-none sm:p-7">
+        <div className="flex items-start justify-between gap-3">
+          <div className="relative flex size-12 items-center justify-center rounded-xl border border-[#252B35]/15 bg-[#FAFBFD] text-[#04264A] transition-colors group-hover:border-[#0756A5]/30">
+            <Icon className="size-6 stroke-[1.75]" aria-hidden="true" />
+            <span
+              aria-hidden="true"
+              className={cn(
+                "absolute -right-1 -bottom-1 size-4 rounded-full border-2 border-white",
+                card.tone === "orange" ? "bg-[#F58220]" : "bg-[#0756A5]",
+              )}
+            />
+          </div>
 
-          <ScrollReveal variant="up" delayMs={120}>
-            <div
-              role="tablist"
-              aria-label="IT Asset Lifecycle type selector"
-              className="inline-flex w-full rounded-[24px] border border-[#DCE2EA] bg-white p-1 sm:w-auto"
+          {card.badge ? (
+            <span
+              className={cn(
+                "rounded-full px-3 py-1 text-[11.5px] font-semibold",
+                card.tone === "orange"
+                  ? "bg-[#FFF4E8] text-[#9A4802]"
+                  : "bg-[#EEF5FC] text-[#0756A5]",
+              )}
             >
-              <button
-                type="button"
-                role="tab"
-                id="tab-hardware-lifecycle"
-                aria-selected={track === "hardware"}
-                aria-controls="panel-lifecycle-detail"
-                onClick={() => handleTrackChange("hardware")}
-                onKeyDown={handleTabKeyDown}
-                className={cn(
-                  "flex flex-1 items-center justify-center gap-2 rounded-[20px] px-4 py-2 text-sm font-semibold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0756A5] motion-reduce:transition-none sm:flex-initial",
-                  track === "hardware"
-                    ? "bg-[#0756A5] text-white shadow-2xs"
-                    : "text-[#252B35] hover:bg-[#F3F5F8]",
-                )}
-              >
-                <Monitor className="size-4" aria-hidden="true" />
-                <span>Hardware Asset Lifecycle</span>
-              </button>
-              <button
-                type="button"
-                role="tab"
-                id="tab-software-lifecycle"
-                aria-selected={track === "software"}
-                aria-controls="panel-lifecycle-detail"
-                onClick={() => handleTrackChange("software")}
-                onKeyDown={handleTabKeyDown}
-                className={cn(
-                  "flex flex-1 items-center justify-center gap-2 rounded-[20px] px-4 py-2 text-sm font-semibold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0756A5] motion-reduce:transition-none sm:flex-initial",
-                  track === "software"
-                    ? "bg-[#0756A5] text-white shadow-2xs"
-                    : "text-[#252B35] hover:bg-[#F3F5F8]",
-                )}
-              >
-                <AppWindow className="size-4" aria-hidden="true" />
-                <span>Software License Lifecycle</span>
-              </button>
-            </div>
-          </ScrollReveal>
+              {card.badge}
+            </span>
+          ) : null}
         </div>
 
-        <div
-          ref={timelineRef}
-          id="panel-lifecycle-detail"
-          role="tabpanel"
-          aria-labelledby={
-            track === "hardware"
-              ? "tab-hardware-lifecycle"
-              : "tab-software-lifecycle"
-          }
+        <p
           className={cn(
-            "mt-10 rounded-[16px] border border-[#DCE2EA] bg-white p-5 shadow-xs transition-all duration-700 ease-out motion-reduce:translate-y-0 motion-reduce:opacity-100 motion-reduce:transition-none sm:p-8",
-            timelineVisible
-              ? "translate-y-0 opacity-100"
-              : "translate-y-7 opacity-0",
+            "mt-5 text-[11px] font-semibold tracking-[0.12em] uppercase",
+            card.tone === "orange" ? "text-[#B85704]" : "text-[#0756A5]",
           )}
         >
-          {/* Desktop horizontal connected timeline */}
-          <div className="relative hidden lg:block">
-            <div
-              aria-hidden="true"
-              className="absolute top-5 right-10 left-10 h-0.5 origin-left bg-[#0756A5]/20 transition-transform duration-1000 ease-out motion-reduce:scale-x-100 motion-reduce:transition-none"
-              style={{
-                transform: timelineVisible ? "scaleX(1)" : "scaleX(0)",
-                transitionDelay: "180ms",
-              }}
-            />
-            <div className="relative grid grid-cols-6 gap-4">
-              {stages.map((stage, idx) => {
-                const isSelected = stage.step === activeStage.step;
-                return (
-                  <button
-                    key={stage.step}
-                    type="button"
-                    aria-pressed={isSelected}
-                    onClick={() => setSelectedStep(stage.step)}
-                    style={{
-                      transitionDelay: timelineVisible
-                        ? `${120 + idx * 85}ms`
-                        : "0ms",
-                    }}
-                    className={cn(
-                      "group flex flex-col items-center rounded-xl p-1 text-center transition-all duration-500 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0756A5] motion-reduce:translate-y-0 motion-reduce:opacity-100 motion-reduce:transition-none",
-                      timelineVisible
-                        ? "translate-y-0 opacity-100"
-                        : "translate-y-4 opacity-0",
-                    )}
-                  >
-                    <span
-                      className={cn(
-                        "relative flex size-10 items-center justify-center rounded-full border-2 text-sm font-bold transition-all duration-200 motion-reduce:transition-none",
-                        isSelected
-                          ? "scale-105 border-[#0756A5] bg-[#0756A5] text-white shadow-sm"
-                          : "border-[#0756A5]/35 bg-white text-[#0756A5] group-hover:scale-105 group-hover:border-[#0756A5]",
-                      )}
-                    >
-                      {stage.step}
-                      {isSelected ? (
-                        <span
-                          aria-hidden="true"
-                          className="absolute -top-0.5 -right-0.5 size-3 rounded-full border-2 border-white bg-[#F58220]"
-                        />
-                      ) : null}
-                    </span>
-                    <span
-                      className={cn(
-                        "mt-3 text-sm leading-snug font-semibold",
-                        isSelected ? "text-[#0756A5]" : "text-[#252B35]",
-                      )}
-                    >
-                      {stage.title}
-                    </span>
-                    <span className="mt-1 text-xs text-[#525C6B]">
-                      {stage.actor}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+          {card.eyebrow}
+        </p>
+        <h3 className="mt-1 text-[20px] leading-snug font-bold tracking-[-0.015em] text-[#04264A]">
+          {card.title}
+        </h3>
 
-          {/* Mobile/tablet vertical connected timeline */}
-          <div className="relative space-y-3 pl-6 lg:hidden">
-            <div
-              aria-hidden="true"
-              className="absolute top-4 bottom-4 left-3 w-0.5 origin-top bg-[#0756A5]/25 transition-transform duration-1000 ease-out motion-reduce:scale-y-100 motion-reduce:transition-none"
-              style={{
-                transform: timelineVisible ? "scaleY(1)" : "scaleY(0)",
-                transitionDelay: "150ms",
-              }}
-            />
-            {stages.map((stage, idx) => {
-              const isSelected = stage.step === activeStage.step;
-              return (
-                <button
-                  key={stage.step}
-                  type="button"
-                  aria-pressed={isSelected}
-                  onClick={() => setSelectedStep(stage.step)}
-                  style={{
-                    transitionDelay: timelineVisible
-                      ? `${100 + idx * 75}ms`
-                      : "0ms",
-                  }}
-                  className={cn(
-                    "relative flex w-full items-start gap-3 rounded-xl border p-3 text-left transition-all duration-500 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0756A5] motion-reduce:translate-x-0 motion-reduce:opacity-100 motion-reduce:transition-none",
-                    timelineVisible
-                      ? "translate-x-0 opacity-100"
-                      : "-translate-x-3 opacity-0",
-                    isSelected
-                      ? "border-[#0756A5] bg-[#F3F5F8]"
-                      : "border-[#DCE2EA] bg-white",
-                  )}
-                >
-                  <span
-                    className={cn(
-                      "flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-bold",
-                      isSelected
-                        ? "bg-[#0756A5] text-white"
-                        : "bg-[#0756A5]/10 text-[#0756A5]",
-                    )}
-                  >
-                    {stage.step}
-                  </span>
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-[#252B35]">
-                      {stage.title}
-                    </p>
-                    <p className="text-xs text-[#525C6B]">{stage.actor}</p>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Active Stage Contextual Detail Panel */}
-          <div
-            key={`${track}-${activeStage.step}`}
-            className="animate-stage-fade-in mt-6 rounded-xl border border-[#DCE2EA] bg-[#F3F5F8]/70 p-5 sm:mt-8 sm:p-6"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5">
-                <span className="inline-flex items-center rounded-md bg-[#0756A5] px-2.5 py-0.5 text-xs font-semibold text-white">
-                  Stage 0{activeStage.step}
-                </span>
-                <h3 className="text-lg font-semibold text-[#252B35] sm:text-xl">
-                  {activeStage.title}
-                </h3>
-              </div>
-              <span className="text-xs font-semibold text-[#525C6B]">
-                Primary Workspace: {activeStage.actor}
+        <ul className="mt-5 space-y-3.5">
+          {card.steps.map((step) => (
+            <li key={step.step} className="flex items-start gap-3">
+              <span
+                aria-hidden="true"
+                className={cn(
+                  "mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full text-white",
+                  step.attention ? "bg-[#F58220]" : "bg-[#0E9F6E]",
+                )}
+              >
+                <Check className="size-3 stroke-[3]" />
               </span>
+              <div className="min-w-0">
+                <p className="text-[14px] leading-snug font-semibold text-[#252B35]">
+                  <span className="mr-1.5 font-mono text-[11.5px] text-[#7B8794]">
+                    {step.step}
+                  </span>
+                  {step.title}
+                </p>
+                <p className="mt-0.5 text-[13px] leading-relaxed text-[#4E5867]">
+                  {step.description}
+                </p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </article>
+    </ScrollReveal>
+  );
+}
+
+function LifecycleIllustration() {
+  return (
+    <svg
+      viewBox="0 0 320 220"
+      className="mx-auto mt-8 w-full max-w-[300px] lg:mx-0"
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id="screenGrad" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.95" />
+          <stop offset="100%" stopColor="#DCEBF8" stopOpacity="0.9" />
+        </linearGradient>
+      </defs>
+      {/* Subtle architectural backdrop bars */}
+      <rect x="34" y="34" width="60" height="128" rx="10" fill="#FFFFFF" fillOpacity="0.09" />
+      <rect x="108" y="18" width="76" height="144" rx="10" fill="#FFFFFF" fillOpacity="0.12" />
+      <rect x="198" y="48" width="84" height="114" rx="10" fill="#FFFFFF" fillOpacity="0.08" />
+
+      {/* Central floating dashboard card */}
+      <rect x="52" y="64" width="160" height="96" rx="12" fill="url(#screenGrad)" />
+      <rect x="68" y="82" width="68" height="8" rx="4" fill="#0756A5" fillOpacity="0.85" />
+      <rect x="68" y="98" width="128" height="6" rx="3" fill="#0756A5" fillOpacity="0.22" />
+      <rect x="68" y="112" width="102" height="6" rx="3" fill="#0756A5" fillOpacity="0.22" />
+      {/* Mini bars */}
+      <rect x="68" y="130" width="18" height="18" rx="3" fill="#5BA4EC" />
+      <rect x="94" y="124" width="18" height="24" rx="3" fill="#0756A5" />
+      <rect x="120" y="134" width="18" height="14" rx="3" fill="#F58220" />
+      <rect x="146" y="120" width="18" height="28" rx="3" fill="#0E9F6E" />
+
+      {/* Floating donut ring */}
+      <circle cx="242" cy="78" r="24" fill="none" stroke="#FFFFFF" strokeOpacity="0.28" strokeWidth="9" />
+      <path
+        d="M242 54 A24 24 0 0 1 266 78"
+        fill="none"
+        stroke="#F58220"
+        strokeWidth="9"
+        strokeLinecap="round"
+      />
+      <path
+        d="M266 78 A24 24 0 0 1 230 98"
+        fill="none"
+        stroke="#38BDF8"
+        strokeWidth="9"
+        strokeLinecap="round"
+      />
+
+      {/* Floating check badge */}
+      <circle cx="240" cy="148" r="20" fill="#F58220" />
+      <path
+        d="M231 148l6 6 12-12"
+        fill="none"
+        stroke="#FFFFFF"
+        strokeWidth="4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+
+      {/* Ground line */}
+      <rect x="24" y="176" width="272" height="6" rx="3" fill="#FFFFFF" fillOpacity="0.22" />
+    </svg>
+  );
+}
+
+export function LandingLifecycle() {
+  const columnOne = LIFECYCLE_CARDS.filter((c) => c.column === 1);
+  const columnTwo = LIFECYCLE_CARDS.filter((c) => c.column === 2);
+
+  return (
+    <section
+      id="lifecycle"
+      style={{
+        backgroundImage: `${BLUE_WAVE_PATTERN}, linear-gradient(to bottom right, #04213F, #06325F, #04264A)`,
+      }}
+      className="relative overflow-x-clip rounded-t-[32px] bg-[#04264A] py-16 text-white sm:rounded-t-[44px] sm:py-20 lg:py-24"
+    >
+      <div className="mx-auto max-w-[1200px] px-5 sm:px-6 lg:px-8">
+        <div className="grid items-start gap-12 lg:grid-cols-12 lg:gap-10">
+          {/* Left sticky intro column */}
+          <div className="lg:sticky lg:top-28 lg:col-span-4 lg:self-start">
+            <ScrollReveal variant="left" className="text-center lg:text-left">
+              <h2 className="text-[30px] leading-[1.12] font-bold tracking-[-0.025em] text-white sm:text-[38px] lg:text-[42px]">
+                Two Lifecycles, One Source of Truth
+              </h2>
+
+              <p className="mt-4 max-w-md text-[15px] leading-relaxed text-[#DCEBFF] lg:max-w-none">
+                Hardware assets and software licenses follow different paths
+                through an organization. Assetra models each lifecycle
+                separately, so visibility stays accurate at every stage.
+              </p>
+
+              <div className="mt-5 flex flex-wrap items-center justify-center gap-4 text-[12px] font-medium text-[#E6F1FF] lg:justify-start">
+                <span className="inline-flex items-center gap-1.5">
+                  <span
+                    className="size-2.5 rounded-full bg-[#0E9F6E] ring-2 ring-white/40"
+                    aria-hidden="true"
+                  />
+                  <span>Standard stage</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span
+                    className="size-2.5 rounded-full bg-[#F58220] ring-2 ring-white/40"
+                    aria-hidden="true"
+                  />
+                  <span>Monitored stage</span>
+                </span>
+              </div>
+
+              <LifecycleIllustration />
+            </ScrollReveal>
+          </div>
+
+          {/* Right staggered 2-column card stack */}
+          <div className="grid items-start gap-6 md:grid-cols-2 lg:col-span-8 lg:gap-7">
+            <div className="space-y-6 lg:space-y-7">
+              {columnOne.map((card, index) => (
+                <LifecycleCard
+                  key={card.id}
+                  card={card}
+                  delayMs={index * 110}
+                />
+              ))}
             </div>
-            <p className="mt-3 text-sm leading-relaxed text-[#252B35] sm:text-base">
-              {activeStage.detail}
-            </p>
-            <p className="mt-3 flex items-center gap-2 text-xs font-semibold text-[#0756A5] sm:text-sm">
-              <span aria-hidden="true" className="size-2 rounded-full bg-[#F58220]" />
-              <span>Stage Outcome: {activeStage.outcome}</span>
-            </p>
+
+            <div className="space-y-6 md:mt-16 lg:space-y-7">
+              {columnTwo.map((card, index) => (
+                <LifecycleCard
+                  key={card.id}
+                  card={card}
+                  delayMs={90 + index * 110}
+                />
+              ))}
+            </div>
           </div>
         </div>
       </div>
     </section>
   );
 }
-
