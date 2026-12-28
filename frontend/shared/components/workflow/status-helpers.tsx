@@ -10,6 +10,11 @@ export function getAssetStatusTone(status: string): StatusTone {
     case "RECEIVED":
     case "VERIFIED":
     case "FIXED_ASSET":
+    case "SUCCESS":
+    case "COMPLIANT":
+    case "PASSED":
+    case "ISSUED":
+    case "INSTALLED":
       return "success";
     case "ASSIGNED":
     case "PROCESSED":
@@ -35,6 +40,11 @@ export function getAssetStatusTone(status: string): StatusTone {
     case "CANCELLED":
     case "DAMAGED":
     case "UNAVAILABLE":
+    case "FAILED":
+    case "FAILURE":
+    case "DENIED":
+    case "ERROR":
+    case "NON_COMPLIANT":
       return "danger";
     default:
       return "neutral";
