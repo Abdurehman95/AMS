@@ -1,8 +1,8 @@
 import { Suspense, type ReactNode } from "react";
 import Link from "next/link";
-import { Building2 } from "lucide-react";
 import { LogoutButton } from "@/features/authentication/components/logout-button";
 import { requireAuthenticatedSession } from "@/services/auth-service/session";
+import { AssetraLogo } from "@/shared/components/branding/assetra-logo";
 import { LoadingState } from "@/shared/components/feedback/loading-state";
 import { ThemeToggle } from "@/shared/components/ui/theme-toggle";
 
@@ -18,9 +18,7 @@ async function LauncherShell({ children }: { children: ReactNode }) {
           href="/workspaces"
           className="flex min-w-0 items-center gap-2 rounded-md font-semibold tracking-tight text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:gap-2.5"
         >
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-            <Building2 className="size-4" aria-hidden="true" />
-          </span>
+          <AssetraLogo size={32} className="size-8" />
           <span className="truncate text-sm">Assetra</span>
           <span className="hidden text-xs font-normal text-muted-foreground sm:inline">
             Module Launcher
