@@ -1,28 +1,24 @@
-import { getToken } from "next-auth/jwt";
 import { NextResponse, type NextRequest } from "next/server";
-import { getAuthCookieConfig } from "@/services/auth-service/auth-config";
-import { getServerAuthEnv } from "@/services/auth-service/env.server";
+import {
+  clearAuthSessionCookies,
+  resolveServerAccessToken,
+} from "@/services/auth-service/session";
 import { KeycloakAdminError } from "@/services/keycloak-admin/client";
 import type { ApplicationRole } from "@/shared/constants/roles";
 
 export async function requireSystemAdminApi(
   request: NextRequest,
-): Promise<{ subject: string } | NextResponse> {
-  const env = getServerAuthEnv();
-  const cookieCfg = getAuthCookieConfig();
+): Promise<{ subject: string; accessToken: string } | NextResponse> {
+  const tokenState = await resolveServerAccessToken(request);
+  const token = tokenState.jwt;
 
-  const token = await getToken({
-    req: request,
-    secret: env.authSecret,
-    secureCookie: cookieCfg.useSecureCookies,
-    salt: cookieCfg.sessionTokenName,
-  });
-
-  if (!token || !token.sub || token.error === "RefreshAccessTokenError") {
-    return NextResponse.json(
+  if (tokenState.expired || !tokenState.accessToken || !token?.sub) {
+    const res = NextResponse.json(
       { detail: "Authentication required." },
       { status: 401 },
     );
+    clearAuthSessionCookies(res, request);
+    return res;
   }
 
   const roles = (
@@ -35,7 +31,7 @@ export async function requireSystemAdminApi(
     );
   }
 
-  return { subject: token.sub };
+  return { subject: token.sub, accessToken: tokenState.accessToken };
 }
 
 export function handleKeycloakAdminError(error: unknown): NextResponse {
@@ -43,7 +39,9 @@ export function handleKeycloakAdminError(error: unknown): NextResponse {
     return NextResponse.json(
       {
         errorCode: error.code,
-        detail: error.message,
+        detail: error.status >= 500
+          ? "Keycloak administration request failed."
+          : error.message,
       },
       { status: error.status },
     );
@@ -56,4 +54,3 @@ export function handleKeycloakAdminError(error: unknown): NextResponse {
     { status: 500 },
   );
 }
-
