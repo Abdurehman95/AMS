@@ -35,14 +35,14 @@ export function LoginCanvas({
 
   return (
     <div className="relative flex min-h-screen w-full flex-col overflow-hidden bg-white text-slate-900 dark:bg-slate-950 dark:text-slate-100">
-      {/* Diagonal Cobalt Blue Split Background (matches reference login layout) */}
+      {/* Diagonal Deep Navy Split Background (matched to Assetra hero theme) */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-linear-to-br from-[#0F52EA] via-[#0A45CF] to-[#0632A2] [clip-path:polygon(0_0,62%_0,38%_100%,0_100%)] md:[clip-path:polygon(0_0,58%_0,42%_100%,0_100%)]"
+        className="pointer-events-none absolute inset-0 bg-linear-to-br from-[#04213F] via-[#06325F] to-[#04264A] [clip-path:polygon(0_0,62%_0,38%_100%,0_100%)] md:[clip-path:polygon(0_0,58%_0,42%_100%,0_100%)]"
       />
 
       {/* Subtle Bottom-Left & Bottom-Right Starburst Watermarks */}
-      <StarburstWatermark className="pointer-events-none absolute bottom-10 left-6 size-44 text-[#041F6D]/30 sm:bottom-14 sm:left-14 sm:size-56" />
+      <StarburstWatermark className="pointer-events-none absolute bottom-10 left-6 size-44 text-white/10 sm:bottom-14 sm:left-14 sm:size-56" />
       <StarburstWatermark className="pointer-events-none absolute right-6 bottom-10 size-44 text-[#DCE4F4]/90 dark:text-slate-800/60 sm:right-14 sm:bottom-14 sm:size-56" />
 
       {/* Minimal Top-Right Controls */}
