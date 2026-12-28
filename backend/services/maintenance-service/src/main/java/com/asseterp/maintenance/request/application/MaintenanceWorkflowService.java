@@ -267,7 +267,24 @@ public class MaintenanceWorkflowService {
 
     @Transactional(readOnly = true)
     public List<AssignmentHistoryResponse> listAssignmentHistory(Long requestId) {
-        requireRequest(requestId);
+        return listAssignmentHistory(requestId, null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<AssignmentHistoryResponse> listAssignmentHistory(Long requestId, Authentication authentication) {
+        MaintenanceRequest request = requireRequest(requestId);
+        if (authentication != null && isCustodianOnly(authentication)) {
+            String actor = SecuritySubjectUtils.requireSubject(authentication);
+            if (!actor.equals(request.getRequestedBySubjectId())) {
+                AssetServiceClient.AssetEligibilityResponse eligibility =
+                        assetServiceClient.checkMaintenanceEligibility(request.getAssetId());
+                if (eligibility == null || !actor.equals(eligibility.currentCustodianSubjectId())) {
+                    throw new ForbiddenOperationException(
+                            "MAINTENANCE_ACCESS_DENIED",
+                            "Custodians may only view assignment history for their own requests or assigned assets.");
+                }
+            }
+        }
         if (assignmentHistoryRepository == null) {
             return List.of();
         }
@@ -980,6 +997,21 @@ public class MaintenanceWorkflowService {
 
     @Transactional(readOnly = true)
     public List<MaintenanceRequestResponse> historyForAsset(Long assetId) {
+        return historyForAsset(assetId, null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<MaintenanceRequestResponse> historyForAsset(Long assetId, Authentication authentication) {
+        if (authentication != null && isCustodianOnly(authentication)) {
+            String actor = SecuritySubjectUtils.requireSubject(authentication);
+            AssetServiceClient.AssetEligibilityResponse eligibility =
+                    assetServiceClient.checkMaintenanceEligibility(assetId);
+            if (eligibility == null || !actor.equals(eligibility.currentCustodianSubjectId())) {
+                throw new ForbiddenOperationException(
+                        "MAINTENANCE_ACCESS_DENIED",
+                        "Custodians may only view maintenance history for assets assigned to their custody.");
+            }
+        }
         return requestRepository.findByAssetIdOrderByRequestDateDesc(assetId)
                 .stream()
                 .map(MaintenanceRequestResponse::from)

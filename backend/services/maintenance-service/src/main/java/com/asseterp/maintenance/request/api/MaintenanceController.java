@@ -114,10 +114,12 @@ public class MaintenanceController {
 
     @GetMapping("/requests/{requestId}/assignment-history")
     @PreAuthorize("@authz.hasAnyPermission(authentication, 'MAINTENANCE_READ','AUDIT_LOGS_VIEW')")
-    public ApiResponse<List<AssignmentHistoryResponse>> listAssignmentHistory(@PathVariable Long requestId) {
+    public ApiResponse<List<AssignmentHistoryResponse>> listAssignmentHistory(
+            @PathVariable Long requestId,
+            Authentication authentication) {
         return ApiResponse.ok(
                 "Assignment history retrieved",
-                workflowService.listAssignmentHistory(requestId),
+                workflowService.listAssignmentHistory(requestId, authentication),
                 CorrelationIdHolder.getCurrentCorrelationId());
     }
 
@@ -324,10 +326,12 @@ public class MaintenanceController {
 
     @GetMapping("/assets/{assetId}/history")
     @PreAuthorize("@authz.hasPermission(authentication, 'MAINTENANCE_READ')")
-    public ApiResponse<List<MaintenanceRequestResponse>> assetHistory(@PathVariable Long assetId) {
+    public ApiResponse<List<MaintenanceRequestResponse>> assetHistory(
+            @PathVariable Long assetId,
+            Authentication authentication) {
         return ApiResponse.ok(
                 "Asset maintenance history retrieved",
-                workflowService.historyForAsset(assetId),
+                workflowService.historyForAsset(assetId, authentication),
                 CorrelationIdHolder.getCurrentCorrelationId());
     }
 
