@@ -190,7 +190,7 @@ export function OffboardingDeactivationTasksWorkspace() {
       header: "Offboarding & Task",
       cell: (r) => (
         <div>
-          <p className="font-mono text-xs font-semibold text-[#0756A5]">
+          <p className="font-mono text-xs font-medium text-[#04264A]">
             {r.taskReference}
           </p>
           <p className="font-mono text-[11px] text-muted-foreground">
@@ -265,7 +265,7 @@ export function OffboardingDeactivationTasksWorkspace() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-2xl font-bold text-[#9A4802]">
+            <p className="text-2xl font-semibold tabular-nums text-[#9A4802]">
               {summary?.pendingCount ?? 0}
             </p>
           </CardContent>
@@ -277,7 +277,7 @@ export function OffboardingDeactivationTasksWorkspace() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-2xl font-bold text-emerald-600">
+            <p className="text-2xl font-semibold tabular-nums text-emerald-600">
               {summary?.completedCount ?? 0}
             </p>
           </CardContent>
@@ -289,7 +289,7 @@ export function OffboardingDeactivationTasksWorkspace() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-2xl font-bold text-destructive">
+            <p className="text-2xl font-semibold tabular-nums text-destructive">
               {summary?.failedCount ?? 0}
             </p>
           </CardContent>
@@ -462,7 +462,7 @@ export function OffboardingDeactivationTasksWorkspace() {
                 </div>
                 <div className="rounded-lg border p-3">
                   <p className="text-muted-foreground">Keycloak Account</p>
-                  <p className="font-mono font-semibold">
+                  <p className="font-mono text-xs font-medium">
                     {detail.task.username ?? detail.task.keycloakUserId}
                   </p>
                   <p className="text-muted-foreground">

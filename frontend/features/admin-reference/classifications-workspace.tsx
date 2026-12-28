@@ -141,7 +141,7 @@ export function ClassificationsWorkspace() {
       key: "code",
       header: "Code",
       cell: (row) => (
-        <span className="font-mono text-xs font-semibold">{row.code}</span>
+        <span className="font-mono text-xs font-medium text-foreground">{row.code}</span>
       ),
     },
     {

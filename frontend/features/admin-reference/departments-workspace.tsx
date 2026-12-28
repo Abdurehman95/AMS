@@ -175,7 +175,7 @@ export function DepartmentsWorkspace() {
       key: "code",
       header: "Code",
       cell: (row) => (
-        <span className="font-mono text-xs font-semibold">{row.code}</span>
+        <span className="font-mono text-xs font-medium text-foreground">{row.code}</span>
       ),
     },
     {
@@ -465,7 +465,7 @@ export function DepartmentsWorkspace() {
                   </div>
                   <div className="rounded-lg border p-3">
                     <p className="text-muted-foreground">Active Custodians</p>
-                    <p className="mt-1 text-xl font-bold text-[#0756A5]">
+                    <p className="mt-1 text-xl font-semibold tabular-nums text-[#04264A]">
                       {deptSummaryQuery.data.activeCustodianCount}
                     </p>
                     <p className="text-[11px] text-muted-foreground">
@@ -474,7 +474,7 @@ export function DepartmentsWorkspace() {
                   </div>
                   <div className="rounded-lg border p-3">
                     <p className="text-muted-foreground">Active Assigned Assets</p>
-                    <p className="mt-1 text-xl font-bold text-emerald-700">
+                    <p className="mt-1 text-xl font-semibold tabular-nums text-emerald-700">
                       {deptSummaryQuery.data.activeAssignedAssetCount}
                     </p>
                     <p className="text-[11px] text-muted-foreground">
@@ -483,7 +483,7 @@ export function DepartmentsWorkspace() {
                   </div>
                   <div className="rounded-lg border p-3">
                     <p className="text-muted-foreground">Pending Confirmation</p>
-                    <p className="mt-1 text-xl font-bold text-[#F58220]">
+                    <p className="mt-1 text-xl font-semibold tabular-nums text-[#F58220]">
                       {deptSummaryQuery.data.pendingConfirmationAssetCount}
                     </p>
                     <p className="text-[11px] text-muted-foreground">
@@ -492,7 +492,7 @@ export function DepartmentsWorkspace() {
                   </div>
                   <div className="rounded-lg border p-3">
                     <p className="text-muted-foreground">Assignment History</p>
-                    <p className="mt-1 text-xl font-bold text-[#252B35]">
+                    <p className="mt-1 text-xl font-semibold tabular-nums text-[#252B35]">
                       {deptSummaryQuery.data.totalAssignmentHistoryCount}
                     </p>
                     <p className="text-[11px] text-muted-foreground">
@@ -502,7 +502,7 @@ export function DepartmentsWorkspace() {
                 </div>
 
                 <div className="space-y-2">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  <p className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-muted-foreground/85">
                     Associated Department Custodians ({deptSummaryQuery.data.custodians.length})
                   </p>
                   {deptSummaryQuery.data.custodians.length === 0 ? (
@@ -560,7 +560,7 @@ export function DepartmentsWorkspace() {
             )}
 
             <div className="space-y-2">
-              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              <p className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-muted-foreground/85">
                 Department Asset Assignments ({deptAssignmentsQuery.data?.totalElements ?? 0})
               </p>
               {deptAssignmentsQuery.isLoading ? (
@@ -578,7 +578,7 @@ export function DepartmentsWorkspace() {
                       className="flex items-center justify-between gap-2 rounded-lg border p-2.5 text-xs"
                     >
                       <div>
-                        <p className="font-mono font-semibold">
+                        <p className="font-mono text-xs font-medium">
                           {a.assetTag} — {a.assetName}
                         </p>
                         <p className="font-mono text-[11px] text-muted-foreground">
