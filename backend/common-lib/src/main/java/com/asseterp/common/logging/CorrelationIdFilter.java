@@ -61,10 +61,14 @@ public class CorrelationIdFilter extends OncePerRequestFilter {
         if (authentication == null || !authentication.isAuthenticated()) {
             return null;
         }
-        if (authentication.getPrincipal() instanceof Jwt jwt && jwt.getSubject() != null) {
+        if (authentication.getPrincipal() instanceof Jwt jwt && jwt.getSubject() != null && !jwt.getSubject().isBlank()) {
             return jwt.getSubject();
         }
-        return authentication.getName();
+        String name = authentication.getName();
+        if (name == null || name.isBlank() || "anonymousUser".equalsIgnoreCase(name)) {
+            return null;
+        }
+        return name;
     }
 }
 
