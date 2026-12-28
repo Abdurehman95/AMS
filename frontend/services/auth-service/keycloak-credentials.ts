@@ -12,6 +12,10 @@ export class InvalidCredentialsSignInError extends CredentialsSignin {
   code = "InvalidCredentials";
 }
 
+export class AccountSetupRequiredSignInError extends CredentialsSignin {
+  code = "AccountSetupRequired";
+}
+
 export class KeycloakUnavailableSignInError extends CredentialsSignin {
   code = "KeycloakUnavailable";
 }
@@ -83,6 +87,16 @@ export async function authenticateWithKeycloakCredentials(
   if (!response.ok) {
     if (response.status >= 500) {
       throw new KeycloakUnavailableSignInError();
+    }
+    const errPayload = (await response.json().catch(() => ({}))) as {
+      error_description?: string;
+    };
+    const description =
+      typeof errPayload.error_description === "string"
+        ? errPayload.error_description.toLowerCase()
+        : "";
+    if (description.includes("account is not fully set up")) {
+      throw new AccountSetupRequiredSignInError();
     }
     throw new InvalidCredentialsSignInError();
   }

@@ -5,6 +5,7 @@ export type AuthErrorCode =
   | "RefreshAccessTokenError"
   | "AccessDenied"
   | "InvalidCredentials"
+  | "AccountSetupRequired"
   | "CredentialsSignin"
   | "OAuthSignin"
   | "OAuthCallbackError"

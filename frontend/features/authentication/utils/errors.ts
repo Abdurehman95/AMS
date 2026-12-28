@@ -30,6 +30,11 @@ const MESSAGES_EN: Record<AuthErrorCode, Omit<AuthErrorMessage, "code">> = {
     description:
       "The username or password could not be verified. Check your credentials and try again, or use Sign in with Keycloak.",
   },
+  AccountSetupRequired: {
+    title: "Password update required",
+    description:
+      "Your account requires a first-login setup step (such as updating your temporary password). Please click Sign in with Keycloak to complete it.",
+  },
   CredentialsSignin: {
     title: "Invalid username or password",
     description:
@@ -97,6 +102,11 @@ const MESSAGES_AM: Record<AuthErrorCode, Omit<AuthErrorMessage, "code">> = {
     title: "የተሳሳተ የተጠቃሚ ስም ወይም የይለፍ ቃል",
     description:
       "የተጠቃሚ ስምዎ ወይም የይለፍ ቃልዎ ሊረጋገጥ አልቻለም። እባክዎ ትክክለኛነቱን አረጋግጠው እንደገና ይሞክሩ።",
+  },
+  AccountSetupRequired: {
+    title: "የይለፍ ቃል መቀየር ያስፈልጋል",
+    description:
+      "መለያዎ የመጀመሪያ መግቢያ ማጠናቀቂያ (የይለፍ ቃል መቀየር) ይፈልጋል። እባክዎ «በKeycloak ይግቡ» የሚለውን ይጫኑ።",
   },
   CredentialsSignin: {
     title: "የተሳሳተ የተጠቃሚ ስም ወይም የይለፍ ቃል",
