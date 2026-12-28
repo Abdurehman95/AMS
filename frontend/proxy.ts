@@ -65,6 +65,23 @@ export async function proxy(request: NextRequest) {
         });
         return response;
       }
+      const refreshedTarget =
+        getDefaultDashboardRoute(
+          (Array.isArray(refreshed.roles) ? refreshed.roles : roles) as ApplicationRole[],
+        ) ?? "/unauthorized?reason=no_role";
+      const redirectRes = NextResponse.redirect(new URL(refreshedTarget, request.url));
+      const encoded = await encode({
+        token: refreshed,
+        secret: env.authSecret,
+        salt: cookieCfg.sessionTokenName,
+      });
+      redirectRes.cookies.set(cookieCfg.sessionTokenName, encoded, {
+        httpOnly: true,
+        sameSite: "lax",
+        path: "/",
+        secure: cookieCfg.useSecureCookies,
+      });
+      return redirectRes;
     }
 
     const target =
@@ -232,6 +249,7 @@ export const config = {
     "/",
     "/login",
     "/post-login",
+    "/profile",
     "/workspaces/:path*",
     "/admin/:path*",
     "/store/:path*",
