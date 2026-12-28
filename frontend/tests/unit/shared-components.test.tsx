@@ -139,7 +139,7 @@ describe("P1 shared components and AppShell", () => {
     ).not.toBeInTheDocument();
     expect(
       within(sidebarNav).getByRole("link", { name: "Dashboard" }).className,
-    ).toContain("text-[14.5px]");
+    ).toContain("text-[13px]");
     expect(screen.queryByText(/Sidebar Size/i)).not.toBeInTheDocument();
 
     const collapseBtn = screen.getByRole("button", { name: "Collapse sidebar" });

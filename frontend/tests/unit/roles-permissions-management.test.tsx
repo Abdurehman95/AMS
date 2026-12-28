@@ -502,6 +502,7 @@ describe("System Admin: Roles & Permissions Management", () => {
     const unauthRes = await postKeycloakRole(
       new NextRequest("http://localhost:3000/api/admin/keycloak/roles", {
         method: "POST",
+        headers: { origin: "http://localhost:3000" },
         body: JSON.stringify({ name: "CUSTOM_X" }),
       }),
     );
@@ -510,10 +511,13 @@ describe("System Admin: Roles & Permissions Management", () => {
     vi.spyOn(jwt, "getToken").mockResolvedValueOnce({
       sub: "auditor-1",
       roles: ["AUDITOR"],
+      accessToken: "mock-auditor-token",
+      expiresAt: Math.floor(Date.now() / 1000) + 3600,
     } as never);
     const forbiddenRes = await postKeycloakRole(
       new NextRequest("http://localhost:3000/api/admin/keycloak/roles", {
         method: "POST",
+        headers: { origin: "http://localhost:3000" },
         body: JSON.stringify({ name: "CUSTOM_X" }),
       }),
     );
@@ -522,6 +526,8 @@ describe("System Admin: Roles & Permissions Management", () => {
     vi.spyOn(jwt, "getToken").mockResolvedValueOnce({
       sub: "admin-1",
       roles: ["SYSTEM_ADMIN"],
+      accessToken: "mock-admin-token",
+      expiresAt: Math.floor(Date.now() / 1000) + 3600,
     } as never);
     vi.spyOn(kcClient, "deleteKeycloakRealmRole").mockRejectedValueOnce(
       new kcClient.KeycloakAdminError(
@@ -533,7 +539,10 @@ describe("System Admin: Roles & Permissions Management", () => {
     const deleteProtected = await deleteKeycloakRole(
       new NextRequest(
         "http://localhost:3000/api/admin/keycloak/roles/SYSTEM_ADMIN",
-        { method: "DELETE" },
+        {
+          method: "DELETE",
+          headers: { origin: "http://localhost:3000" },
+        },
       ),
       { params: Promise.resolve({ roleName: "SYSTEM_ADMIN" }) },
     );

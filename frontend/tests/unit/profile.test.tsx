@@ -314,6 +314,7 @@ describe("Shared User Profile (/profile) & /api/profile security", () => {
     const patchRes = await patchProfileRoute(
       new NextRequest("http://localhost:3000/api/profile", {
         method: "PATCH",
+        headers: { origin: "http://localhost:3000" },
         body: JSON.stringify({
           firstName: "AminaUpdated",
           lastName: "Bekele",
@@ -423,6 +424,7 @@ describe("Shared User Profile (/profile) & /api/profile security", () => {
     const wrongRes = await changePasswordRoute(
       new NextRequest("http://localhost:3000/api/profile/change-password", {
         method: "POST",
+        headers: { origin: "http://localhost:3000" },
         body: JSON.stringify({
           currentPassword: "wrong",
           newPassword: "NewStrongPassword1!",
@@ -447,10 +449,12 @@ describe("Shared User Profile (/profile) & /api/profile security", () => {
     const resetSpy = vi
       .spyOn(keycloakAdmin, "updateOwnKeycloakPassword")
       .mockResolvedValueOnce();
+    vi.spyOn(keycloakAdmin, "logoutKeycloakUserSessions").mockResolvedValueOnce();
 
     const okRes = await changePasswordRoute(
       new NextRequest("http://localhost:3000/api/profile/change-password", {
         method: "POST",
+        headers: { origin: "http://localhost:3000" },
         body: JSON.stringify({
           currentPassword: "OldPassword1!",
           newPassword: "NewStrongPassword1!",
@@ -465,6 +469,7 @@ describe("Shared User Profile (/profile) & /api/profile security", () => {
     const badAvatarRes = await uploadAvatarRoute(
       new NextRequest("http://localhost:3000/api/profile/avatar", {
         method: "POST",
+        headers: { origin: "http://localhost:3000" },
         body: badTypeForm,
       }),
     );
@@ -547,6 +552,7 @@ describe("Shared User Profile (/profile) & /api/profile security", () => {
     const res = await uploadAvatarRoute(
       new NextRequest("http://localhost:3000/api/profile/avatar", {
         method: "POST",
+        headers: { origin: "http://localhost:3000" },
         body: validForm,
       }),
     );

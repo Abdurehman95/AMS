@@ -443,6 +443,8 @@ describe("P0 System Administration Workspace", () => {
     vi.spyOn(jwt, "getToken").mockResolvedValueOnce({
       sub: "store-1",
       roles: ["STORE_OFFICER"],
+      accessToken: "mock-store-token",
+      expiresAt: Math.floor(Date.now() / 1000) + 3600,
     } as never);
     const forbiddenRes = await getSystemInfo(
       new NextRequest("http://localhost:3000/api/admin/system-info"),
@@ -501,6 +503,7 @@ describe("P0 System Administration Workspace", () => {
     const unauthRolesRes = await putKeycloakUserRoles(
       new NextRequest("http://localhost:3000/api/admin/keycloak/users/u-2/roles", {
         method: "PUT",
+        headers: { origin: "http://localhost:3000" },
         body: JSON.stringify({ roles: ["STORE_OFFICER"] }),
       }),
       { params: Promise.resolve({ userId: "u-2" }) },
@@ -510,10 +513,13 @@ describe("P0 System Administration Workspace", () => {
     vi.spyOn(jwt, "getToken").mockResolvedValueOnce({
       sub: "cust-1",
       roles: ["DEPARTMENT_CUSTODIAN"],
+      accessToken: "mock-cust-token",
+      expiresAt: Math.floor(Date.now() / 1000) + 3600,
     } as never);
     const forbiddenRolesRes = await putKeycloakUserRoles(
       new NextRequest("http://localhost:3000/api/admin/keycloak/users/u-2/roles", {
         method: "PUT",
+        headers: { origin: "http://localhost:3000" },
         body: JSON.stringify({ roles: ["STORE_OFFICER"] }),
       }),
       { params: Promise.resolve({ userId: "u-2" }) },
