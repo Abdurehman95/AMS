@@ -255,7 +255,7 @@ export function HardwareModelsWorkspace({
       cell: (row) => (
         <div>
           <p className="font-semibold text-[#252B35]">{row.modelName}</p>
-          <p className="font-mono text-xs text-[#0756A5]">
+          <p className="font-mono text-xs text-[#04264A]">
             {row.modelCode}
             {row.productNumber ? ` · ${row.productNumber}` : ""}
           </p>
@@ -287,7 +287,7 @@ export function HardwareModelsWorkspace({
       key: "linked",
       header: "Linked Assets",
       cell: (row) => (
-        <span className="font-semibold text-[#0756A5]">
+        <span className="font-semibold text-[#04264A]">
           {row.linkedAssetCount}
         </span>
       ),
@@ -383,7 +383,7 @@ export function HardwareModelsWorkspace({
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
-              <Cpu className="size-4 text-[#0756A5]" />
+              <Cpu className="size-4 text-[#04264A]" />
               <span>
                 {editing
                   ? `Edit Hardware Model — ${editing.modelCode}`

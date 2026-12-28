@@ -104,7 +104,7 @@ export function RecentActivityWorkspace({
       cell: (row) => (
         <div>
           <p className="font-semibold text-[#252B35]">{row.eventType}</p>
-          <p className="text-xs text-[#0756A5]">{row.scope}</p>
+          <p className="text-xs text-[#04264A]">{row.scope}</p>
         </div>
       ),
     },
@@ -155,7 +155,7 @@ export function RecentActivityWorkspace({
       key: "ref",
       header: "Reference",
       cell: (row) => (
-        <span className="font-mono text-xs text-[#0756A5]">
+        <span className="font-mono text-xs text-[#04264A]">
           {row.requestReference ?? `${row.entityType} #${row.entityId}`}
         </span>
       ),
@@ -177,7 +177,7 @@ export function RecentActivityWorkspace({
       <CardHeader className="gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <CardTitle className="flex items-center gap-2 text-base">
-            <Activity className="size-4 text-[#0756A5]" />
+            <Activity className="size-4 text-[#04264A]" />
             <span>
               {title} ({assetActivityQuery.data?.totalElements ?? 0})
             </span>

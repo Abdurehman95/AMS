@@ -296,7 +296,7 @@ export function InventoryAlertsWorkspace({
       cell: (row) => (
         <div>
           <p className="font-semibold text-[#252B35]">{row.name}</p>
-          <p className="font-mono text-xs text-[#0756A5]">
+          <p className="font-mono text-xs text-[#04264A]">
             {row.sku} · {row.itemType}
           </p>
         </div>
@@ -319,7 +319,7 @@ export function InventoryAlertsWorkspace({
           <p>
             Available:{" "}
             <strong
-              className={row.lowStock ? "text-[#9A4802]" : "text-[#0756A5]"}
+              className={row.lowStock ? "text-[#9A4802]" : "text-[#04264A]"}
             >
               {row.availableQuantity}
             </strong>{" "}
@@ -391,7 +391,7 @@ export function InventoryAlertsWorkspace({
       cell: (row) => (
         <div>
           <p className="font-semibold text-[#252B35]">{row.itemName}</p>
-          <p className="font-mono text-xs text-[#0756A5]">
+          <p className="font-mono text-xs text-[#04264A]">
             {row.sku} · {row.itemType}
           </p>
         </div>
@@ -455,7 +455,7 @@ export function InventoryAlertsWorkspace({
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-base">
-                  <Boxes className="size-4 text-[#0756A5]" />
+                  <Boxes className="size-4 text-[#04264A]" />
                   <span>Register Quantity-Managed Accessory / Consumable</span>
                 </CardTitle>
               </CardHeader>

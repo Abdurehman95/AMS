@@ -314,7 +314,7 @@ export function LocationsWorkspace({
       cell: (row) => (
         <div>
           <p className="font-semibold text-[#252B35]">{row.name}</p>
-          <p className="font-mono text-xs text-[#0756A5]">{row.code}</p>
+          <p className="font-mono text-xs text-[#04264A]">{row.code}</p>
         </div>
       ),
     },
@@ -340,7 +340,7 @@ export function LocationsWorkspace({
       key: "assets",
       header: "Assets Here",
       cell: (row) => (
-        <span className="font-semibold text-[#0756A5]">{row.assetCount}</span>
+        <span className="font-semibold text-[#04264A]">{row.assetCount}</span>
       ),
     },
     {
@@ -433,7 +433,7 @@ export function LocationsWorkspace({
       cell: (row) => (
         <span className="text-xs font-medium text-[#252B35]">
           {row.previousLocationName ?? "Initial"} →{" "}
-          <span className="text-[#0756A5]">{row.newLocationName}</span>
+          <span className="text-[#04264A]">{row.newLocationName}</span>
         </span>
       ),
     },
@@ -476,7 +476,7 @@ export function LocationsWorkspace({
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-base">
-                  <MapPin className="size-4 text-[#0756A5]" />
+                  <MapPin className="size-4 text-[#04264A]" />
                   <span>
                     {editing
                       ? `Edit Location — ${editing.code}`
@@ -651,7 +651,7 @@ export function LocationsWorkspace({
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
-                <ArrowRightLeft className="size-4 text-[#0756A5]" />
+                <ArrowRightLeft className="size-4 text-[#04264A]" />
                 <span>Physical Location Movement & History</span>
               </CardTitle>
             </CardHeader>

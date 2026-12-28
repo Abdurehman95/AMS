@@ -246,7 +246,7 @@ export function HardwareModelPicker({
               in{" "}
               <Link
                 href="/assets/models-locations"
-                className="font-semibold text-[#0756A5] underline"
+                className="font-semibold text-[#04264A] underline"
               >
                 Models &amp; Locations
               </Link>

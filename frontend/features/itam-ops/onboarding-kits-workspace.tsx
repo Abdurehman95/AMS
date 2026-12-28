@@ -322,7 +322,7 @@ export function OnboardingKitsWorkspace({
       cell: (row) => (
         <div>
           <p className="font-semibold text-[#252B35]">{row.name}</p>
-          <p className="font-mono text-xs text-[#0756A5]">{row.code}</p>
+          <p className="font-mono text-xs text-[#04264A]">{row.code}</p>
         </div>
       ),
     },
@@ -377,7 +377,7 @@ export function OnboardingKitsWorkspace({
       header: "Kit Issued",
       cell: (row) => (
         <div>
-          <p className="font-mono text-xs font-semibold text-[#0756A5]">
+          <p className="font-mono text-xs font-semibold text-[#04264A]">
             {row.issueReference}
           </p>
           <p className="font-semibold text-[#252B35]">
@@ -394,7 +394,7 @@ export function OnboardingKitsWorkspace({
       header: "Custodian & Dept",
       cell: (row) => (
         <div className="text-xs">
-          <p className="font-mono text-[#0756A5]">{row.employeeSubjectId}</p>
+          <p className="font-mono text-[#04264A]">{row.employeeSubjectId}</p>
           <p className="text-muted-foreground">{row.departmentCode}</p>
         </div>
       ),
@@ -456,7 +456,7 @@ export function OnboardingKitsWorkspace({
               <Card>
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2 text-base">
-                    <PackageCheck className="size-4 text-[#0756A5]" />
+                    <PackageCheck className="size-4 text-[#04264A]" />
                     <span>Create Onboarding Kit Template</span>
                   </CardTitle>
                 </CardHeader>
@@ -705,7 +705,7 @@ export function OnboardingKitsWorkspace({
                                     Add stock items in{" "}
                                     <Link
                                       href="/assets/inventory"
-                                      className="font-semibold text-[#0756A5] underline"
+                                      className="font-semibold text-[#04264A] underline"
                                     >
                                       Inventory &amp; Alerts
                                     </Link>
@@ -932,7 +932,7 @@ export function OnboardingKitsWorkspace({
                         <span
                           className={
                             item.sufficient
-                              ? "shrink-0 font-semibold text-[#0756A5]"
+                              ? "shrink-0 font-semibold text-[#04264A]"
                               : "shrink-0 font-semibold text-[#9A4802]"
                           }
                         >

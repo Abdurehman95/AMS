@@ -322,7 +322,7 @@ export function EmployeeSummaryOffboardingWorkspace({
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-base">
-                  <UserCheck className="size-4 text-[#0756A5]" />
+                  <UserCheck className="size-4 text-[#04264A]" />
                   <span>Inspect Employee Holdings</span>
                 </CardTitle>
               </CardHeader>
@@ -378,7 +378,7 @@ export function EmployeeSummaryOffboardingWorkspace({
                 <Card>
                   <CardHeader className="pb-2">
                     <CardDescription>Active Hardware</CardDescription>
-                    <CardTitle className="text-2xl text-[#0756A5]">
+                    <CardTitle className="text-2xl text-[#04264A]">
                       {summary.activeHardwareAssignments.length}
                     </CardTitle>
                   </CardHeader>
@@ -389,7 +389,7 @@ export function EmployeeSummaryOffboardingWorkspace({
                 <Card>
                   <CardHeader className="pb-2">
                     <CardDescription>Software Seats</CardDescription>
-                    <CardTitle className="text-2xl text-[#0756A5]">
+                    <CardTitle className="text-2xl text-[#04264A]">
                       {summary.activeLicenseAllocations.length}
                     </CardTitle>
                   </CardHeader>
@@ -497,7 +497,7 @@ export function EmployeeSummaryOffboardingWorkspace({
                                 {acc.sku}
                               </p>
                             </div>
-                            <span className="font-semibold text-[#0756A5]">
+                            <span className="font-semibold text-[#04264A]">
                               {acc.netQuantity} {acc.unitOfMeasure}
                             </span>
                           </li>
@@ -516,7 +516,7 @@ export function EmployeeSummaryOffboardingWorkspace({
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-base">
-                  <ClipboardCheck className="size-4 text-[#0756A5]" />
+                  <ClipboardCheck className="size-4 text-[#04264A]" />
                   <span>Initiate Employee Offboarding Return Checklist</span>
                 </CardTitle>
               </CardHeader>
@@ -581,7 +581,7 @@ export function EmployeeSummaryOffboardingWorkspace({
                       <p className="font-semibold text-[#252B35]">
                         {row.resourceName}
                       </p>
-                      <p className="font-mono text-xs text-[#0756A5]">
+                      <p className="font-mono text-xs text-[#04264A]">
                         {row.resourceIdentifier} · {row.resourceType}
                       </p>
                     </div>
