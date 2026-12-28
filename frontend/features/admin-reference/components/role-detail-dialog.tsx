@@ -66,15 +66,15 @@ export function RoleDetailDialog({
             <>
               <div className="grid gap-3 rounded-lg border border-border/60 bg-muted/20 p-3 sm:grid-cols-3">
                 <div>
-                  <p className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                  <p className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-muted-foreground/85">
                     Role Name
                   </p>
-                  <p className="mt-0.5 font-mono font-semibold text-foreground">
+                  <p className="mt-0.5 font-mono text-xs font-medium text-foreground">
                     {roleDetail.name}
                   </p>
                 </div>
                 <div>
-                  <p className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                  <p className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-muted-foreground/85">
                     Actor Category
                   </p>
                   <p className="mt-0.5 font-medium text-foreground">
@@ -82,7 +82,7 @@ export function RoleDetailDialog({
                   </p>
                 </div>
                 <div>
-                  <p className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                  <p className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-muted-foreground/85">
                     Status
                   </p>
                   <div className="mt-0.5">
@@ -148,7 +148,7 @@ export function RoleDetailDialog({
                       key={mod}
                       className="rounded-lg border border-border/60 p-3"
                     >
-                      <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                      <p className="mb-2 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-muted-foreground/85">
                         {MODULE_LABELS[mod]} ({modPerms.length})
                       </p>
                       <div className="flex flex-wrap gap-1.5">

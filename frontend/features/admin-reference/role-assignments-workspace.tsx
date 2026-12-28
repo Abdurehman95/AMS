@@ -414,7 +414,7 @@ export function RoleAssignmentsWorkspace({
           <div>
             <CardTitle className="flex items-center gap-2 text-base">
               <Users className="size-4 text-primary" aria-hidden="true" />
-              <span>Assign Roles Across the Seven Actors (`asset-erp`)</span>
+              <span>Assign Roles Across the Seven Actors</span>
             </CardTitle>
             <CardDescription>
               Assign roles to user accounts.
@@ -533,7 +533,7 @@ export function RoleAssignmentsWorkspace({
                   </div>
 
                   <div className="space-y-2">
-                    <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    <p className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-muted-foreground/85">
                       3. Available Roles ({effectiveDraftRoles.length} selected)
                     </p>
                     {selectableRoles.length === 0 ? (

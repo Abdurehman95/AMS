@@ -264,7 +264,7 @@ function RoleFormBody({
         </FormField>
 
         <div className="space-y-2 pb-2">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+          <h3 className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-muted-foreground/85">
             Permission Grants
           </h3>
           <PermissionSelector

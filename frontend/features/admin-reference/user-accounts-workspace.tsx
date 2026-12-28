@@ -42,6 +42,11 @@ import {
 } from "@/shared/components/data-display/data-table";
 import { StatusBadge } from "@/shared/components/data-display/status-badge";
 import { FeedbackBanner } from "@/shared/components/feedback/feedback-banner";
+import {
+  PASSWORD_MIN_LENGTH,
+  PASSWORD_POLICY_HINT,
+  validatePasswordPolicy,
+} from "@/shared/constants/password-policy";
 import { FormField } from "@/shared/components/forms/form-field";
 import { SearchInput } from "@/shared/components/forms/search-input";
 import { ConfirmationDialog } from "@/shared/components/overlays/confirmation-dialog";
@@ -265,6 +270,11 @@ export function UserAccountsWorkspace() {
     e.preventDefault();
     if (!username.trim() || !password) {
       setErrorMsg("Username and initial password are required.");
+      return;
+    }
+    const passwordError = validatePasswordPolicy(password);
+    if (passwordError) {
+      setErrorMsg(passwordError);
       return;
     }
     const parsedDeptId =
@@ -545,7 +555,7 @@ export function UserAccountsWorkspace() {
       cell: (row) => (
         <div className="space-y-0.5 text-xs">
           {row.employeeCode ? (
-            <p className="font-mono font-semibold text-[#0756A5]">
+            <p className="font-mono text-xs font-medium text-[#04264A]">
               {row.employeeCode}
             </p>
           ) : null}
@@ -719,7 +729,7 @@ export function UserAccountsWorkspace() {
             <p className="mt-1 font-medium">{user?.email ?? "Not provided"}</p>
           </div>
           <div className="rounded-lg border p-3">
-            <p className="text-muted-foreground">Keycloak Subject (`sub`)</p>
+            <p className="text-muted-foreground">Keycloak Subject</p>
             <p className="mt-1 break-all font-mono font-medium">
               {user?.id ?? "—"}
             </p>
@@ -741,7 +751,7 @@ export function UserAccountsWorkspace() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
             <Plus className="size-4 text-primary" aria-hidden="true" />
-            <span>Provision Actor Account (`asset-erp` Realm)</span>
+            <span>Provision Actor Account</span>
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -777,13 +787,19 @@ export function UserAccountsWorkspace() {
                 placeholder="custodian@asseterp.com"
               />
             </FormField>
-            <FormField htmlFor="ua-password" label="Initial Password" required>
+            <FormField
+              htmlFor="ua-password"
+              label="Initial Password"
+              hint={PASSWORD_POLICY_HINT}
+              required
+            >
               <Input
                 id="ua-password"
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="Min 6 characters"
+                placeholder="Min 8 characters"
+                minLength={PASSWORD_MIN_LENGTH}
                 required
               />
             </FormField>
@@ -912,7 +928,7 @@ export function UserAccountsWorkspace() {
           <CardHeader className="flex flex-row items-start justify-between gap-3">
             <div>
               <CardTitle className="flex items-center gap-2 text-base">
-                <Building2 className="size-4 text-[#0756A5]" aria-hidden="true" />
+                <Building2 className="size-4 text-[#04264A]" aria-hidden="true" />
                 <span>
                   Edit User Account · @{editingUser.username}
                 </span>

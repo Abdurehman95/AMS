@@ -180,7 +180,7 @@ export function RoleManagementWorkspace() {
         return (
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="font-mono text-xs font-semibold text-foreground">
+              <span className="font-mono text-xs font-medium text-foreground">
                 {row.name}
               </span>
               {row.systemRole ? (
@@ -326,14 +326,14 @@ export function RoleManagementWorkspace() {
 
   return (
     <div className="space-y-5">
-      {/* Clean Page Header Banner aligned with global Asset-ERP design tokens */}
+      {/* Clean Page Header Banner aligned with global Assetra design tokens */}
       <div className="flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1">
           <div className="flex items-center gap-2.5">
             <span className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
               <Shield className="size-4" aria-hidden="true" />
             </span>
-            <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+            <h1 className="text-xl font-semibold tracking-[-0.02em] text-foreground sm:text-2xl">
               Roles &amp; Permissions
             </h1>
           </div>
