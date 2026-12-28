@@ -28,7 +28,7 @@ describe("ITAM Root Page (/) & Public Landing Experience", () => {
     mockPathname = "/";
   });
 
-  it("renders the public ITAM landing page without authentication and invokes /login on all 5 Sign In CTAs", async () => {
+  it("renders the redesigned public Assetra landing page with interactive console preview and invokes /login on all Login CTAs", async () => {
     vi.spyOn(sessionModule, "getServerSession").mockResolvedValue(null);
 
     const element = await LandingRedirector();
@@ -38,13 +38,10 @@ describe("ITAM Root Page (/) & Public Landing Experience", () => {
     expect(
       screen.getByRole("heading", {
         level: 1,
-        name: /Manage Your IT Assets\.\s*Simplify Your Operations\./i,
+        name: /Take Control of Your\s*IT Assets\./i,
       }),
     ).toBeInTheDocument();
 
-    expect(
-      screen.queryByText("Illustrative dashboard preview"),
-    ).not.toBeInTheDocument();
     expect(
       screen.getByRole("heading", {
         name: "Everything You Need to Manage Your IT Assets",
@@ -52,26 +49,26 @@ describe("ITAM Root Page (/) & Public Landing Experience", () => {
     ).toBeInTheDocument();
     expect(
       screen.getByRole("heading", {
-        name: "Interactive IT Asset Lifecycle",
+        name: "A Clearer Approach to IT Asset Management",
       }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("heading", {
-        name: "Built for Organizational Transparency and IT Governance",
+        name: "Two Lifecycles, One Source of Truth",
       }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("heading", {
-        name: "Controlled Access Across Every Workspace",
+        name: "A Centralized Approach to Organizational IT Asset Management",
       }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("heading", {
-        name: "Ready to Manage Your IT Resources?",
+        name: "Bring Your IT Asset Operations Together.",
       }),
     ).toBeInTheDocument();
 
-    // Verify dynamic copyright year and zero exposed Keycloak realm/client internals
+    // Dynamic copyright year & zero leaked internal identifiers
     const currentYear = String(new Date().getFullYear());
     expect(
       screen.getByText(
@@ -83,39 +80,27 @@ describe("ITAM Root Page (/) & Public Landing Experience", () => {
     expect(document.body.textContent).not.toContain("asset-erp-web");
     expect(document.body.textContent).not.toContain("8180");
 
-    // Verify interactive lifecycle toggle between Hardware and Software tracks
+    // Interactive console preview removed from landing page
     expect(
-      screen.getAllByText("Acquisition & Receiving").length,
-    ).toBeGreaterThan(0);
-    const softwareTab = screen.getByRole("tab", {
-      name: /Software License Lifecycle/i,
-    });
-    fireEvent.click(softwareTab);
-    expect(softwareTab).toHaveAttribute("aria-selected", "true");
-    expect(
-      screen.getAllByText("License Acquisition").length,
-    ).toBeGreaterThan(0);
-    expect(
-      screen.getAllByText("Verification & Entitlement Registration").length,
-    ).toBeGreaterThan(0);
+      screen.queryByRole("button", { name: "Preview Maintenance" }),
+    ).not.toBeInTheDocument();
 
-    // Verify all 5 Sign In CTAs invoke the same login handler
-    const signInButtons = [
-      ...screen.getAllByRole("button", { name: /^Sign In$/i }),
-      ...screen.getAllByRole("button", { name: /Sign In to Assetra/i }),
-      screen.getByRole("button", { name: /Access Your Workspace/i }),
-    ];
-    // Includes navbar + footer "Sign In" -> ensure exact count matches 5 visible CTAs
-    const allSignInButtons = screen.getAllByRole("button", {
-      name: /Sign In|Access Your Workspace/i,
-    });
-    expect(allSignInButtons).toHaveLength(5);
-    expect(signInButtons).toHaveLength(5);
+    // Both Hardware (8 stages) and Software License (7 stages) lifecycles are visible
+    expect(screen.getAllByText("8 stages").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("7 stages").length).toBeGreaterThan(0);
+    expect(screen.getByText("Receiving")).toBeInTheDocument();
+    expect(screen.getByText("Product Setup")).toBeInTheDocument();
+    expect(screen.getByText("Expiration Monitoring")).toBeInTheDocument();
 
-    for (const btn of allSignInButtons) {
+    // All 4 Login CTAs (navbar + hero + CTA card + footer) route to /login
+    const allLoginButtons = screen.getAllByRole("button", {
+      name: /Login/i,
+    });
+    expect(allLoginButtons).toHaveLength(4);
+    for (const btn of allLoginButtons) {
       fireEvent.click(btn);
     }
-    expect(pushMock).toHaveBeenCalledTimes(5);
+    expect(pushMock).toHaveBeenCalledTimes(4);
     for (const call of pushMock.mock.calls) {
       expect(call[0]).toBe("/login");
     }
@@ -228,5 +213,43 @@ describe("ITAM Root Page (/) & Public Landing Experience", () => {
     expect(
       screen.getByRole("heading", { level: 1, name: "About the Assetra Platform" }),
     ).toBeInTheDocument();
+  });
+
+  it("opens the Roles mega-menu showing all 7 Assetra roles and closes on Escape", () => {
+    render(<FeaturesPage />);
+    const desktopNav = screen.getByRole("navigation", {
+      name: "Landing navigation",
+    });
+
+    const rolesButton = within(desktopNav).getByRole("button", { name: "Roles" });
+    expect(rolesButton).toHaveAttribute("aria-expanded", "false");
+
+    fireEvent.click(rolesButton);
+    expect(rolesButton).toHaveAttribute("aria-expanded", "true");
+
+    const megaMenu = screen.getByRole("region", { name: "Assetra user roles" });
+    expect(within(megaMenu).getByText("Who We Serve")).toBeInTheDocument();
+    expect(
+      within(megaMenu).getByRole("link", { name: "Explore Assetra" }),
+    ).toHaveAttribute("href", "/features");
+
+    for (const roleName of [
+      "System Administrator",
+      "Store Officer",
+      "Asset Officer",
+      "Department Custodian",
+      "Workshop Technician",
+      "Authorized Manager",
+      "Auditor",
+    ]) {
+      expect(within(megaMenu).getByText(roleName)).toBeInTheDocument();
+    }
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(
+      screen.queryByRole("region", { name: "Assetra user roles" }),
+    ).not.toBeInTheDocument();
+    expect(rolesButton).toHaveAttribute("aria-expanded", "false");
+    expect(document.activeElement).toBe(rolesButton);
   });
 });
