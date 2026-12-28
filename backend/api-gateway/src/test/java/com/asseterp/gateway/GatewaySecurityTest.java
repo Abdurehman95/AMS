@@ -44,5 +44,18 @@ class GatewaySecurityTest {
                 .jsonPath("$.errorCode").isEqualTo("UNAUTHENTICATED")
                 .jsonPath("$.correlationId").isEqualTo("gw-test-1");
     }
+
+    @Test
+    void publicStatisticsGetBypassesAuthWhilePostRemainsProtected() {
+        webTestClient.get()
+                .uri("/api/v1/public/statistics")
+                .exchange()
+                .expectStatus().value(status -> org.assertj.core.api.Assertions.assertThat(status).isNotEqualTo(401));
+
+        webTestClient.post()
+                .uri("/api/v1/public/statistics")
+                .exchange()
+                .expectStatus().isUnauthorized();
+    }
 }
 
