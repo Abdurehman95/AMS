@@ -1,4 +1,5 @@
 import { getServerAuthEnv } from "@/services/auth-service/env.server";
+import { validatePasswordPolicy } from "@/shared/constants/password-policy";
 import { APPLICATION_ROLES } from "@/shared/constants/roles";
 
 export interface KeycloakActorUser {
@@ -30,6 +31,7 @@ interface RawKeycloakUser {
   firstName?: string;
   lastName?: string;
   email?: string;
+  emailVerified?: boolean;
   enabled?: boolean;
   createdTimestamp?: number;
 }
@@ -334,6 +336,10 @@ export async function createKeycloakActorUser(input: {
       "Username and password are required.",
     );
   }
+  const passwordError = validatePasswordPolicy(input.password);
+  if (passwordError) {
+    throw new KeycloakAdminError(400, "VALIDATION_ERROR", passwordError);
+  }
 
   const createRes = await fetch(
     `${keycloakUrl}/admin/realms/${encodeURIComponent(realm)}/users`,
@@ -349,7 +355,7 @@ export async function createKeycloakActorUser(input: {
         lastName: input.lastName?.trim() || undefined,
         email: input.email?.trim() || undefined,
         enabled: input.enabled ?? true,
-        emailVerified: true,
+        emailVerified: false,
         credentials: [
           {
             type: "password",
@@ -593,12 +599,16 @@ export async function updateOwnKeycloakPassword(
 ): Promise<void> {
   assertServerOnly();
   const cleanUserId = userId.trim();
-  if (!cleanUserId || newPassword.length < 8) {
+  if (!cleanUserId) {
     throw new KeycloakAdminError(
       400,
       "VALIDATION_ERROR",
-      "Valid user ID and a password of at least 8 characters are required.",
+      "Valid user ID is required.",
     );
+  }
+  const passwordError = validatePasswordPolicy(newPassword);
+  if (passwordError) {
+    throw new KeycloakAdminError(400, "VALIDATION_ERROR", passwordError);
   }
 
   const { token, keycloakUrl, realm } = await fetchAdminToken();
@@ -613,6 +623,20 @@ export async function updateOwnKeycloakPassword(
         temporary: false,
       }),
     },
+  );
+}
+
+export async function logoutKeycloakUserSessions(userId: string): Promise<void> {
+  assertServerOnly();
+  const cleanUserId = userId.trim();
+  if (!cleanUserId) {
+    throw new KeycloakAdminError(400, "VALIDATION_ERROR", "User ID is required.");
+  }
+  const { token, keycloakUrl, realm } = await fetchAdminToken();
+  await kcJson<void>(
+    `${keycloakUrl}/admin/realms/${encodeURIComponent(realm)}/users/${encodeURIComponent(cleanUserId)}/logout`,
+    token,
+    { method: "POST" },
   );
 }
 
@@ -641,7 +665,7 @@ export async function updateOwnKeycloakProfile(
         lastName: input.lastName.trim(),
         email: input.email.trim(),
         enabled: existing.enabled ?? true,
-        emailVerified: true,
+        emailVerified: existing.email === input.email.trim() ? (existing.emailVerified ?? false) : false,
       }),
     },
   );
