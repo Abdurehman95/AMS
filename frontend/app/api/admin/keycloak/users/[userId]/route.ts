@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { isSameOriginMutation } from "@/services/auth-service/csrf";
 import {
   handleKeycloakAdminError,
   requireSystemAdminApi,
@@ -12,6 +13,12 @@ export async function PATCH(
   request: NextRequest,
   context: { params: Promise<{ userId: string }> },
 ) {
+  if (!isSameOriginMutation(request)) {
+    return NextResponse.json(
+      { detail: "Cross-origin state-changing request was blocked." },
+      { status: 403 },
+    );
+  }
   const auth = await requireSystemAdminApi(request);
   if (auth instanceof NextResponse) {
     return auth;
