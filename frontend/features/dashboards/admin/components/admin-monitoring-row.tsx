@@ -114,7 +114,7 @@ export function AdminMonitoringRow({
                 >
                   <div className="min-w-0 space-y-0.5">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="font-mono font-semibold text-foreground">
+                      <span className="font-mono text-xs font-medium text-foreground">
                         {item.reference}
                       </span>
                       <Badge variant="outline" className="text-[10px]">

@@ -30,7 +30,7 @@ const DEPT_ANALYTICS_COLUMNS: readonly DataTableColumn<DepartmentAnalyticsRow>[]
     cell: (row) => (
       <Link
         href={`/admin/departments?code=${encodeURIComponent(row.code)}`}
-        className="font-mono text-xs font-semibold text-primary hover:underline"
+        className="font-mono text-xs font-medium text-primary hover:underline"
       >
         {row.code}
       </Link>
@@ -45,7 +45,7 @@ const DEPT_ANALYTICS_COLUMNS: readonly DataTableColumn<DepartmentAnalyticsRow>[]
     key: "assets",
     header: "Assets",
     cell: (row) => (
-      <span className="font-mono text-xs font-semibold text-primary">
+      <span className="font-mono text-xs font-medium text-primary">
         {row.assetCount}
       </span>
     ),
@@ -54,7 +54,7 @@ const DEPT_ANALYTICS_COLUMNS: readonly DataTableColumn<DepartmentAnalyticsRow>[]
     key: "employees",
     header: "Employees",
     cell: (row) => (
-      <span className="font-mono text-xs font-semibold text-foreground">
+      <span className="font-mono text-xs font-medium text-foreground">
         {row.employeeCount}
       </span>
     ),

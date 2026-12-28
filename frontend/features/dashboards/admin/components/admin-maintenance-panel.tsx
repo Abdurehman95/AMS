@@ -47,7 +47,7 @@ function ProgressMetric({
     <div className="space-y-1.5">
       <div className="flex items-center justify-between text-xs">
         <span className="font-medium text-foreground">{label}</span>
-        <span className="font-mono font-semibold text-foreground">
+        <span className="font-mono text-xs font-medium text-foreground">
           {count} ({percentage}%)
         </span>
       </div>
@@ -87,25 +87,25 @@ export function AdminMaintenanceAndLifecyclePanel({
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
             <div className="rounded-lg border bg-muted/40 p-2.5">
               <p className="text-[11px] text-muted-foreground">Total Requests</p>
-              <p className="mt-0.5 font-mono text-lg font-bold text-primary">
+              <p className="mt-0.5 font-mono text-lg font-semibold tabular-nums text-primary">
                 {performance.total}
               </p>
             </div>
             <div className="rounded-lg border bg-muted/40 p-2.5">
               <p className="text-[11px] text-muted-foreground">Completed</p>
-              <p className="mt-0.5 font-mono text-lg font-bold text-success">
+              <p className="mt-0.5 font-mono text-lg font-semibold tabular-nums text-success">
                 {performance.completed}
               </p>
             </div>
             <div className="rounded-lg border bg-muted/40 p-2.5">
               <p className="text-[11px] text-muted-foreground">In Progress</p>
-              <p className="mt-0.5 font-mono text-lg font-bold text-primary">
+              <p className="mt-0.5 font-mono text-lg font-semibold tabular-nums text-primary">
                 {performance.inProgress}
               </p>
             </div>
             <div className="rounded-lg border bg-muted/40 p-2.5">
               <p className="text-[11px] text-muted-foreground">Pending</p>
-              <p className="mt-0.5 font-mono text-lg font-bold text-brand-orange-text">
+              <p className="mt-0.5 font-mono text-lg font-semibold tabular-nums text-brand-orange-text">
                 {performance.pending}
               </p>
             </div>
@@ -133,7 +133,7 @@ export function AdminMaintenanceAndLifecyclePanel({
           </div>
 
           <div className="space-y-2">
-            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            <p className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-muted-foreground/85">
               Recent Maintenance Activity
             </p>
             {recentRequests.length === 0 ? (
@@ -151,7 +151,7 @@ export function AdminMaintenanceAndLifecyclePanel({
                     <div className="min-w-0 space-y-0.5">
                       <Link
                         href={`/maintenance/${req.id}`}
-                        className="font-mono font-semibold text-primary hover:underline"
+                        className="font-mono text-xs font-medium text-primary hover:underline"
                       >
                         {req.requestReference}
                       </Link>
@@ -183,20 +183,20 @@ export function AdminMaintenanceAndLifecyclePanel({
         <CardContent className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div className="rounded-lg border p-3">
             <p className="text-xs text-muted-foreground">Registered Assets</p>
-            <p className="mt-1 font-mono text-lg font-bold text-primary">
+            <p className="mt-1 font-mono text-lg font-semibold tabular-nums text-primary">
               {lifecycleCounts.registrations}
             </p>
           </div>
           <div className="rounded-lg border p-3">
             <p className="text-xs text-muted-foreground">Assignments</p>
-            <p className="mt-1 font-mono text-sm font-semibold text-foreground">
+            <p className="mt-1 font-mono text-xs font-medium text-foreground">
               {lifecycleCounts.activeAssignments} active ·{" "}
               {lifecycleCounts.pendingAssignments} unconfirmed
             </p>
           </div>
           <div className="rounded-lg border p-3">
             <p className="text-xs text-muted-foreground">Transfers</p>
-            <p className="mt-1 font-mono text-sm font-semibold text-foreground">
+            <p className="mt-1 font-mono text-xs font-medium text-foreground">
               {lifecycleCounts.transfersSubmitted} req ·{" "}
               {lifecycleCounts.transfersApproved} appr ·{" "}
               {lifecycleCounts.transfersRejected} rej
@@ -204,7 +204,7 @@ export function AdminMaintenanceAndLifecyclePanel({
           </div>
           <div className="rounded-lg border p-3">
             <p className="text-xs text-muted-foreground">Disposals</p>
-            <p className="mt-1 font-mono text-sm font-semibold text-foreground">
+            <p className="mt-1 font-mono text-xs font-medium text-foreground">
               {lifecycleCounts.disposalsPending} pending ·{" "}
               {lifecycleCounts.disposalsCompleted} completed
             </p>

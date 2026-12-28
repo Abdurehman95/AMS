@@ -145,7 +145,7 @@ export function AdminKpiGrid({
       title: "Total System Users",
       value: userCounts.available ? userCounts.total : "Unavailable",
       description: userCounts.available
-        ? "Keycloak realm `asset-erp` accounts"
+        ? "Keycloak user accounts"
         : "Keycloak Admin BFF offline",
       icon: <Users className="size-4" aria-hidden="true" />,
       href: "/admin/users",
