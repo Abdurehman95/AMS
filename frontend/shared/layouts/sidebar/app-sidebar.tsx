@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { Building2 } from "lucide-react";
 import { cn } from "cn";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -16,6 +15,7 @@ import {
 import type { AuthenticatedUser } from "@/features/authentication/types/auth.types";
 import { getDefaultDashboardRoute } from "@/features/authentication/utils/roles";
 import { profileServiceClient } from "@/services/profile-service/client";
+import { AssetraLogo } from "@/shared/components/branding/assetra-logo";
 import {
   getWorkspaceForPath,
   type NavGroupConfig,
@@ -52,15 +52,15 @@ function SidebarBrand({ collapsed }: { collapsed: boolean }) {
     <Link
       href="/"
       className={cn(
-        "flex items-center gap-2.5 pt-5 pb-3.5 font-semibold tracking-tight text-sidebar-foreground transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-        collapsed ? "justify-center px-2" : "px-6",
+        "flex h-[68px] shrink-0 items-center gap-3 font-semibold tracking-tight text-sidebar-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        collapsed ? "justify-center px-0" : "px-6",
       )}
     >
-      <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-sidebar-primary text-sidebar-primary-foreground shadow-xs">
-        <Building2 className="size-4" aria-hidden="true" />
-      </span>
+      <AssetraLogo size={32} className="size-8 shrink-0" />
       {!collapsed ? (
-        <span className="truncate text-sm font-semibold">Assetra</span>
+        <span className="truncate text-[16px] font-bold tracking-[-0.025em]">
+          Assetra
+        </span>
       ) : null}
     </Link>
   );
@@ -114,7 +114,7 @@ function SidebarUserFooter({
       aria-label={`Open profile for ${displayName}`}
       className={cn(
         "flex items-center gap-2.5 rounded-full transition-colors hover:bg-sidebar-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-        collapsed ? "mx-auto size-10 justify-center p-0" : "px-2 py-1.5",
+        collapsed ? "mx-auto size-10 justify-center p-0" : "px-3 py-2",
       )}
     >
       <Avatar className="size-8 shrink-0 ring-1 ring-sidebar-border">
@@ -124,11 +124,11 @@ function SidebarUserFooter({
         </AvatarFallback>
       </Avatar>
       {!collapsed ? (
-        <div className="min-w-0 flex-1 leading-tight">
-          <p className="truncate text-xs font-semibold text-sidebar-foreground">
+        <div className="min-w-0 flex-1 space-y-0.5 leading-tight">
+          <p className="truncate text-[12.5px] font-semibold tracking-[-0.01em] text-sidebar-foreground">
             {displayName}
           </p>
-          <p className="truncate text-[11px] text-muted-foreground">
+          <p className="truncate text-[11px] font-normal text-muted-foreground/85">
             {displaySub}
           </p>
         </div>
@@ -139,8 +139,8 @@ function SidebarUserFooter({
   return (
     <div
       className={cn(
-        "shrink-0 border-t border-sidebar-border/80 bg-sidebar pt-2.5 pb-5",
-        collapsed ? "px-2" : "px-4",
+        "shrink-0 border-t border-sidebar-border/80 bg-sidebar pt-3 pb-5",
+        collapsed ? "px-2" : "px-3",
       )}
     >
       {collapsed ? (
@@ -170,15 +170,20 @@ export function AppSidebar({
       <aside
         aria-label="Application sidebar"
         className={cn(
-          "sticky top-3 m-3 hidden h-[calc(100vh-24px)] shrink-0 overflow-hidden rounded-[50px] border border-[#e5e7eb] bg-sidebar shadow-[0_4px_16px_rgba(0,0,0,0.05)] transition-[width] duration-200 md:flex md:flex-col dark:border-sidebar-border dark:shadow-[0_4px_20px_rgba(0,0,0,0.35)]",
+          "sticky top-3 my-3 ml-3 hidden h-[calc(100vh-24px)] shrink-0 overflow-hidden rounded-[50px] border border-[#e5e7eb] bg-sidebar shadow-[0_4px_16px_rgba(0,0,0,0.05)] transition-[width] duration-200 md:flex md:flex-col dark:border-sidebar-border dark:shadow-[0_4px_20px_rgba(0,0,0,0.35)]",
           collapsed
             ? "w-(--sidebar-collapsed-width)"
-            : "w-60 lg:w-(--sidebar-width)",
+            : "w-(--sidebar-width)",
         )}
       >
         <SidebarBrand collapsed={collapsed} />
-        <Separator className={cn("mx-auto", collapsed ? "w-8" : "w-[calc(100%-2.5rem)]")} />
-        <ScrollArea className="min-h-0 flex-1">
+        <Separator
+          className={cn(
+            "mx-auto shrink-0",
+            collapsed ? "w-8" : "w-[calc(100%-3rem)]",
+          )}
+        />
+        <ScrollArea className="min-h-0 flex-1 pr-1">
           <SidebarNavigation
             groups={groups}
             pathname={pathname}
@@ -198,9 +203,7 @@ export function AppSidebar({
         <SheetContent side="left" className="w-72 max-w-[85vw] p-0">
           <SheetHeader className="border-b px-4 py-3 text-left">
             <SheetTitle className="flex items-center gap-2.5 text-base">
-              <span className="flex size-7 items-center justify-center rounded-md bg-primary text-primary-foreground">
-                <Building2 className="size-4" aria-hidden="true" />
-              </span>
+              <AssetraLogo size={28} className="size-7" />
               <span>Assetra</span>
             </SheetTitle>
           </SheetHeader>
