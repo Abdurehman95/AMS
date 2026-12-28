@@ -33,6 +33,21 @@ import {
 import { WorkflowStatusBadge } from "@/shared/components/workflow/status-helpers";
 import { useAuditLogsQuery } from "@/shared/hooks/use-dashboard-queries";
 
+function formatActionLabel(raw: string): string {
+  return raw
+    .toLowerCase()
+    .split("_")
+    .filter(Boolean)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(" ");
+}
+
+function formatShortSubject(subjectId: string): string {
+  if (!subjectId) return "—";
+  if (subjectId.length <= 16) return subjectId;
+  return `${subjectId.slice(0, 8)}…${subjectId.slice(-4)}`;
+}
+
 export function AuditOversightExplorer() {
   const { user } = useAuth();
   const canQueryUserTrail = hasUserPermission(user, "AUDIT_USER_TRAIL_VIEW");
@@ -90,7 +105,7 @@ export function AuditOversightExplorer() {
       key: "time",
       header: "Timestamp",
       cell: (row) => (
-        <span className="font-mono text-xs text-muted-foreground">
+        <span className="text-[12px] tabular-nums text-muted-foreground">
           {formatTimestamp(row.eventTimestamp)}
         </span>
       ),
@@ -99,7 +114,7 @@ export function AuditOversightExplorer() {
       key: "service",
       header: "Service",
       cell: (row) => (
-        <Badge variant="outline" className="font-mono text-[10px]">
+        <Badge variant="outline" className="text-[10.5px] font-medium">
           {row.serviceName}
         </Badge>
       ),
@@ -108,19 +123,29 @@ export function AuditOversightExplorer() {
       key: "action",
       header: "Action & Resource",
       cell: (row) => (
-        <div>
-          <p className="font-mono text-xs font-semibold">{row.action}</p>
-          <p className="text-xs text-muted-foreground">
-            {row.entityType} #{row.entityId}
+        <div className="min-w-0">
+          <p
+            className="truncate text-[13px] font-medium text-foreground"
+            title={row.action}
+          >
+            {formatActionLabel(row.action)}
+          </p>
+          <p className="truncate text-[11.5px] text-muted-foreground">
+            {formatActionLabel(row.entityType)} #{row.entityId}
           </p>
         </div>
       ),
     },
     {
       key: "actor",
-      header: "Actor (`sub`)",
+      header: "Actor",
       cell: (row) => (
-        <span className="font-mono text-xs">{row.performedBySubjectId}</span>
+        <span
+          className="font-mono text-[11.5px] text-muted-foreground"
+          title={row.performedBySubjectId}
+        >
+          {formatShortSubject(row.performedBySubjectId)}
+        </span>
       ),
     },
     {
@@ -287,17 +312,17 @@ export function AuditOversightExplorer() {
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <div className="rounded-lg border p-3">
                 <p className="text-muted-foreground">Service</p>
-                <p className="mt-1 font-mono font-semibold">{selectedEvent.serviceName}</p>
+                <p className="mt-1 font-mono text-xs font-medium">{selectedEvent.serviceName}</p>
               </div>
               <div className="rounded-lg border p-3">
                 <p className="text-muted-foreground">Affected Resource</p>
-                <p className="mt-1 font-mono font-semibold">
+                <p className="mt-1 font-mono text-xs font-medium">
                   {selectedEvent.entityType} #{selectedEvent.entityId}
                 </p>
               </div>
               <div className="rounded-lg border p-3">
                 <p className="text-muted-foreground">Actor Subject</p>
-                <p className="mt-1 break-all font-mono font-semibold">
+                <p className="mt-1 break-all font-mono text-xs font-medium">
                   {selectedEvent.performedBySubjectId}
                 </p>
               </div>
@@ -309,7 +334,7 @@ export function AuditOversightExplorer() {
               </div>
             </div>
             <div className="rounded-lg border bg-muted/30 p-3">
-              <p className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <p className="mb-1 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-muted-foreground/85">
                 Event Metadata Payload
               </p>
               <pre className="overflow-x-auto font-mono text-[11px]">
@@ -332,7 +357,7 @@ export function AuditOversightExplorer() {
             <div className="flex flex-wrap items-end gap-3">
               <FormField
                 htmlFor="user-audit-id"
-                label="Keycloak Subject ID (`sub`)"
+                label="Keycloak Subject ID"
                 className="w-full min-w-0 flex-1 sm:min-w-64"
               >
                 <Input
