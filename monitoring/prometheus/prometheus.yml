@@ -1,0 +1,61 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    platform: assetra
+    environment: local
+
+scrape_configs:
+  - job_name: "prometheus"
+    static_configs:
+      - targets: ["prometheus:9090"]
+        labels:
+          service: "prometheus"
+
+  - job_name: "api-gateway"
+    metrics_path: "/actuator/prometheus"
+    authorization:
+      type: Bearer
+      credentials_file: /etc/prometheus/scrape-token
+    static_configs:
+      - targets: ["api-gateway:8080"]
+        labels:
+          service: "api-gateway"
+
+  - job_name: "asset-service"
+    metrics_path: "/actuator/prometheus"
+    authorization:
+      type: Bearer
+      credentials_file: /etc/prometheus/scrape-token
+    static_configs:
+      - targets: ["asset-service:8081"]
+        labels:
+          service: "asset-service"
+
+  - job_name: "maintenance-service"
+    metrics_path: "/actuator/prometheus"
+    authorization:
+      type: Bearer
+      credentials_file: /etc/prometheus/scrape-token
+    static_configs:
+      - targets: ["maintenance-service:8082"]
+        labels:
+          service: "maintenance-service"
+
+  - job_name: "reporting-service"
+    metrics_path: "/actuator/prometheus"
+    authorization:
+      type: Bearer
+      credentials_file: /etc/prometheus/scrape-token
+    static_configs:
+      - targets: ["reporting-service:8083"]
+        labels:
+          service: "reporting-service"
+
+  - job_name: "discovery-server"
+    metrics_path: "/actuator/prometheus"
+    static_configs:
+      - targets: ["discovery-server:8761"]
+        labels:
+          service: "discovery-server"
+
