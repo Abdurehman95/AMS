@@ -17,6 +17,7 @@ import { LoginCanvas } from "@/features/authentication/components/login-canvas";
 import type { LoginLocale } from "@/features/authentication/types/auth.types";
 import { resolveAuthError } from "@/features/authentication/utils/errors";
 import { sanitizeRedirectPath } from "@/features/authentication/utils/redirect";
+import { AssetraLogo } from "@/shared/components/branding/assetra-logo";
 
 interface LoginCardProps {
   realm?: string;
@@ -36,6 +37,8 @@ const COPY: Record<
     usernamePlaceholder: string;
     passwordLabel: string;
     passwordPlaceholder: string;
+    invalidUsername: string;
+    invalidPassword: string;
     loginCta: string;
     loggingInCta: string;
     keycloakCta: string;
@@ -54,6 +57,8 @@ const COPY: Record<
     usernamePlaceholder: "Enter your username",
     passwordLabel: "Password",
     passwordPlaceholder: "Enter your password",
+    invalidUsername: "Invalid username",
+    invalidPassword: "Invalid password",
     loginCta: "Login",
     loggingInCta: "Signing in...",
     keycloakCta: "Sign in with Keycloak",
@@ -72,6 +77,8 @@ const COPY: Record<
     usernamePlaceholder: "የተጠቃሚ ስምዎን ያስገቡ",
     passwordLabel: "የይለፍ ቃል",
     passwordPlaceholder: "የይለፍ ቃልዎን ያስገቡ",
+    invalidUsername: "ልክ ያልሆነ የተጠቃሚ ስም",
+    invalidPassword: "ልክ ያልሆነ የይለፍ ቃል",
     loginCta: "ግባ",
     loggingInCta: "በመግባት ላይ...",
     keycloakCta: "በKeycloak ይግቡ",
@@ -85,27 +92,7 @@ const COPY: Record<
 };
 
 function BrandShieldIcon() {
-  return (
-    <svg
-      viewBox="0 0 40 40"
-      fill="none"
-      aria-hidden="true"
-      className="size-10 text-[#0A4AD8]"
-    >
-      <path
-        d="M20 4.5L7.5 9.8V19.2C7.5 27.1 12.8 33.7 20 36C27.2 33.7 32.5 27.1 32.5 19.2V9.8L20 4.5Z"
-        stroke="currentColor"
-        strokeWidth="2.4"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M14.5 20.5L20 15.8L25.5 20.5V26.2H22V22.2H18V26.2H14.5V20.5Z"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
+  return <AssetraLogo size={44} className="size-11" />;
 }
 
 function KeycloakEmblem() {
@@ -177,7 +164,9 @@ export function LoginCard({
         setClientError(
           result.code === "KeycloakUnavailable"
             ? "KeycloakUnavailable"
-            : "InvalidCredentials",
+            : result.code === "AccountSetupRequired"
+              ? "AccountSetupRequired"
+              : "InvalidCredentials",
         );
         setPendingMode(null);
         return;
@@ -209,13 +198,15 @@ export function LoginCard({
     <LoginCanvas>
       {(locale) => {
         const text = COPY[locale];
-        const activeError = resolveAuthError(clientError ?? errorCode, locale);
+        const rawErrorCode = clientError ?? errorCode;
+        const activeError = resolveAuthError(rawErrorCode, locale);
+        const isCredentialError = rawErrorCode === "InvalidCredentials";
         const isPending = pendingMode !== null;
 
         return (
           <section
             aria-labelledby="login-heading"
-            className="w-full max-w-[420px] rounded-2xl border border-slate-100 bg-white px-5 py-6 shadow-[0_24px_60px_rgba(10,36,99,0.18)] dark:border-slate-800 dark:bg-slate-900 sm:px-9 sm:py-10"
+            className="w-full max-w-[420px] rounded-2xl border border-slate-100 bg-white px-5 py-6 shadow-[0_24px_60px_rgba(4,38,74,0.22)] dark:border-slate-800 dark:bg-slate-900 sm:px-9 sm:py-10"
           >
             <div className="flex flex-col items-center text-center">
               <BrandShieldIcon />
@@ -230,7 +221,13 @@ export function LoginCard({
               </p>
             </div>
 
-            {activeError ? (
+            {activeError && isCredentialError ? (
+              <span role="alert" className="sr-only">
+                {activeError.title}
+              </span>
+            ) : null}
+
+            {activeError && !isCredentialError ? (
               <div
                 role="alert"
                 className="mt-5 flex items-start gap-2.5 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-800 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-200"
@@ -266,7 +263,11 @@ export function LoginCard({
               </div>
             ) : null}
 
-            <form onSubmit={handleCredentialsLogin} className="mt-6 space-y-4">
+            <form
+              onSubmit={handleCredentialsLogin}
+              autoComplete="off"
+              className="mt-6 space-y-4"
+            >
               <div className="space-y-1.5">
                 <label
                   htmlFor="login-username"
@@ -276,7 +277,9 @@ export function LoginCard({
                 </label>
                 <div className="relative flex items-center">
                   <User
-                    className="pointer-events-none absolute left-3.5 size-4 text-slate-400"
+                    className={`pointer-events-none absolute left-3.5 size-4 ${
+                      isCredentialError ? "text-red-500" : "text-slate-400"
+                    }`}
                     aria-hidden="true"
                   />
                   <input
@@ -289,12 +292,28 @@ export function LoginCard({
                       if (clientError) setClientError(null);
                     }}
                     placeholder={text.usernamePlaceholder}
-                    autoComplete="username"
+                    autoComplete="off"
                     required
+                    aria-invalid={isCredentialError || undefined}
+                    aria-describedby={
+                      isCredentialError ? "login-username-error" : undefined
+                    }
                     disabled={isPending}
-                    className="h-10 w-full rounded-lg border border-slate-200 bg-white pr-3.5 pl-10 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#0A4AD8] focus:outline-none focus:ring-2 focus:ring-[#0A4AD8]/20 disabled:cursor-not-allowed disabled:opacity-70 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                    className={`h-10 w-full rounded-lg border bg-white pr-3.5 pl-10 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:opacity-70 dark:bg-slate-950 dark:text-slate-100 ${
+                      isCredentialError
+                        ? "border-red-500 focus:border-red-500 focus:ring-red-500/20 dark:border-red-500"
+                        : "border-slate-200 focus:border-[#04264A] focus:ring-[#04264A]/20 dark:border-slate-700"
+                    }`}
                   />
                 </div>
+                {isCredentialError ? (
+                  <p
+                    id="login-username-error"
+                    className="text-[11px] font-medium text-red-600 dark:text-red-400"
+                  >
+                    {text.invalidUsername}
+                  </p>
+                ) : null}
               </div>
 
               <div className="space-y-1.5">
@@ -306,7 +325,9 @@ export function LoginCard({
                 </label>
                 <div className="relative flex items-center">
                   <Lock
-                    className="pointer-events-none absolute left-3.5 size-4 text-slate-400"
+                    className={`pointer-events-none absolute left-3.5 size-4 ${
+                      isCredentialError ? "text-red-500" : "text-slate-400"
+                    }`}
                     aria-hidden="true"
                   />
                   <input
@@ -319,10 +340,18 @@ export function LoginCard({
                       if (clientError) setClientError(null);
                     }}
                     placeholder={text.passwordPlaceholder}
-                    autoComplete="current-password"
+                    autoComplete="new-password"
                     required
+                    aria-invalid={isCredentialError || undefined}
+                    aria-describedby={
+                      isCredentialError ? "login-password-error" : undefined
+                    }
                     disabled={isPending}
-                    className="h-10 w-full rounded-lg border border-slate-200 bg-white pr-10 pl-10 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#0A4AD8] focus:outline-none focus:ring-2 focus:ring-[#0A4AD8]/20 disabled:cursor-not-allowed disabled:opacity-70 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                    className={`h-10 w-full rounded-lg border bg-white pr-10 pl-10 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:opacity-70 dark:bg-slate-950 dark:text-slate-100 ${
+                      isCredentialError
+                        ? "border-red-500 focus:border-red-500 focus:ring-red-500/20 dark:border-red-500"
+                        : "border-slate-200 focus:border-[#04264A] focus:ring-[#04264A]/20 dark:border-slate-700"
+                    }`}
                   />
                   <button
                     type="button"
@@ -341,13 +370,21 @@ export function LoginCard({
                     )}
                   </button>
                 </div>
+                {isCredentialError ? (
+                  <p
+                    id="login-password-error"
+                    className="text-[11px] font-medium text-red-600 dark:text-red-400"
+                  >
+                    {text.invalidPassword}
+                  </p>
+                ) : null}
               </div>
 
               <div className="space-y-2.5 pt-1">
                 <button
                   type="submit"
                   disabled={isPending}
-                  className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-[20px] bg-[#0A4AD8] px-6 text-xs font-semibold text-white shadow-[0_6px_18px_rgba(10,74,216,0.3)] transition-colors hover:bg-[#083BB0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-75"
+                  className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-[20px] bg-[#04264A] px-6 text-xs font-semibold text-white shadow-[0_6px_18px_rgba(4,38,74,0.3)] transition-colors hover:bg-[#06325F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#04264A] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-75"
                 >
                   {pendingMode === "credentials" ? (
                     <>
@@ -366,7 +403,7 @@ export function LoginCard({
                   type="button"
                   disabled={isPending}
                   onClick={handleKeycloakLogin}
-                  className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-[20px] border border-slate-200 bg-white px-6 text-xs font-semibold text-slate-800 shadow-2xs transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-75 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:hover:bg-slate-800"
+                  className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-[20px] border border-slate-200 bg-white px-6 text-xs font-semibold text-slate-800 shadow-2xs transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#04264A] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-75 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:hover:bg-slate-800"
                 >
                   {pendingMode === "keycloak" ? (
                     <>
