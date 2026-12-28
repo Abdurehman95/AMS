@@ -19,6 +19,10 @@ public interface MaintenanceRequestRepository
 
     long countByAssignedTechnicianSubjectIdAndStatusIn(String technicianSubjectId, Collection<MaintenanceStatus> statuses);
 
+    long countByStatusIn(Collection<MaintenanceStatus> statuses);
+
+    long countByStatusNotIn(Collection<MaintenanceStatus> statuses);
+
     List<MaintenanceRequest> findByAssetIdOrderByRequestDateDesc(Long assetId);
 }
 
