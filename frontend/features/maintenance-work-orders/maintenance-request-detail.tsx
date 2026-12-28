@@ -644,8 +644,8 @@ export function MaintenanceRequestDetail({ requestId }: { requestId: number }) {
             <p className="mt-1 font-mono font-semibold">{workCount}</p>
           </div>
           {req.collectionLocationName ? (
-            <div className="rounded-lg border border-[#0756A5]/30 bg-[#0756A5]/5 p-3 sm:col-span-2 lg:col-span-4">
-              <p className="flex items-center gap-1.5 font-semibold text-[#0756A5]">
+            <div className="rounded-lg border border-[#04264A]/30 bg-[#04264A]/5 p-3 sm:col-span-2 lg:col-span-4">
+              <p className="flex items-center gap-1.5 font-semibold text-[#04264A]">
                 <MapPin className="size-3.5" aria-hidden="true" />
                 <span>Equipment Collection Location</span>
               </p>

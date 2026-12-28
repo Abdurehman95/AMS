@@ -233,7 +233,7 @@ export function AdminMaintenanceWorkspace() {
       header: "Request",
       cell: (row) => (
         <div>
-          <p className="font-mono text-xs font-semibold text-[#0756A5]">
+          <p className="font-mono text-xs font-medium text-[#04264A]">
             {row.requestNumber}
           </p>
           <p className="text-xs text-muted-foreground">
@@ -369,7 +369,7 @@ export function AdminMaintenanceWorkspace() {
       key: "workload",
       header: "Active Workload",
       cell: (row) => (
-        <span className="font-mono text-xs font-semibold">
+        <span className="font-mono text-xs font-medium text-foreground">
           {row.activeWorkloadCount} open order(s)
         </span>
       ),
@@ -392,7 +392,7 @@ export function AdminMaintenanceWorkspace() {
       header: "Reference",
       cell: (row) => (
         <div>
-          <p className="font-mono text-xs font-semibold text-[#0756A5]">
+          <p className="font-mono text-xs font-medium text-[#04264A]">
             {row.requestReference}
           </p>
           <p className="text-xs text-muted-foreground">
@@ -489,7 +489,7 @@ export function AdminMaintenanceWorkspace() {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
-            <Users className="size-4 text-[#0756A5]" aria-hidden="true" />
+            <Users className="size-4 text-[#04264A]" aria-hidden="true" />
             <span>Workshop Technician Availability &amp; Workload</span>
           </CardTitle>
         </CardHeader>
@@ -631,7 +631,7 @@ export function AdminMaintenanceWorkspace() {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
-            <Laptop className="size-4 text-[#0756A5]" aria-hidden="true" />
+            <Laptop className="size-4 text-[#04264A]" aria-hidden="true" />
             <span>Software Installation Tasks ({softwareTasks.length})</span>
           </CardTitle>
         </CardHeader>

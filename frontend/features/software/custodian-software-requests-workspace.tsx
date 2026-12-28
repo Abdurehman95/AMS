@@ -177,7 +177,7 @@ export function CustodianSoftwareRequestsWorkspace() {
       header: "Request",
       cell: (r) => (
         <div>
-          <p className="font-mono text-xs font-semibold text-[#0756A5]">
+          <p className="font-mono text-xs font-semibold text-[#04264A]">
             {r.requestNumber}
           </p>
           <p className="text-xs text-muted-foreground">

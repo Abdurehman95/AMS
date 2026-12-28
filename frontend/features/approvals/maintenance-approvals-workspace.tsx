@@ -164,7 +164,7 @@ export function MaintenanceApprovalsWorkspace() {
       header: "Asset & Ticket",
       cell: (row) => (
         <div className="space-y-0.5 text-xs">
-          <p className="font-mono font-semibold text-[#0756A5]">
+          <p className="font-mono font-semibold text-[#04264A]">
             {row.requestReference ?? `Request #${row.maintenanceRequestId}`}
             {row.assetTagSnapshot ? ` · ${row.assetTagSnapshot}` : ""}
           </p>

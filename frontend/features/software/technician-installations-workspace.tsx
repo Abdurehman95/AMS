@@ -293,7 +293,7 @@ export function TechnicianInstallationsWorkspace() {
       header: "Request",
       cell: (r) => (
         <div>
-          <p className="font-mono text-xs font-semibold text-[#0756A5]">
+          <p className="font-mono text-xs font-semibold text-[#04264A]">
             {r.requestNumber}
           </p>
           <p className="text-xs text-muted-foreground">{r.assetTag}</p>
@@ -478,7 +478,7 @@ export function TechnicianInstallationsWorkspace() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
-              <KeyRound className="size-4 text-[#0756A5]" aria-hidden="true" />
+              <KeyRound className="size-4 text-[#04264A]" aria-hidden="true" />
               <span>Assigned Software Request Tasks ({assignedTasks.length})</span>
             </CardTitle>
           </CardHeader>

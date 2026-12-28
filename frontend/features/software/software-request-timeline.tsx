@@ -125,7 +125,7 @@ export function SoftwareRequestTimeline({ req }: { req: SoftwareRequest }) {
           ) : step.state === "failed" ? (
             <XCircle className="size-4 text-destructive" aria-hidden="true" />
           ) : step.state === "active" ? (
-            <Clock className="size-4 text-[#0756A5]" aria-hidden="true" />
+            <Clock className="size-4 text-[#04264A]" aria-hidden="true" />
           ) : (
             <Circle className="size-4 text-muted-foreground/50" aria-hidden="true" />
           );

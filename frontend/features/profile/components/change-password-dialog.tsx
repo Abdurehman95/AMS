@@ -16,6 +16,11 @@ import { resolveErrorMessage } from "@/features/dashboards/shared/format-error";
 import { profileServiceClient } from "@/services/profile-service/client";
 import { FeedbackBanner } from "@/shared/components/feedback/feedback-banner";
 import { FormField } from "@/shared/components/forms/form-field";
+import {
+  PASSWORD_MIN_LENGTH,
+  PASSWORD_POLICY_HINT,
+  validatePasswordPolicy,
+} from "@/shared/constants/password-policy";
 import { useToast } from "@/shared/providers/ToastProvider";
 
 interface ChangePasswordDialogProps {
@@ -58,8 +63,9 @@ export function ChangePasswordDialog({
       setError("Enter your current password.");
       return;
     }
-    if (newPassword.length < 8) {
-      setError("New password must be at least 8 characters long.");
+    const policyError = validatePasswordPolicy(newPassword);
+    if (policyError) {
+      setError(policyError);
       return;
     }
     if (newPassword === currentPassword) {
@@ -134,7 +140,7 @@ export function ChangePasswordDialog({
           <FormField
             htmlFor="change-new-password"
             label="New Password"
-            hint="Minimum 8 characters."
+            hint={PASSWORD_POLICY_HINT}
             required
           >
             <Input
@@ -144,7 +150,7 @@ export function ChangePasswordDialog({
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               placeholder="Enter new password"
-              minLength={8}
+              minLength={PASSWORD_MIN_LENGTH}
               required
             />
           </FormField>
@@ -161,7 +167,7 @@ export function ChangePasswordDialog({
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               placeholder="Re-enter new password"
-              minLength={8}
+              minLength={PASSWORD_MIN_LENGTH}
               required
             />
           </FormField>
