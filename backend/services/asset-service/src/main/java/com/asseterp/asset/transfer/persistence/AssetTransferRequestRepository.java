@@ -18,6 +18,8 @@ public interface AssetTransferRequestRepository extends JpaRepository<AssetTrans
 
     boolean existsByAssetIdAndStatusIn(Long assetId, Collection<TransferStatus> statuses);
 
+    long countByStatusIn(Collection<TransferStatus> statuses);
+
     boolean existsByFromDepartmentIdOrToDepartmentId(Long fromDepartmentId, Long toDepartmentId);
 
     boolean existsByFromCustodianSubjectIdOrToCustodianSubjectIdOrRequestedBySubjectId(

@@ -29,4 +29,6 @@ public interface SoftwareRequestRepository
 
     boolean existsByAssetIdAndSoftwareProductIdAndStatusNotIn(
             Long assetId, Long softwareProductId, Collection<SoftwareRequestStatus> closedStatuses);
+
+    long countByStatusNotIn(Collection<SoftwareRequestStatus> closedStatuses);
 }

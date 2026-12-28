@@ -19,6 +19,8 @@ public interface AssetDisposalRequestRepository extends JpaRepository<AssetDispo
 
     boolean existsByAssetIdAndStatusIn(Long assetId, Collection<DisposalRequestStatus> statuses);
 
+    long countByStatusIn(Collection<DisposalRequestStatus> statuses);
+
     @EntityGraph(attributePaths = "asset")
     List<AssetDisposalRequest> findByAssetIdOrderByCreatedAtDesc(Long assetId);
 
