@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { isSameOriginMutation } from "@/services/auth-service/csrf";
 import { getServerAuthEnv } from "@/services/auth-service/env.server";
 import {
   clearAuthSessionCookies,
@@ -7,7 +8,7 @@ import {
   resolveServerAccessToken,
 } from "@/services/auth-service/session";
 
-const STATE_CHANGING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+const MAX_GATEWAY_BODY_BYTES = 15 * 1024 * 1024;
 
 function buildProblemResponse(params: {
   status: number;
@@ -42,10 +43,26 @@ export function normalizeGatewayApiPath(
   }
 
   for (const segment of segments) {
+    if (!segment) {
+      return null;
+    }
+    let decoded = segment;
+    try {
+      for (let i = 0; i < 2; i++) {
+        const next = decodeURIComponent(decoded);
+        if (next === decoded) break;
+        decoded = next;
+      }
+    } catch {
+      return null;
+    }
     if (
-      !segment ||
-      segment === "." ||
-      segment === ".." ||
+      decoded === "." ||
+      decoded === ".." ||
+      decoded.includes("/") ||
+      decoded.includes("\\") ||
+      decoded.includes("\0") ||
+      decoded.includes("://") ||
       segment.includes("\\") ||
       segment.includes("://")
     ) {
@@ -65,21 +82,7 @@ export function normalizeGatewayApiPath(
 }
 
 function passesCsrfOriginCheck(request: NextRequest): boolean {
-  if (!STATE_CHANGING_METHODS.has(request.method.toUpperCase())) {
-    return true;
-  }
-
-  const origin = request.headers.get("origin");
-  if (!origin) {
-    return true;
-  }
-
-  try {
-    const allowedOrigin = new URL(getServerAuthEnv().appUrl).origin;
-    return origin === request.nextUrl.origin || origin === allowedOrigin;
-  } catch {
-    return false;
-  }
+  return isSameOriginMutation(request);
 }
 
 async function forwardGatewayRequest(params: {
@@ -130,6 +133,8 @@ async function toProxyResponse(upstream: Response): Promise<NextResponse> {
   if (correlationId) {
     responseHeaders.set("X-Correlation-Id", correlationId);
   }
+  responseHeaders.set("X-Content-Type-Options", "nosniff");
+  responseHeaders.set("Cache-Control", "private, no-store, max-age=0");
 
   const body =
     upstream.status === 204 ? null : await upstream.arrayBuffer();
@@ -187,6 +192,16 @@ async function handleGatewayProxy(
       ? undefined
       : await request.arrayBuffer();
 
+  if (bodyBuffer && bodyBuffer.byteLength > MAX_GATEWAY_BODY_BYTES) {
+    return buildProblemResponse({
+      status: 413,
+      title: "Payload too large",
+      detail: "Request body exceeds the maximum allowed size of 15 MB.",
+      errorCode: "VALIDATION_ERROR",
+      instance: targetPath,
+    });
+  }
+
   try {
     let upstream = await forwardGatewayRequest({
       request,
@@ -216,7 +231,7 @@ async function handleGatewayProxy(
     }
 
     if (latestJwt) {
-      await persistRefreshedSessionCookie(proxied, latestJwt);
+      await persistRefreshedSessionCookie(proxied, latestJwt, request);
     }
     return proxied;
   } catch {
