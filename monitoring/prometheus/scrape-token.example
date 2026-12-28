@@ -1,0 +1,4 @@
+# Replace with a strong random token and save as monitoring/prometheus/scrape-token
+# (also set the same value as PROMETHEUS_SCRAPE_TOKEN in root .env).
+CHANGE_ME_PROMETHEUS_SCRAPE_TOKEN
+
