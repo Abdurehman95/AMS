@@ -542,8 +542,8 @@ export function AssetDetailView({
                 : ""}
             </p>
           </div>
-          <div className="rounded-lg border border-[#0756A5]/20 bg-[#0756A5]/5 p-3 text-xs sm:col-span-2">
-            <p className="font-semibold text-[#0756A5]">
+          <div className="rounded-lg border border-[#04264A]/20 bg-[#04264A]/5 p-3 text-xs sm:col-span-2">
+            <p className="font-semibold text-[#04264A]">
               Hardware Model (Reusable Specification)
             </p>
             {asset.hardwareModelId ? (

@@ -595,7 +595,7 @@ export function RegistrationWorkspace() {
             <p className="font-mono font-semibold text-[#252B35]">
               {registered} / {row.quantity} registered
             </p>
-            <p className="text-[#0756A5]">{remaining} remaining</p>
+            <p className="text-[#04264A]">{remaining} remaining</p>
           </div>
         );
       },

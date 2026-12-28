@@ -142,7 +142,7 @@ export function AssetRegisterTable({
           <p className="font-medium">{row.name}</p>
           <p className="text-xs text-muted-foreground">
             {row.hardwareModelName ? (
-              <span className="font-medium text-[#0756A5]">
+              <span className="font-medium text-[#04264A]">
                 {row.manufacturer ? `${row.manufacturer} ` : ""}
                 {row.hardwareModelName} ({row.hardwareModelCode})
               </span>
