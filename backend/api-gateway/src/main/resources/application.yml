@@ -18,17 +18,39 @@ spring:
               uri: lb://MAINTENANCE-SERVICE
               predicates:
                 - Path=/api/v1/maintenance/**
+            - id: reporting-service-public-stats
+              uri: lb://REPORTING-SERVICE
+              predicates:
+                - Path=/api/v1/public/statistics
+                - Method=GET
             - id: reporting-service
               uri: lb://REPORTING-SERVICE
               predicates:
                 - Path=/api/v1/reports/**,/api/v1/audit/**
           default-filters:
             - RemoveRequestHeader=Cookie
+            - RemoveRequestHeader=X-User-Id
+            - RemoveRequestHeader=X-User-Roles
+            - RemoveRequestHeader=X-Auth-User
+            - RemoveRequestHeader=X-Auth-Roles
+            - RemoveRequestHeader=X-Internal-Service
+            - RemoveRequestHeader=X-Forwarded-User
   security:
     oauth2:
       resourceserver:
         jwt:
           issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/asset-erp}
+
+asseterp:
+  monitoring:
+    prometheus-token: ${PROMETHEUS_SCRAPE_TOKEN:}
+    require-scrape-token: ${PROMETHEUS_REQUIRE_TOKEN:false}
+  security:
+    jwt:
+      expected-audience: ${JWT_AUDIENCE:asset-erp-api}
+    cors:
+      allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}
+    swagger-public: ${SWAGGER_PUBLIC:true}
 
 eureka:
   client:
@@ -43,9 +65,16 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,prometheus
   endpoint:
     health:
+      show-details: never
       probes:
         enabled: true
+  metrics:
+    tags:
+      application: ${spring.application.name}
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
 
