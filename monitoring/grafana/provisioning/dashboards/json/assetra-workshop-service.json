@@ -1,0 +1,92 @@
+{
+  "uid": "assetra-workshop-service",
+  "title": "Assetra — Workshop Service Monitoring",
+  "description": "Availability, HTTP throughput, latency, error rates, JVM heap, and CPU for maintenance-service (Workshop Service).",
+  "tags": ["assetra", "workshop-service", "maintenance-service"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "time": { "from": "now-1h", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Service Status",
+      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "assetra-prometheus" },
+      "targets": [{ "expr": "up{job=\"maintenance-service\"}", "refId": "A" }],
+      "fieldConfig": { "defaults": { "mappings": [{ "type": "value", "options": { "0": { "text": "DOWN", "color": "red" }, "1": { "text": "UP", "color": "green" } } }] } }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "HTTP Request Volume",
+      "gridPos": { "h": 4, "w": 6, "x": 6, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "assetra-prometheus" },
+      "targets": [{ "expr": "sum(http_server_requests_seconds_count{application=\"maintenance-service\"}) or vector(0)", "refId": "A" }],
+      "fieldConfig": { "defaults": { "unit": "short" } }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Error Rate (4xx+5xx)",
+      "gridPos": { "h": 4, "w": 6, "x": 12, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "assetra-prometheus" },
+      "targets": [{ "expr": "(sum(rate(http_server_requests_seconds_count{application=\"maintenance-service\",status=~\"[45]..\"}[5m])) or vector(0)) / clamp_min(sum(rate(http_server_requests_seconds_count{application=\"maintenance-service\"}[5m])), 1e-6) * 100", "refId": "A" }],
+      "fieldConfig": { "defaults": { "unit": "percent", "decimals": 2 } }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Active DB Connections",
+      "gridPos": { "h": 4, "w": 6, "x": 18, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "assetra-prometheus" },
+      "targets": [{ "expr": "hikaricp_connections_active{application=\"maintenance-service\"}", "refId": "A" }],
+      "fieldConfig": { "defaults": { "unit": "short" } }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "HTTP Request Rate by Status",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 4 },
+      "datasource": { "type": "prometheus", "uid": "assetra-prometheus" },
+      "targets": [{ "expr": "sum by (status) (rate(http_server_requests_seconds_count{application=\"maintenance-service\"}[5m]))", "legendFormat": "HTTP {{status}}", "refId": "A" }],
+      "fieldConfig": { "defaults": { "unit": "reqps" } }
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Response Time (Avg & p95)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 4 },
+      "datasource": { "type": "prometheus", "uid": "assetra-prometheus" },
+      "targets": [
+        { "expr": "sum(rate(http_server_requests_seconds_sum{application=\"maintenance-service\"}[5m])) / clamp_min(sum(rate(http_server_requests_seconds_count{application=\"maintenance-service\"}[5m])), 1e-6)", "legendFormat": "avg", "refId": "A" },
+        { "expr": "histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{application=\"maintenance-service\"}[5m])))", "legendFormat": "p95", "refId": "B" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "s" } }
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "JVM Heap Memory",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 12 },
+      "datasource": { "type": "prometheus", "uid": "assetra-prometheus" },
+      "targets": [
+        { "expr": "sum(jvm_memory_used_bytes{application=\"maintenance-service\",area=\"heap\"})", "legendFormat": "used", "refId": "A" },
+        { "expr": "sum(jvm_memory_max_bytes{application=\"maintenance-service\",area=\"heap\"})", "legendFormat": "max", "refId": "B" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "bytes" } }
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Process CPU Usage",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 12 },
+      "datasource": { "type": "prometheus", "uid": "assetra-prometheus" },
+      "targets": [{ "expr": "process_cpu_usage{application=\"maintenance-service\"} * 100", "legendFormat": "CPU %", "refId": "A" }],
+      "fieldConfig": { "defaults": { "unit": "percent", "min": 0, "max": 100 } }
+    }
+  ]
+}
+
