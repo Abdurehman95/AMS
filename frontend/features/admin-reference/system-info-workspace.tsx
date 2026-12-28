@@ -87,11 +87,11 @@ export function SystemInfoWorkspace() {
           </div>
           <div className="rounded-lg border p-3">
             <p className="text-muted-foreground">Frontend Version</p>
-            <p className="mt-1 font-mono font-semibold">v{info.frontendVersion}</p>
+            <p className="mt-1 font-mono text-xs font-medium">v{info.frontendVersion}</p>
           </div>
           <div className="rounded-lg border p-3">
             <p className="text-muted-foreground">Keycloak Realm</p>
-            <p className="mt-1 font-mono font-semibold">{info.keycloakRealm}</p>
+            <p className="mt-1 font-mono text-xs font-medium">{info.keycloakRealm}</p>
           </div>
           <div className="rounded-lg border p-3">
             <p className="text-muted-foreground">Service Availability</p>

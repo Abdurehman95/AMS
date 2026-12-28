@@ -218,7 +218,7 @@ export function OrganizationManager({
     {
       key: "code",
       header: "Code",
-      cell: (row) => <span className="font-mono text-xs font-semibold">{row.code}</span>,
+      cell: (row) => <span className="font-mono text-xs font-medium text-foreground">{row.code}</span>,
     },
     {
       key: "name",
@@ -291,7 +291,7 @@ export function OrganizationManager({
     {
       key: "code",
       header: "Code",
-      cell: (row) => <span className="font-mono text-xs font-semibold">{row.code}</span>,
+      cell: (row) => <span className="font-mono text-xs font-medium text-foreground">{row.code}</span>,
     },
     {
       key: "name",

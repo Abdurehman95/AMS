@@ -220,7 +220,7 @@ export function EmployeesWorkspace() {
       key: "code",
       header: "Code",
       cell: (row) => (
-        <span className="font-mono text-xs font-semibold">
+        <span className="font-mono text-xs font-medium text-foreground">
           {row.employeeCode}
         </span>
       ),
@@ -600,7 +600,7 @@ export function EmployeesWorkspace() {
                 className="flex items-center justify-between gap-2 rounded-lg border p-2.5 text-xs"
               >
                 <div>
-                  <p className="font-mono font-semibold">{item.subjectId}</p>
+                  <p className="font-mono text-xs font-medium">{item.subjectId}</p>
                   <p className="text-muted-foreground">
                     {item.departmentCode} — {item.departmentName}
                   </p>

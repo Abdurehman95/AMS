@@ -137,7 +137,7 @@ export function MasterDataWorkspace() {
                   className="flex items-center justify-between gap-2 rounded-lg border p-3 text-xs"
                 >
                   <div>
-                    <p className="font-mono font-semibold">{d.code}</p>
+                    <p className="font-mono text-xs font-medium text-foreground">{d.code}</p>
                     <p className="text-muted-foreground">{d.name}</p>
                   </div>
                   <StatusBadge
@@ -172,7 +172,7 @@ export function MasterDataWorkspace() {
                   className="flex items-center justify-between gap-2 rounded-lg border p-3 text-xs"
                 >
                   <div>
-                    <p className="font-mono font-semibold">{c.code}</p>
+                    <p className="font-mono text-xs font-medium text-foreground">{c.code}</p>
                     <p className="text-muted-foreground">{c.name}</p>
                   </div>
                   <StatusBadge
