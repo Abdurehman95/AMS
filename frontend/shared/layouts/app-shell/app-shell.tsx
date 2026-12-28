@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
+import { SessionKeepAlive } from "@/features/authentication/components/session-keep-alive";
 import { useAuth } from "@/features/authentication/hooks/use-auth";
 import type { AuthenticatedUser } from "@/features/authentication/types/auth.types";
 import {
@@ -82,6 +83,7 @@ export function AppShell({
 
   return (
     <div className="flex min-h-screen w-full overflow-x-clip bg-background text-foreground">
+      {effectiveUser ? <SessionKeepAlive /> : null}
       <a
         href="#main-content"
         onClick={(event) => {
