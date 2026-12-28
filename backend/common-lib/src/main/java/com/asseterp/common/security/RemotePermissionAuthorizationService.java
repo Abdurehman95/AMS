@@ -4,12 +4,15 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Collection;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
@@ -17,21 +20,38 @@ import org.springframework.web.client.RestClient;
 
 /**
  * Shared dynamic permission evaluator for downstream microservices (`maintenance-service`,
- * `reporting-service`). Resolves live permissions from `asset-service` when available and
- * falls back cleanly to {@link DefaultRolePermissions} when `asset-service` is unreachable
- * in isolated unit/Testcontainers runs.
+ * `reporting-service`). Resolves live permissions from `asset-service` and fails CLOSED
+ * when `asset-service` is unreachable unless {@code allowDefaultFallback} is explicitly enabled
+ * (for isolated non-production test environments only).
  */
 public class RemotePermissionAuthorizationService {
 
+    private static final Logger log = LoggerFactory.getLogger(RemotePermissionAuthorizationService.class);
     private static final long CACHE_TTL_SECONDS = 3L;
+    private static final int MAX_CACHE_ENTRIES = 512;
 
     private final RestClient restClient;
     private final String assetServiceUrl;
-    private final Map<String, CachedPermissions> cache = new ConcurrentHashMap<>();
+    private final boolean allowDefaultFallback;
+    private final Map<List<String>, CachedPermissions> cache = Collections.synchronizedMap(
+            new LinkedHashMap<>(64, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<List<String>, CachedPermissions> eldest) {
+                    return size() > MAX_CACHE_ENTRIES;
+                }
+            });
 
     public RemotePermissionAuthorizationService(RestClient.Builder restClientBuilder, String assetServiceUrl) {
+        this(restClientBuilder, assetServiceUrl, false);
+    }
+
+    public RemotePermissionAuthorizationService(
+            RestClient.Builder restClientBuilder,
+            String assetServiceUrl,
+            boolean allowDefaultFallback) {
         this.restClient = restClientBuilder.build();
         this.assetServiceUrl = assetServiceUrl != null ? assetServiceUrl.trim() : "";
+        this.allowDefaultFallback = allowDefaultFallback;
     }
 
     public boolean hasPermission(Authentication authentication, String permissionCode) {
@@ -76,12 +96,16 @@ public class RemotePermissionAuthorizationService {
         }
 
         String token = SecuritySubjectUtils.extractTokenValue(authentication);
-        if (assetServiceUrl.isBlank() || token == null || token.isBlank() || "test-token".equals(token)) {
-            direct.addAll(DefaultRolePermissions.permissionsForRoles(roleNames));
+        if (assetServiceUrl.isBlank() || token == null || token.isBlank()) {
+            if (allowDefaultFallback) {
+                direct.addAll(DefaultRolePermissions.permissionsForRoles(roleNames));
+            } else {
+                log.warn("RBAC lookup skipped (missing asset-service URL or bearer token); failing closed.");
+            }
             return direct;
         }
 
-        String cacheKey = roleNames.stream().sorted().collect(Collectors.joining(","));
+        List<String> cacheKey = roleNames.stream().sorted().distinct().toList();
         CachedPermissions cached = cache.get(cacheKey);
         Instant now = Instant.now();
         if (cached != null && now.isBefore(cached.expiresAt())) {
@@ -90,7 +114,7 @@ public class RemotePermissionAuthorizationService {
         }
 
         try {
-            String encodedRoles = roleNames.stream()
+            String encodedRoles = cacheKey.stream()
                     .map(r -> "roles=" + URLEncoder.encode(r, StandardCharsets.UTF_8))
                     .collect(Collectors.joining("&"));
             RemoteEffectiveAccessResponse response = restClient.get()
@@ -104,11 +128,15 @@ public class RemotePermissionAuthorizationService {
                 direct.addAll(resolved);
                 return direct;
             }
-        } catch (Exception ignored) {
-            // Fall back cleanly when asset-service is offline in isolated slice/integration tests.
+            log.warn("RBAC lookup returned empty payload from asset-service; failing closed.");
+        } catch (Exception ex) {
+            log.warn("RBAC lookup failed against asset-service ({}); failClosed={}.",
+                    ex.getClass().getSimpleName(), !allowDefaultFallback);
+            if (allowDefaultFallback) {
+                direct.addAll(DefaultRolePermissions.permissionsForRoles(roleNames));
+            }
         }
 
-        direct.addAll(DefaultRolePermissions.permissionsForRoles(roleNames));
         return direct;
     }
 
@@ -124,4 +152,3 @@ public class RemotePermissionAuthorizationService {
     ) {
     }
 }
-
