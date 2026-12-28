@@ -390,13 +390,22 @@ public class CustodianService {
     }
 
     private static void enforceSelfOrPrivilegedAccess(String targetSubjectId, Authentication authentication) {
-        if (AssetService.isCustodianOnly(authentication)) {
-            String caller = SecuritySubjectUtils.requireSubject(authentication);
-            if (!caller.equals(targetSubjectId)) {
-                throw new ForbiddenOperationException(
-                        "CUSTODIAN_SCOPE_FORBIDDEN",
-                        "You may only view your own custodian record and assigned assets.");
-            }
+        String caller = SecuritySubjectUtils.requireSubject(authentication);
+        if (caller.equals(targetSubjectId)) {
+            return;
+        }
+        boolean hasPrivilegedAccess = authentication != null && (
+                com.asseterp.common.security.SecuritySubjectUtils.hasRole(authentication, com.asseterp.common.security.CommonRoles.SYSTEM_ADMIN)
+                || com.asseterp.common.security.SecuritySubjectUtils.hasRole(authentication, com.asseterp.common.security.CommonRoles.ASSET_OFFICER)
+                || com.asseterp.common.security.SecuritySubjectUtils.hasRole(authentication, com.asseterp.common.security.CommonRoles.AUTHORIZED_MANAGER)
+                || com.asseterp.common.security.SecuritySubjectUtils.hasRole(authentication, com.asseterp.common.security.CommonRoles.AUDITOR)
+                || com.asseterp.common.security.SecuritySubjectUtils.hasRole(authentication, com.asseterp.common.security.CommonRoles.WORKSHOP_TECHNICIAN)
+                || com.asseterp.common.security.SecuritySubjectUtils.hasRole(authentication, com.asseterp.common.security.CommonRoles.STORE_OFFICER)
+                || com.asseterp.common.security.SecuritySubjectUtils.hasRole(authentication, com.asseterp.common.security.CommonRoles.INTERNAL_SERVICE));
+        if (!hasPrivilegedAccess) {
+            throw new ForbiddenOperationException(
+                    "CUSTODIAN_SCOPE_FORBIDDEN",
+                    "You may only view your own custodian record and assigned assets.");
         }
     }
 
