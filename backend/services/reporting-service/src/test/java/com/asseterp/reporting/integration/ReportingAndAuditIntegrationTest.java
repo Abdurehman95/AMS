@@ -32,7 +32,8 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 
 @SpringBootTest(properties = {
         "eureka.client.enabled=false",
-        "spring.cloud.discovery.enabled=false"
+        "spring.cloud.discovery.enabled=false",
+        "asseterp.security.rbac.allow-default-fallback=true"
 })
 @AutoConfigureMockMvc
 @Testcontainers
