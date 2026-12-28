@@ -1,9 +1,29 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { authenticateWithKeycloakCredentials, InvalidCredentialsSignInError } from "@/services/auth-service/keycloak-credentials";
-import { clearAuthSessionCookies, persistRefreshedSessionCookie, resolveServerAccessToken } from "@/services/auth-service/session";
-import { KeycloakAdminError, updateOwnKeycloakPassword } from "@/services/keycloak-admin/client";
+import { isSameOriginMutation } from "@/services/auth-service/csrf";
+import {
+  authenticateWithKeycloakCredentials,
+  InvalidCredentialsSignInError,
+} from "@/services/auth-service/keycloak-credentials";
+import {
+  clearAuthSessionCookies,
+  persistRefreshedSessionCookie,
+  resolveServerAccessToken,
+} from "@/services/auth-service/session";
+import {
+  KeycloakAdminError,
+  logoutKeycloakUserSessions,
+  updateOwnKeycloakPassword,
+} from "@/services/keycloak-admin/client";
+import { validatePasswordPolicy } from "@/shared/constants/password-policy";
 
 export async function POST(request: NextRequest) {
+  if (!isSameOriginMutation(request)) {
+    return NextResponse.json(
+      { detail: "Cross-origin state-changing request was blocked." },
+      { status: 403 },
+    );
+  }
+
   const tokenState = await resolveServerAccessToken(request);
 
   if (tokenState.expired || !tokenState.jwt?.sub) {
@@ -57,11 +77,9 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  if (newPassword.length < 8) {
-    return NextResponse.json(
-      { detail: "New password must be at least 8 characters long." },
-      { status: 400 },
-    );
+  const policyError = validatePasswordPolicy(newPassword);
+  if (policyError) {
+    return NextResponse.json({ detail: policyError }, { status: 400 });
   }
 
   if (newPassword === currentPassword) {
@@ -74,9 +92,7 @@ export async function POST(request: NextRequest) {
   const callerUsername =
     typeof token.preferredUsername === "string" && token.preferredUsername.trim()
       ? token.preferredUsername.trim()
-      : typeof token.email === "string" && token.email.trim()
-        ? token.email.trim()
-        : "";
+      : "";
 
   if (!callerUsername) {
     return NextResponse.json(
@@ -86,7 +102,16 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    await authenticateWithKeycloakCredentials(callerUsername, currentPassword);
+    const verified = await authenticateWithKeycloakCredentials(
+      callerUsername,
+      currentPassword,
+    );
+    if (!verified?.id || verified.id !== callerSub) {
+      return NextResponse.json(
+        { detail: "Current password verification failed for this account." },
+        { status: 403 },
+      );
+    }
   } catch (err) {
     if (err instanceof InvalidCredentialsSignInError) {
       return NextResponse.json(
@@ -102,22 +127,29 @@ export async function POST(request: NextRequest) {
 
   try {
     await updateOwnKeycloakPassword(callerSub, newPassword);
+    try {
+      await logoutKeycloakUserSessions(callerSub);
+    } catch {
+      // Best-effort revocation of existing sessions (including the temp verification session).
+    }
     const res = NextResponse.json({
       updated: true,
-      message: "Password updated successfully.",
+      message: "Password updated successfully. Please sign in again with your new password.",
     });
     if (tokenState.refreshedJwt) {
       await persistRefreshedSessionCookie(res, tokenState.refreshedJwt);
     }
     return res;
   } catch (err) {
-    if (err instanceof KeycloakAdminError) {
-      return NextResponse.json({ detail: err.message }, { status: err.status });
+    if (err instanceof KeycloakAdminError && err.status >= 400 && err.status < 500) {
+      return NextResponse.json(
+        { detail: "Password does not meet the organization security policy." },
+        { status: err.status },
+      );
     }
     return NextResponse.json(
-      { detail: "Failed to update password in Keycloak." },
+      { detail: "Unable to update password right now. Please contact your administrator." },
       { status: 502 },
     );
   }
 }
-

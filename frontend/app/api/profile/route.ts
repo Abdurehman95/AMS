@@ -1,5 +1,6 @@
 import { type JWT } from "next-auth/jwt";
 import { NextResponse, type NextRequest } from "next/server";
+import { isSameOriginMutation } from "@/services/auth-service/csrf";
 import { hasPermission } from "@/features/authentication/utils/roles";
 import { getServerAuthEnv } from "@/services/auth-service/env.server";
 import {
@@ -515,6 +516,12 @@ export async function GET(request: NextRequest) {
 }
 
 export async function PATCH(request: NextRequest) {
+  if (!isSameOriginMutation(request)) {
+    return NextResponse.json(
+      { detail: "Cross-origin state-changing request was blocked." },
+      { status: 403 },
+    );
+  }
   const authResult = await authenticateCaller(request);
   if ("errorResponse" in authResult) {
     return authResult.errorResponse;

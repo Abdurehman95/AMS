@@ -1,5 +1,6 @@
 import type { JWT } from "next-auth/jwt";
 import { NextResponse, type NextRequest } from "next/server";
+import { isSameOriginMutation } from "@/services/auth-service/csrf";
 import { hasPermission } from "@/features/authentication/utils/roles";
 import { getServerAuthEnv } from "@/services/auth-service/env.server";
 import {
@@ -157,13 +158,21 @@ export async function GET(request: NextRequest) {
     }
 
     const bytes = await upstream.arrayBuffer();
-    const contentType =
-      upstream.headers.get("content-type") ?? "application/octet-stream";
+    const rawContentType = (
+      upstream.headers.get("content-type") ?? ""
+    )
+      .split(";")[0]
+      .trim()
+      .toLowerCase();
+    const safeContentType = ALLOWED_MIME_TYPES.has(rawContentType)
+      ? rawContentType
+      : "application/octet-stream";
 
     const response = new NextResponse(bytes, {
       status: 200,
       headers: {
-        "Content-Type": contentType,
+        "Content-Type": safeContentType,
+        "X-Content-Type-Options": "nosniff",
         "Cache-Control": "private, no-store, max-age=0",
       },
     });
@@ -180,6 +189,12 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  if (!isSameOriginMutation(request)) {
+    return NextResponse.json(
+      { detail: "Cross-origin state-changing request was blocked." },
+      { status: 403 },
+    );
+  }
   const tokenState = await resolveServerAccessToken(request);
   if (tokenState.expired || !tokenState.accessToken || !tokenState.jwt?.sub) {
     const res = NextResponse.json(
@@ -233,7 +248,21 @@ export async function POST(request: NextRequest) {
   }
 
   const fileBytes = await file.arrayBuffer();
-  const fileName = file.name || "avatar";
+  const header = new Uint8Array(fileBytes.slice(0, 12));
+  const looksLikeImage =
+    (header.length >= 8 && header[0] === 0x89 && header[1] === 0x50 && header[2] === 0x4e && header[3] === 0x47) ||
+    (header.length >= 3 && header[0] === 0xff && header[1] === 0xd8 && header[2] === 0xff) ||
+    (header.length >= 6 && header[0] === 0x47 && header[1] === 0x49 && header[2] === 0x46 && header[3] === 0x38) ||
+    (header.length >= 12 && header[0] === 0x52 && header[1] === 0x49 && header[2] === 0x46 && header[3] === 0x46 && header[8] === 0x57 && header[9] === 0x45 && header[10] === 0x42 && header[11] === 0x50) ||
+    (header.length >= 2 && header[0] === 0x42 && header[1] === 0x4d) ||
+    (header.length >= 12 && header[4] === 0x66 && header[5] === 0x74 && header[6] === 0x79 && header[7] === 0x70);
+  if (!looksLikeImage) {
+    return NextResponse.json(
+      { detail: "Uploaded file content is not a valid supported image." },
+      { status: 400 },
+    );
+  }
+  const fileName = (file.name || "avatar").replace(/[^A-Za-z0-9._-]/g, "_").slice(0, 120) || "avatar";
   const env = getServerAuthEnv();
   const targetUrl = `${env.apiBaseUrl}/api/v1/employees/me/avatar`;
 
@@ -319,6 +348,12 @@ export async function POST(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
+  if (!isSameOriginMutation(request)) {
+    return NextResponse.json(
+      { detail: "Cross-origin state-changing request was blocked." },
+      { status: 403 },
+    );
+  }
   const tokenState = await resolveServerAccessToken(request);
   if (tokenState.expired || !tokenState.accessToken || !tokenState.jwt?.sub) {
     const res = NextResponse.json(
