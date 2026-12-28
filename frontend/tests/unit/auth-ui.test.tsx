@@ -149,9 +149,35 @@ describe("Dual Credential & Keycloak Login UI and Authentication", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Login" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      /Invalid username or password/i,
-    );
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        /Invalid username or password/i,
+      );
+      expect(screen.getByLabelText("Username")).toHaveAttribute(
+        "aria-invalid",
+        "true",
+      );
+      expect(screen.getByLabelText("Password")).toHaveAttribute(
+        "aria-invalid",
+        "true",
+      );
+      expect(screen.getByLabelText("Username").className).toContain(
+        "border-red-500",
+      );
+      expect(screen.getByLabelText("Password").className).toContain(
+        "border-red-500",
+      );
+      expect(screen.getByText("Invalid username")).toBeInTheDocument();
+      expect(screen.getByText("Invalid password")).toBeInTheDocument();
+      expect(screen.getByLabelText("Username")).toHaveAttribute(
+        "autocomplete",
+        "off",
+      );
+      expect(screen.getByLabelText("Password")).toHaveAttribute(
+        "autocomplete",
+        "new-password",
+      );
+    });
 
     fireEvent.click(
       screen.getByRole("button", { name: "Sign in with Keycloak" }),
