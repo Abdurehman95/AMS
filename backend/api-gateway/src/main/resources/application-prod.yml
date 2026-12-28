@@ -1,0 +1,13 @@
+asseterp:
+  monitoring:
+    require-scrape-token: true
+  security:
+    swagger-public: false
+    jwt:
+      expected-audience: ${JWT_AUDIENCE:asset-erp-api}
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
