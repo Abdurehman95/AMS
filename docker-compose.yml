@@ -13,7 +13,7 @@ services:
       REPORTING_DB_PASSWORD: ${REPORTING_DB_PASSWORD:?Set REPORTING_DB_PASSWORD in .env}
       KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?Set KEYCLOAK_DB_PASSWORD in .env}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./backend/infrastructure/docker/postgres/init:/docker-entrypoint-initdb.d:ro
@@ -72,7 +72,7 @@ services:
     environment:
       SPRING_PROFILES_ACTIVE: docker
     ports:
-      - "8761:8761"
+      - "127.0.0.1:8761:8761"
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://localhost:8761/actuator/health || exit 1"]
       interval: 15s
@@ -103,6 +103,7 @@ services:
       KEYCLOAK_ISSUER_URI: ${KEYCLOAK_ISSUER_URI:-http://localhost:8180/realms/asset-erp}
       KEYCLOAK_JWK_SET_URI: ${KEYCLOAK_JWK_SET_URI:-http://keycloak:8080/realms/asset-erp/protocol/openid-connect/certs}
       EUREKA_URL: http://discovery-server:8761/eureka/
+      PROMETHEUS_SCRAPE_TOKEN: ${PROMETHEUS_SCRAPE_TOKEN:-}
       REPORTING_SERVICE_URL: http://reporting-service:8083
       ASSET_DOCUMENT_STORAGE_ROOT: /var/lib/asset-erp/documents
     ports:
@@ -139,6 +140,7 @@ services:
       KEYCLOAK_ISSUER_URI: ${KEYCLOAK_ISSUER_URI:-http://localhost:8180/realms/asset-erp}
       KEYCLOAK_JWK_SET_URI: ${KEYCLOAK_JWK_SET_URI:-http://keycloak:8080/realms/asset-erp/protocol/openid-connect/certs}
       EUREKA_URL: http://discovery-server:8761/eureka/
+      PROMETHEUS_SCRAPE_TOKEN: ${PROMETHEUS_SCRAPE_TOKEN:-}
       ASSET_SERVICE_URL: http://asset-service:8081
       REPORTING_SERVICE_URL: http://reporting-service:8083
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
@@ -176,6 +178,7 @@ services:
       KEYCLOAK_ISSUER_URI: ${KEYCLOAK_ISSUER_URI:-http://localhost:8180/realms/asset-erp}
       KEYCLOAK_JWK_SET_URI: ${KEYCLOAK_JWK_SET_URI:-http://keycloak:8080/realms/asset-erp/protocol/openid-connect/certs}
       EUREKA_URL: http://discovery-server:8761/eureka/
+      PROMETHEUS_SCRAPE_TOKEN: ${PROMETHEUS_SCRAPE_TOKEN:-}
       ASSET_SERVICE_URL: http://asset-service:8081
       MAINTENANCE_SERVICE_URL: http://maintenance-service:8082
     ports:
@@ -211,6 +214,7 @@ services:
       KEYCLOAK_ISSUER_URI: ${KEYCLOAK_ISSUER_URI:-http://localhost:8180/realms/asset-erp}
       KEYCLOAK_JWK_SET_URI: ${KEYCLOAK_JWK_SET_URI:-http://keycloak:8080/realms/asset-erp/protocol/openid-connect/certs}
       EUREKA_URL: http://discovery-server:8761/eureka/
+      PROMETHEUS_SCRAPE_TOKEN: ${PROMETHEUS_SCRAPE_TOKEN:-}
     ports:
       - "8080:8080"
     healthcheck:
@@ -234,7 +238,7 @@ services:
       PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_DEFAULT_PASSWORD:?Set PGADMIN_DEFAULT_PASSWORD in .env}
       PGADMIN_CONFIG_MASTER_PASSWORD_REQUIRED: "False"
     ports:
-      - "5050:80"
+      - "127.0.0.1:5050:80"
     volumes:
       - pgadmin_data:/var/lib/pgadmin
       - ./backend/infrastructure/docker/pgadmin/servers.json:/pgadmin4/servers.json:ro
