@@ -11,8 +11,8 @@ interface UseScrollRevealOptions {
 }
 
 export function useScrollReveal<T extends HTMLElement = HTMLDivElement>({
-  threshold = 0.15,
-  rootMargin = "0px 0px -40px 0px",
+  threshold = 0.06,
+  rootMargin = "0px 0px -16px 0px",
 }: UseScrollRevealOptions = {}) {
   const ref = useRef<T | null>(null);
   const [isVisible, setIsVisible] = useState(false);
@@ -33,18 +33,46 @@ export function useScrollReveal<T extends HTMLElement = HTMLDivElement>({
       return () => cancelAnimationFrame(frame);
     }
 
+    const isInViewport = () => {
+      const rect = node.getBoundingClientRect();
+      return rect.top < window.innerHeight * 0.96 && rect.bottom > 0;
+    };
+
+    const reveal = () => setIsVisible(true);
+
+    const frame = requestAnimationFrame(() => {
+      if (isInViewport()) {
+        reveal();
+      }
+    });
+
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) {
-          setIsVisible(true);
+          reveal();
           observer.disconnect();
+          window.removeEventListener("scroll", onScroll);
         }
       },
       { threshold, rootMargin },
     );
 
+    const onScroll = () => {
+      if (isInViewport()) {
+        reveal();
+        observer.disconnect();
+        window.removeEventListener("scroll", onScroll);
+      }
+    };
+
     observer.observe(node);
-    return () => observer.disconnect();
+    window.addEventListener("scroll", onScroll, { passive: true });
+
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      window.removeEventListener("scroll", onScroll);
+    };
   }, [threshold, rootMargin]);
 
   return { ref, isVisible };
@@ -58,9 +86,9 @@ interface ScrollRevealProps {
 }
 
 const HIDDEN_CLASSES: Record<RevealVariant, string> = {
-  up: "opacity-0 translate-y-7",
-  left: "opacity-0 -translate-x-7",
-  right: "opacity-0 translate-x-7",
+  up: "opacity-0 translate-y-8",
+  left: "opacity-0 -translate-x-8",
+  right: "opacity-0 translate-x-8",
   scale: "opacity-0 translate-y-5 scale-[0.97]",
 };
 
