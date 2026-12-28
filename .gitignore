@@ -21,7 +21,8 @@ local-storage/
 # Environment files
 .env
 .env.*
-.env.example
+!.env.example
+monitoring/prometheus/scrape-token
 
 # Operating system
 .DS_Store
