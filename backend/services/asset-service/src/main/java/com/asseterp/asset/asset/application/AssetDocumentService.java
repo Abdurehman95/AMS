@@ -91,6 +91,18 @@ public class AssetDocumentService {
                     HttpStatus.BAD_REQUEST,
                     "Unsupported document content type: " + contentType);
         }
+        byte[] headerBytes;
+        try (var in = file.getInputStream()) {
+            headerBytes = in.readNBytes(16);
+        } catch (IOException ex) {
+            throw new IllegalStateException("Failed to inspect uploaded file", ex);
+        }
+        if (!matchesMagicBytes(contentType, headerBytes)) {
+            throw new BusinessRuleException(
+                    "DOCUMENT_CONTENT_MISMATCH",
+                    HttpStatus.BAD_REQUEST,
+                    "Uploaded file content does not match the declared content type.");
+        }
         if (documentType == null || documentType.isBlank() || documentType.trim().length() > 40) {
             throw new BusinessRuleException(
                     "INVALID_DOCUMENT_TYPE",
@@ -154,6 +166,33 @@ public class AssetDocumentService {
                 throw new ForbiddenOperationException("You do not have permission to access documents for this asset.");
             }
         }
+    }
+
+    private static boolean matchesMagicBytes(String contentType, byte[] header) {
+        if (header == null || header.length == 0) {
+            return false;
+        }
+        return switch (contentType) {
+            case "application/pdf" -> header.length >= 4
+                    && header[0] == '%' && header[1] == 'P' && header[2] == 'D' && header[3] == 'F';
+            case "image/png" -> header.length >= 8
+                    && (header[0] & 0xFF) == 0x89 && header[1] == 'P' && header[2] == 'N' && header[3] == 'G'
+                    && header[4] == 0x0D && header[5] == 0x0A && header[6] == 0x1A && header[7] == 0x0A;
+            case "image/jpeg" -> header.length >= 3
+                    && (header[0] & 0xFF) == 0xFF && (header[1] & 0xFF) == 0xD8 && (header[2] & 0xFF) == 0xFF;
+            case "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" -> header.length >= 4
+                    && header[0] == 'P' && header[1] == 'K' && (header[2] == 0x03 || header[2] == 0x05 || header[2] == 0x07);
+            case "text/plain" -> {
+                for (byte b : header) {
+                    if (b == 0x00) {
+                        yield false;
+                    }
+                }
+                yield true;
+            }
+            default -> false;
+        };
     }
 
     private static String sanitizeFileName(String originalName) {

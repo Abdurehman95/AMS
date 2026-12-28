@@ -157,6 +157,7 @@ public class AssetController {
         AssetDocumentService.LoadedDocument loaded = assetDocumentService.download(id, documentId, authentication);
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(loaded.metadata().getContentType()))
+                .header("X-Content-Type-Options", "nosniff")
                 .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
                         .filename(loaded.metadata().getFileName())
                         .build()
