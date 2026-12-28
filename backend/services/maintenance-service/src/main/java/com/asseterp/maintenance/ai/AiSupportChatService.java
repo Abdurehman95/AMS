@@ -43,8 +43,8 @@ public class AiSupportChatService {
         AssetEligibilityResponse asset = null;
         if (request.assetId() != null) {
             asset = assetServiceClient.checkMaintenanceEligibility(request.assetId());
-            if (asset != null && asset.currentCustodianSubjectId() != null
-                    && !actorSubjectId.equals(asset.currentCustodianSubjectId())) {
+            if (asset != null && (asset.currentCustodianSubjectId() == null
+                    || !actorSubjectId.equals(asset.currentCustodianSubjectId()))) {
                 throw new ForbiddenOperationException(
                         "ASSET_NOT_ASSIGNED_TO_CUSTODIAN",
                         "You can only request AI IT support for assets assigned to your custody.");
