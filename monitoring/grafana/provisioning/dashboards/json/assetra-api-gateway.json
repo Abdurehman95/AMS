@@ -1,0 +1,94 @@
+{
+  "uid": "assetra-api-gateway",
+  "title": "Assetra — API Gateway Monitoring",
+  "description": "Traffic, latency, HTTP status classes, and availability for Spring Cloud Gateway.",
+  "tags": ["assetra", "api-gateway"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "time": { "from": "now-1h", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Gateway Status",
+      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "assetra-prometheus" },
+      "targets": [{ "expr": "up{job=\"api-gateway\"}", "refId": "A" }],
+      "fieldConfig": { "defaults": { "mappings": [{ "type": "value", "options": { "0": { "text": "DOWN", "color": "red" }, "1": { "text": "UP", "color": "green" } } }] } }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Total Requests",
+      "gridPos": { "h": 4, "w": 6, "x": 6, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "assetra-prometheus" },
+      "targets": [{ "expr": "sum(http_server_requests_seconds_count{application=\"api-gateway\"}) or vector(0)", "refId": "A" }],
+      "fieldConfig": { "defaults": { "unit": "short" } }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "HTTP 4xx Count",
+      "gridPos": { "h": 4, "w": 6, "x": 12, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "assetra-prometheus" },
+      "targets": [{ "expr": "sum(http_server_requests_seconds_count{application=\"api-gateway\",status=~\"4..\"}) or vector(0)", "refId": "A" }],
+      "fieldConfig": { "defaults": { "unit": "short", "color": { "mode": "fixed", "fixedColor": "orange" } } }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "HTTP 5xx Count",
+      "gridPos": { "h": 4, "w": 6, "x": 18, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "assetra-prometheus" },
+      "targets": [{ "expr": "sum(http_server_requests_seconds_count{application=\"api-gateway\",status=~\"5..\"}) or vector(0)", "refId": "A" }],
+      "fieldConfig": { "defaults": { "unit": "short", "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "red", "value": 1 }] } } }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Request Rate (req/s)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 4 },
+      "datasource": { "type": "prometheus", "uid": "assetra-prometheus" },
+      "targets": [{ "expr": "sum(rate(http_server_requests_seconds_count{application=\"api-gateway\"}[5m]))", "legendFormat": "total req/s", "refId": "A" }],
+      "fieldConfig": { "defaults": { "unit": "reqps" } }
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Response Time (Avg & p95)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 4 },
+      "datasource": { "type": "prometheus", "uid": "assetra-prometheus" },
+      "targets": [
+        { "expr": "sum(rate(http_server_requests_seconds_sum{application=\"api-gateway\"}[5m])) / clamp_min(sum(rate(http_server_requests_seconds_count{application=\"api-gateway\"}[5m])), 1e-6)", "legendFormat": "avg", "refId": "A" },
+        { "expr": "histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{application=\"api-gateway\"}[5m])))", "legendFormat": "p95", "refId": "B" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "s" } }
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "4xx & 5xx Response Rate",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 12 },
+      "datasource": { "type": "prometheus", "uid": "assetra-prometheus" },
+      "targets": [
+        { "expr": "sum(rate(http_server_requests_seconds_count{application=\"api-gateway\",status=~\"4..\"}[5m])) or vector(0)", "legendFormat": "4xx/s", "refId": "A" },
+        { "expr": "sum(rate(http_server_requests_seconds_count{application=\"api-gateway\",status=~\"5..\"}[5m])) or vector(0)", "legendFormat": "5xx/s", "refId": "B" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "reqps" } }
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Gateway JVM Heap & CPU",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 12 },
+      "datasource": { "type": "prometheus", "uid": "assetra-prometheus" },
+      "targets": [
+        { "expr": "process_cpu_usage{application=\"api-gateway\"} * 100", "legendFormat": "CPU %", "refId": "A" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "percent", "min": 0, "max": 100 } }
+    }
+  ]
+}
+
