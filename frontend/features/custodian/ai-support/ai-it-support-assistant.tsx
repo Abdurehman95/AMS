@@ -232,7 +232,7 @@ export function AiItSupportAssistant() {
           size="lg"
           onClick={() => setMode("open")}
           aria-label={`Open ${ASSISTANT_NAME}`}
-          className="h-12 gap-2 rounded-[20px] bg-[#0756A5] px-4 text-white shadow-lg ring-2 ring-white/80 hover:bg-[#06488a]"
+          className="h-12 gap-2 rounded-[20px] bg-[#04264A] px-4 text-white shadow-lg ring-2 ring-white/80 hover:bg-[#06325F]"
         >
           <span className="relative flex size-6 items-center justify-center rounded-full bg-white/15">
             <Sparkles className="size-3.5 text-[#F58220]" aria-hidden="true" />
@@ -246,14 +246,14 @@ export function AiItSupportAssistant() {
   // Minimized pill bar
   if (mode === "minimized") {
     return (
-      <div className="fixed right-4 bottom-4 z-40 flex items-center gap-1 rounded-[20px] border border-[#0756A5]/30 bg-card p-1.5 pl-3 shadow-lg sm:right-6 sm:bottom-6">
+      <div className="fixed right-4 bottom-4 z-40 flex items-center gap-1 rounded-[20px] border border-[#04264A]/30 bg-card p-1.5 pl-3 shadow-lg sm:right-6 sm:bottom-6">
         <button
           type="button"
           onClick={() => setMode("open")}
           aria-label={`Restore ${ASSISTANT_NAME}`}
           className="flex items-center gap-2 pr-2 text-left text-xs font-semibold text-foreground hover:text-primary"
         >
-          <Bot className="size-4 text-[#0756A5]" aria-hidden="true" />
+          <Bot className="size-4 text-[#04264A]" aria-hidden="true" />
           <span>{ASSISTANT_NAME}</span>
           {hasUserMessages ? (
             <span className="rounded-full bg-[#F58220]/15 px-1.5 py-0.5 text-[10px] font-medium text-[#b85704]">
@@ -282,7 +282,7 @@ export function AiItSupportAssistant() {
       className="fixed inset-x-3 bottom-3 z-50 flex h-[min(39rem,calc(100dvh-1.5rem))] flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-2xl sm:inset-x-auto sm:right-6 sm:bottom-6 sm:w-[25rem] sm:max-w-[calc(100vw-2rem)]"
     >
       {/* Header */}
-      <header className="flex shrink-0 items-center justify-between gap-2 bg-[#0756A5] px-3.5 py-2.5 text-white">
+      <header className="flex shrink-0 items-center justify-between gap-2 bg-[#04264A] px-3.5 py-2.5 text-white">
         <div className="flex min-w-0 items-center gap-2.5">
           <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-white/15">
             <Bot className="size-4 text-white" aria-hidden="true" />
@@ -339,7 +339,7 @@ export function AiItSupportAssistant() {
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
             <Laptop
-              className="size-4 shrink-0 text-[#0756A5]"
+              className="size-4 shrink-0 text-[#04264A]"
               aria-hidden="true"
             />
             {assetsQuery.isLoading ? (
@@ -436,14 +436,14 @@ export function AiItSupportAssistant() {
                   }
                 >
                   {!isUser ? (
-                    <div className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-[#0756A5]/10 text-[#0756A5]">
+                    <div className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-[#04264A]/10 text-[#04264A]">
                       <Bot className="size-3.5" aria-hidden="true" />
                     </div>
                   ) : null}
                   <div
                     className={
                       isUser
-                        ? "max-w-[85%] rounded-2xl rounded-br-sm bg-[#0756A5] px-3 py-2 text-xs leading-relaxed text-white shadow-xs"
+                        ? "max-w-[85%] rounded-2xl rounded-br-sm bg-[#04264A] px-3 py-2 text-xs leading-relaxed text-white shadow-xs"
                         : "max-w-[88%] space-y-2 rounded-2xl rounded-tl-sm border border-border bg-muted/40 px-3 py-2 text-xs leading-relaxed text-foreground shadow-2xs"
                     }
                   >
@@ -535,7 +535,7 @@ export function AiItSupportAssistant() {
                       key={question}
                       type="button"
                       onClick={() => void sendMessage(question)}
-                      className="rounded-[20px] border border-[#0756A5]/25 bg-card px-2.5 py-1.5 text-left text-[11px] font-medium text-[#0756A5] transition-colors hover:border-[#0756A5] hover:bg-[#0756A5]/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="rounded-[20px] border border-[#04264A]/25 bg-card px-2.5 py-1.5 text-left text-[11px] font-medium text-[#04264A] transition-colors hover:border-[#04264A] hover:bg-[#04264A]/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       {question}
                     </button>
@@ -551,13 +551,13 @@ export function AiItSupportAssistant() {
                 role="status"
                 aria-label="Assistant is typing"
               >
-                <div className="flex size-6 shrink-0 items-center justify-center rounded-full bg-[#0756A5]/10 text-[#0756A5]">
+                <div className="flex size-6 shrink-0 items-center justify-center rounded-full bg-[#04264A]/10 text-[#04264A]">
                   <Bot className="size-3.5" aria-hidden="true" />
                 </div>
                 <div className="flex items-center gap-1 rounded-2xl border bg-muted/40 px-3 py-2">
-                  <span className="size-1.5 animate-bounce rounded-full bg-[#0756A5] [animation-delay:-0.3s]" />
-                  <span className="size-1.5 animate-bounce rounded-full bg-[#0756A5] [animation-delay:-0.15s]" />
-                  <span className="size-1.5 animate-bounce rounded-full bg-[#0756A5]" />
+                  <span className="size-1.5 animate-bounce rounded-full bg-[#04264A] [animation-delay:-0.3s]" />
+                  <span className="size-1.5 animate-bounce rounded-full bg-[#04264A] [animation-delay:-0.15s]" />
+                  <span className="size-1.5 animate-bounce rounded-full bg-[#04264A]" />
                   <span className="ml-1.5 text-[11px]">Consulting AI…</span>
                 </div>
               </div>

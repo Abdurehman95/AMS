@@ -627,7 +627,7 @@ export function CustodianRequestsWorkspace({
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
-                <CheckCircle2 className="size-4 text-[#0756A5]" aria-hidden="true" />
+                <CheckCircle2 className="size-4 text-[#04264A]" aria-hidden="true" />
                 <span>Repaired Equipment Ready for Collection</span>
               </CardTitle>
             </CardHeader>
@@ -644,7 +644,7 @@ export function CustodianRequestsWorkspace({
                   >
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div>
-                        <p className="font-mono text-sm font-semibold text-[#0756A5]">
+                        <p className="font-mono text-sm font-semibold text-[#04264A]">
                           {req.requestReference} · {req.assetTagSnapshot}
                         </p>
                         <p className="text-muted-foreground">
@@ -663,8 +663,8 @@ export function CustodianRequestsWorkspace({
                         ) : null}
                       </div>
                     </div>
-                    <div className="rounded-lg border border-[#0756A5]/30 bg-white p-3">
-                      <p className="flex items-center gap-1.5 font-semibold text-[#0756A5]">
+                    <div className="rounded-lg border border-[#04264A]/30 bg-white p-3">
+                      <p className="flex items-center gap-1.5 font-semibold text-[#04264A]">
                         <MapPin className="size-3.5" aria-hidden="true" />
                         <span>Collection Location</span>
                       </p>
@@ -891,7 +891,7 @@ export function CustodianRequestsWorkspace({
                     Reported: {formatTimestamp(selectedRequest.requestDate)}
                   </p>
                   {selectedRequest.collectionLocationName ? (
-                    <p className="mt-1 font-medium text-[#0756A5]">
+                    <p className="mt-1 font-medium text-[#04264A]">
                       Collection Location: {selectedRequest.collectionLocationName}
                       {selectedRequest.collectionLocationCode
                         ? ` (${selectedRequest.collectionLocationCode})`
