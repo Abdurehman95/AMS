@@ -1,21 +1,21 @@
 import { LandingAbout } from "@/components/landing/landing-about";
-import { LandingCapabilitiesStrip } from "@/components/landing/landing-capabilities-strip";
 import { LandingCta } from "@/components/landing/landing-cta";
 import { LandingFeatures } from "@/components/landing/landing-features";
 import { LandingHero } from "@/components/landing/landing-hero";
+import { LandingHowItWorks } from "@/components/landing/landing-how-it-works";
 import { LandingLifecycle } from "@/components/landing/landing-lifecycle";
-import { LandingSecurity } from "@/components/landing/landing-security";
+import { LandingStatistics } from "@/components/landing/landing-statistics";
 import { PublicPageShell } from "@/components/landing/public-page-shell";
 
 export function ItamLandingPage() {
   return (
     <PublicPageShell>
       <LandingHero />
-      <LandingCapabilitiesStrip />
+      <LandingStatistics />
       <LandingFeatures />
+      <LandingHowItWorks />
       <LandingLifecycle />
       <LandingAbout />
-      <LandingSecurity />
       <LandingCta />
     </PublicPageShell>
   );

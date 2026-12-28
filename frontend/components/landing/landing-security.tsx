@@ -1,23 +1,23 @@
 import { FileCheck2, KeyRound, Lock, ShieldCheck } from "lucide-react";
-import { LandingSignInButton } from "@/components/landing/landing-sign-in-button";
+import { ScrollReveal } from "@/components/landing/scroll-reveal";
 
 const SECURITY_PILLARS = [
   {
-    title: "Role-Based Access Control (RBAC)",
+    title: "Role-Based Access Control",
     description:
-      "Users access strictly the operational workspaces and workflow actions authorized for their organizational role.",
+      "Users receive access according to their assigned responsibilities and permissions.",
     icon: ShieldCheck,
   },
   {
-    title: "Enterprise Single Sign-On",
+    title: "Enterprise Authentication",
     description:
-      "Centralized authentication integrated with enterprise identity services enforces verified access before entering any workspace.",
+      "Application access is controlled through the platform's existing Keycloak-based authentication architecture.",
     icon: KeyRound,
   },
   {
     title: "Operational Auditability",
     description:
-      "Key asset events, custody confirmations, renewals, and modifications are recorded to support internal audit trails.",
+      "Accountability is supported by recorded business operations and relevant historical records.",
     icon: FileCheck2,
   },
 ] as const;
@@ -25,62 +25,59 @@ const SECURITY_PILLARS = [
 export function LandingSecurity() {
   return (
     <section
+      id="security"
       aria-labelledby="security-heading"
-      className="border-t border-[#DCE2EA] bg-[#F3F5F8] py-14 sm:py-20 lg:py-24"
+      className="border-t border-[#E3E8EF] bg-[#F3F5F8] py-16 sm:py-20 lg:py-24"
     >
-      <div className="mx-auto max-w-[1280px] px-4 sm:px-8 lg:px-12">
-        <div className="rounded-[18px] border border-[#DCE2EA] bg-white p-6 shadow-xs sm:p-10 lg:p-12">
-          <div className="flex flex-col justify-between gap-6 border-b border-[#DCE2EA] pb-8 lg:flex-row lg:items-end">
-            <div className="max-w-2xl space-y-3">
-              <p className="inline-flex items-center gap-2 text-xs font-semibold tracking-wider text-[#0756A5] uppercase">
-                <Lock className="size-3.5 text-[#F58220]" aria-hidden="true" />
-                <span>Security and Authorized Access</span>
-              </p>
-              <h2
-                id="security-heading"
-                className="text-[28px] leading-tight font-bold tracking-tight text-[#252B35] sm:text-[36px]"
-              >
-                Controlled Access Across Every Workspace
-              </h2>
-              <p className="text-base leading-relaxed text-[#525C6B]">
-                Protected application routes, role-scoped operations, and
-                accountability controls ensure IT hardware and software records
-                remain restricted to authorized personnel.
-              </p>
-            </div>
+      <div className="mx-auto max-w-[1200px] px-5 sm:px-6 lg:px-8">
+        <ScrollReveal className="mx-auto max-w-2xl space-y-3 text-center">
+          <h2
+            id="security-heading"
+            className="text-[28px] leading-tight font-bold tracking-[-0.025em] text-[#252B35] sm:text-[36px]"
+          >
+            Controlled Access. Responsible Operations.
+          </h2>
+          <p className="text-[15.5px] leading-relaxed text-[#4E5867]">
+            Assetra uses role-based access and controlled operational workflows
+            to support secure and accountable asset management.
+          </p>
+        </ScrollReveal>
 
-            <div className="shrink-0">
-              <LandingSignInButton
-                label="Access Your Workspace"
-                className="px-6 py-3 text-[15px]"
-              />
-            </div>
-          </div>
-
-          <div className="mt-8 grid gap-6 md:grid-cols-3">
-            {SECURITY_PILLARS.map((pillar) => {
-              const Icon = pillar.icon;
-              return (
-                <div
-                  key={pillar.title}
-                  className="rounded-xl border border-[#DCE2EA] bg-[#F3F5F8]/55 p-5"
-                >
-                  <span className="flex size-10 items-center justify-center rounded-lg bg-[#0756A5]/10 text-[#0756A5]">
+        <div className="mt-12 grid gap-6 md:grid-cols-3">
+          {SECURITY_PILLARS.map((pillar, index) => {
+            const Icon = pillar.icon;
+            return (
+              <ScrollReveal key={pillar.title} delayMs={index * 90}>
+                <div className="h-full rounded-2xl border border-[#DCE2EA] bg-white p-6 shadow-[0_6px_18px_-14px_rgba(37,43,53,0.12)]">
+                  <span className="flex size-12 items-center justify-center rounded-[14px] bg-[#EEF5FC] text-[#0756A5] ring-1 ring-inset ring-[#DCE9F7]">
                     <Icon className="size-5" aria-hidden="true" />
                   </span>
-                  <h3 className="mt-4 text-lg font-semibold text-[#252B35]">
+                  <h3 className="mt-5 text-[18px] font-semibold text-[#252B35]">
                     {pillar.title}
                   </h3>
-                  <p className="mt-2 text-sm leading-relaxed text-[#525C6B]">
+                  <p className="mt-2 text-[14px] leading-relaxed text-[#4E5867]">
                     {pillar.description}
                   </p>
                 </div>
-              );
-            })}
-          </div>
+              </ScrollReveal>
+            );
+          })}
         </div>
+
+        <ScrollReveal delayMs={150}>
+          <div className="mt-8 flex items-start gap-3.5 rounded-2xl border border-[#D4E2F2] bg-[#EEF5FC]/70 p-4 sm:items-center sm:px-6 sm:py-4">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-white text-[#0756A5] ring-1 ring-[#DCE9F7]">
+              <Lock className="size-4" aria-hidden="true" />
+            </span>
+            <p className="text-[13px] leading-relaxed text-[#334155]">
+              Access control is enforced in the application itself — every
+              user&apos;s view and actions are scoped to the responsibilities
+              assigned to them. No certification, compliance standard, or automated
+              threat detection is implied.
+            </p>
+          </div>
+        </ScrollReveal>
       </div>
     </section>
   );
 }
-

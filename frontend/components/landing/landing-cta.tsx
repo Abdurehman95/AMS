@@ -1,40 +1,52 @@
+import Link from "next/link";
 import { LandingSignInButton } from "@/components/landing/landing-sign-in-button";
+import { ScrollReveal } from "@/components/landing/scroll-reveal";
 
 export function LandingCta() {
   return (
-    <section
-      aria-labelledby="final-cta-heading"
-      className="bg-[#0756A5] py-14 text-white sm:py-20"
-    >
-      <div className="mx-auto flex max-w-[1280px] flex-col items-center px-4 text-center sm:px-8 lg:px-12">
-        <span
-          aria-hidden="true"
-          className="mb-4 h-1 w-12 rounded-full bg-[#F58220]"
-        />
-        <h2
-          id="final-cta-heading"
-          className="max-w-2xl text-[28px] leading-tight font-bold tracking-tight sm:text-[36px] lg:text-[42px]"
-        >
-          Ready to Manage Your IT Resources?
-        </h2>
-        <p className="mt-4 max-w-xl text-base leading-relaxed text-white/90 sm:text-lg">
-          Sign in to access your authorized workspace and manage your
-          organization&apos;s IT assets.
-        </p>
+    <section aria-labelledby="final-cta-heading" className="bg-white py-16 sm:py-20">
+      <div className="mx-auto max-w-[1200px] px-5 sm:px-6 lg:px-8">
+        <ScrollReveal variant="scale">
+          <div className="relative overflow-hidden rounded-[28px] bg-gradient-to-br from-[#04213F] via-[#06325F] to-[#04264A] px-6 py-14 text-center text-white shadow-[0_24px_60px_-24px_rgba(4,38,74,0.55)] sm:px-12 sm:py-16">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-20 right-10 h-64 w-64 rounded-full bg-[#F58220]/15 blur-3xl"
+            />
+            <div className="relative mx-auto flex max-w-2xl flex-col items-center">
+              <h2
+                id="final-cta-heading"
+                className="text-[28px] leading-tight font-bold tracking-[-0.025em] sm:text-[38px] lg:text-[42px]"
+              >
+                Bring Your IT Asset Operations Together.
+              </h2>
 
-        <div className="mt-7">
-          <LandingSignInButton
-            label="Sign In to Assetra"
-            variant="inverted"
-            className="px-7 py-3 text-[15px]"
-          />
-        </div>
+              <p className="mt-4 max-w-xl text-[15.5px] leading-relaxed text-white/85 sm:text-[17px]">
+                Gain better visibility into your organization&apos;s hardware,
+                software licenses, assignments, and maintenance operations with
+                Assetra.
+              </p>
 
-        <p className="mt-4 text-xs font-medium text-white/80">
-          Access is restricted to authorized personnel.
-        </p>
+              <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
+                <LandingSignInButton
+                  label="Login to Assetra"
+                  variant="inverted"
+                  className="rounded-full px-7 py-3 text-[15px]"
+                />
+                <Link
+                  href="/features"
+                  className="inline-flex items-center justify-center rounded-full border border-white/30 bg-white/10 px-6 py-3 text-[15px] font-semibold text-white backdrop-blur-sm transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                >
+                  Explore Capabilities
+                </Link>
+              </div>
+
+              <p className="mt-5 text-xs font-medium text-white/75">
+                Access is provisioned by your organization&apos;s administrator
+              </p>
+            </div>
+          </div>
+        </ScrollReveal>
       </div>
     </section>
   );
 }
-
