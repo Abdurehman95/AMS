@@ -47,6 +47,35 @@ export function createNextAuthConfig(): NextAuthConfig {
     secret: env.authSecret,
     trustHost: true,
     useSecureCookies: cookieCfg.useSecureCookies,
+    cookies: {
+      sessionToken: {
+        name: cookieCfg.sessionTokenName,
+        options: {
+          httpOnly: true,
+          sameSite: "lax",
+          path: "/",
+          secure: cookieCfg.useSecureCookies,
+        },
+      },
+      callbackUrl: {
+        name: cookieCfg.callbackUrlName,
+        options: {
+          httpOnly: true,
+          sameSite: "lax",
+          path: "/",
+          secure: cookieCfg.useSecureCookies,
+        },
+      },
+      csrfToken: {
+        name: cookieCfg.csrfTokenName,
+        options: {
+          httpOnly: true,
+          sameSite: "lax",
+          path: "/",
+          secure: cookieCfg.useSecureCookies,
+        },
+      },
+    },
     session: {
       strategy: "jwt",
       maxAge: SESSION_MAX_AGE_SECONDS,
