@@ -5,10 +5,22 @@ on:
     branches:
       - main
       - develop
+    paths:
+      - "backend/**"
+      - "docker-compose.yml"
+      - ".github/workflows/backend-ci.yml"
   pull_request:
     branches:
       - main
       - develop
+    paths:
+      - "backend/**"
+      - "docker-compose.yml"
+      - ".github/workflows/backend-ci.yml"
+
+concurrency:
+  group: backend-ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build-and-verify:
@@ -31,9 +43,17 @@ jobs:
         working-directory: backend
         run: chmod +x mvnw
 
-      - name: Run full Maven verification (compile, unit & Testcontainers tests)
+      - name: Run full Maven verification (unit, API, authz & Testcontainers tests)
         working-directory: backend
         run: ./mvnw -B clean verify
+
+      - name: Upload Surefire test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-test-reports
+          path: backend/**/target/surefire-reports/**
+          if-no-files-found: ignore
 
       - name: Validate Docker Compose configuration
         env:
@@ -44,4 +64,5 @@ jobs:
           KEYCLOAK_DB_PASSWORD: ci_placeholder
           KEYCLOAK_ADMIN_PASSWORD: ci_placeholder
           PGADMIN_DEFAULT_PASSWORD: ci_placeholder
+          INTERNAL_AUDIT_TOKEN: ci_placeholder
         run: docker compose config -q
