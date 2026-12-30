@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
 import { Geist, Geist_Mono } from "next/font/google";
 import { AppProviders } from "@/shared/providers/AppProviders";
 import "./globals.css";
@@ -19,7 +20,9 @@ export const metadata: Metadata = {
     "Enterprise IT Asset Management System for IT hardware assets and software license lifecycle management.",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default function RootLayout({
+  children,
+}: Readonly<{ children: ReactNode }>) {
   return (
     <html
       lang="en"
