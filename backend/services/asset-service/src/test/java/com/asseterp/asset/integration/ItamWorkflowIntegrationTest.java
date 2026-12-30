@@ -846,12 +846,38 @@ class ItamWorkflowIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.content[0].complianceStatus").value("REVIEW_REQUIRED"));
 
-        Number assignBId = JsonPath.read(mockMvc.perform(post("/api/v1/assignments")
+        // Default assignment policy blocks assigning a second laptop without an approved exception
+        mockMvc.perform(post("/api/v1/assignments")
                         .with(jwtFor("officer-c", "ASSET_OFFICER"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"assetId":%d,"departmentId":%d,"custodianSubjectId":"cust-comp-1"}
                                 """.formatted(assetB.longValue(), deptId.longValue())))
+                .andExpect(status().isConflict());
+
+        Number excId = JsonPath.read(mockMvc.perform(post("/api/v1/assignments/exceptions")
+                        .with(jwtFor("officer-c", "ASSET_OFFICER"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"custodianSubjectId":"cust-comp-1","departmentId":%d,"assetCategoryId":%d,"assetId":%d,"reason":"Temporary dual laptop compliance verification"}
+                                """.formatted(deptId.longValue(), hwCatId.longValue(), assetB.longValue())))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString(), "$.data.id");
+
+        mockMvc.perform(post("/api/v1/assignments/exceptions/" + excId + "/decision")
+                        .with(jwtFor("mgr-c", "AUTHORIZED_MANAGER"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"approved":true,"notes":"Approved for compliance verification"}
+                                """))
+                .andExpect(status().isOk());
+
+        Number assignBId = JsonPath.read(mockMvc.perform(post("/api/v1/assignments")
+                        .with(jwtFor("officer-c", "ASSET_OFFICER"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"assetId":%d,"departmentId":%d,"custodianSubjectId":"cust-comp-1","exceptionRequestId":%d}
+                                """.formatted(assetB.longValue(), deptId.longValue(), excId.longValue())))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString(), "$.data.id");
 
