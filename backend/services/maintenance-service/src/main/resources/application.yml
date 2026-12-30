@@ -76,6 +76,12 @@ asseterp:
   integration:
     asset-service-url: ${ASSET_SERVICE_URL:http://localhost:8081}
     reporting-service-url: ${REPORTING_SERVICE_URL:http://localhost:8083}
+  audit:
+    internal-token: ${INTERNAL_AUDIT_TOKEN:}
+    outbox:
+      poll-ms: ${AUDIT_OUTBOX_POLL_MS:5000}
+      initial-delay-ms: ${AUDIT_OUTBOX_INITIAL_DELAY_MS:5000}
+      max-attempts: ${AUDIT_OUTBOX_MAX_ATTEMPTS:10}
   ai:
     openrouter:
       api-key: ${OPENROUTER_API_KEY:}
