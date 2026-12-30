@@ -738,12 +738,13 @@ public class MaintenanceWorkflowService {
                     "APPROVAL_ALREADY_DECIDED",
                     "This maintenance approval decision has already been finalized.");
         }
-        if (managerSubjectId.equals(approval.getRequestedBySubjectId())) {
+        MaintenanceRequest req = approval.getMaintenanceRequest();
+        if (managerSubjectId.equals(approval.getRequestedBySubjectId())
+                || managerSubjectId.equals(req.getRequestedBySubjectId())) {
             throw new ForbiddenOperationException(
                     "SELF_APPROVAL_FORBIDDEN",
                     "Requester cannot decide their own maintenance approval submission.");
         }
-        MaintenanceRequest req = approval.getMaintenanceRequest();
         if (req.getStatus() != MaintenanceStatus.PENDING_APPROVAL) {
             throw new ResourceConflictException(
                     "REQUEST_NOT_PENDING_APPROVAL",
@@ -918,13 +919,25 @@ public class MaintenanceWorkflowService {
         String reason = remarks != null && !remarks.isBlank()
                 ? remarks.trim()
                 : "Repaired equipment receipt confirmed by custodian";
-        // Asset Service automatically resolves target to ASSIGNED if active/pending assignment exists, else AVAILABLE
-        assetServiceClient.transitionAssetStatus(
-                saved.getAssetId(),
-                "ASSIGNED",
-                saved.getResultingAssetCondition(),
-                reason,
-                saved.getRequestReference());
+        // Enqueue durable domain outbox event atomically with maintenance CLOSED confirmation.
+        // asset-service processes it idempotently via processed_events so temporary outages never lose sync
+        // and duplicate deliveries never repeat the status transition or condition history entry.
+        java.util.Map<String, Object> syncPayload = new java.util.LinkedHashMap<>();
+        syncPayload.put("assetId", saved.getAssetId());
+        syncPayload.put("targetStatus", "ASSIGNED");
+        if (saved.getResultingAssetCondition() != null) {
+            syncPayload.put("newCondition", saved.getResultingAssetCondition());
+        }
+        syncPayload.put("reason", reason);
+        syncPayload.put("sourceReference", saved.getRequestReference());
+        syncPayload.put("actorSubjectId", actor);
+        auditPublisher.publishDomainEvent(
+                "asset-service",
+                "MAINTENANCE_REQUEST",
+                saved.getId(),
+                saved.getRequestReference(),
+                "MAINTENANCE_ASSET_STATUS_SYNC",
+                syncPayload);
 
         logActivity("CONFIRM_COLLECTION_RECEIPT", actor, saved,
                 "Custodian confirmed receipt of repaired " + saved.getAssetTagSnapshot()
