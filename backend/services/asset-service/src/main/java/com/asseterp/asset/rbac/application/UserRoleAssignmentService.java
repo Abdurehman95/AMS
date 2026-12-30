@@ -1,6 +1,7 @@
 package com.asseterp.asset.rbac.application;
 
 import com.asseterp.asset.audit.AuditPublisher;
+import com.asseterp.common.audit.AuditResult;
 import com.asseterp.asset.rbac.api.dto.AssignUserRolesRequest;
 import com.asseterp.asset.rbac.api.dto.EffectiveAccessResponse;
 import com.asseterp.asset.rbac.api.dto.UserRoleAssignmentResponse;
@@ -136,10 +137,22 @@ public class UserRoleAssignmentService {
         }
         assignmentRepository.flush();
 
-        List<String> roleNames = targetRoles.stream().map(Role::getName).toList();
-        auditPublisher.publish("USER_ROLE_ASSIGNMENT", cleanUserId, "ASSIGN_USER_ROLES", Map.of(
-                "keycloakUserId", cleanUserId,
-                "roles", String.join(",", roleNames)));
+        List<String> previousRoleNames = existing.stream()
+                .map(a -> a.getRole().getName())
+                .sorted()
+                .toList();
+        List<String> roleNames = targetRoles.stream().map(Role::getName).sorted().toList();
+        auditPublisher.publishChange(
+                "USER_ROLE_ASSIGNMENT",
+                cleanUserId,
+                cleanUsername != null ? cleanUsername : cleanUserId,
+                "USER_ROLE_UPDATED",
+                null,
+                AuditResult.SUCCESS,
+                "User role assignments updated",
+                Map.of("roles", previousRoleNames),
+                Map.of("roles", roleNames),
+                Map.of("keycloakUserId", cleanUserId));
 
         List<ActorCategory> actors = targetRoles.stream()
                 .map(Role::getActorCategory)

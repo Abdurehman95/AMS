@@ -3,6 +3,7 @@ package com.asseterp.asset.config;
 import com.asseterp.asset.rbac.api.dto.EffectiveAccessResponse;
 import com.asseterp.asset.rbac.application.AuthorizationService;
 import com.asseterp.asset.rbac.application.DynamicPermissionEvaluator;
+import com.asseterp.common.audit.InternalAuditAuth;
 import com.asseterp.common.logging.CorrelationIdFilter;
 import com.asseterp.common.persistence.KeycloakAuditorAware;
 import com.asseterp.common.security.AssetraJwtValidators;
@@ -67,6 +68,41 @@ public class SecurityConfig {
 
     @Bean
     @Order(2)
+    SecurityFilterChain internalEventsSecurityFilterChain(
+            HttpSecurity http,
+            @Value("${asseterp.audit.internal-token:}") String internalToken) throws Exception {
+        RestAuthenticationEntryPoint authEntryPoint = new RestAuthenticationEntryPoint();
+        RestAccessDeniedHandler accessDeniedHandler = new RestAccessDeniedHandler();
+
+        return http
+                .securityMatcher("/internal/v1/events/**")
+                .csrf(AbstractHttpConfigurer::disable)
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(auth -> auth
+                        .anyRequest().access((authenticationSupplier, context) -> {
+                            String provided = context.getRequest().getHeader(InternalAuditAuth.HEADER_NAME);
+                            if (InternalAuditAuth.matchesToken(provided, internalToken)) {
+                                return new AuthorizationDecision(true);
+                            }
+                            var authObj = authenticationSupplier.get();
+                            boolean isInternalService = authObj != null
+                                    && authObj.isAuthenticated()
+                                    && authObj.getAuthorities().stream()
+                                            .anyMatch(ga -> "ROLE_INTERNAL_SERVICE".equals(ga.getAuthority()));
+                            return new AuthorizationDecision(isInternalService);
+                        }))
+                .oauth2ResourceServer(oauth -> oauth
+                        .jwt(jwt -> jwt.jwtAuthenticationConverter(new KeycloakRealmRoleConverter()))
+                        .authenticationEntryPoint(authEntryPoint))
+                .exceptionHandling(ex -> ex
+                        .authenticationEntryPoint(authEntryPoint)
+                        .accessDeniedHandler(accessDeniedHandler))
+                .addFilterAfter(new CorrelationIdFilter(), BearerTokenAuthenticationFilter.class)
+                .build();
+    }
+
+    @Bean
+    @Order(3)
     SecurityFilterChain securityFilterChain(
             HttpSecurity http,
             ObjectProvider<DynamicPermissionEvaluator> dynamicEvaluatorProvider,
