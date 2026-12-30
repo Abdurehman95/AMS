@@ -239,7 +239,7 @@ export function CustodianReceiptsWorkspace() {
       header: "Asset",
       cell: (row) => (
         <div>
-          <p className="font-mono text-xs font-semibold">{row.assetTag}</p>
+          <p className="text-xs font-medium tabular-nums">{row.assetTag}</p>
           <p className="text-xs text-muted-foreground">{row.assetName}</p>
         </div>
       ),
@@ -304,7 +304,7 @@ export function CustodianReceiptsWorkspace() {
       header: "Transfer",
       cell: (row) => (
         <div>
-          <p className="font-mono text-xs font-semibold">
+          <p className="text-xs font-medium tabular-nums">
             {row.transferReference} · {row.assetTag}
           </p>
           <p className="text-xs text-muted-foreground">
@@ -453,7 +453,7 @@ export function CustodianReceiptsWorkspace() {
           {lookedUpTransfer ? (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3 text-xs">
               <div>
-                <p className="font-mono font-semibold">
+                <p className="font-medium tabular-nums">
                   Transfer {lookedUpTransfer.transferReference} · {lookedUpTransfer.assetTag}
                 </p>
                 <p className="text-muted-foreground">
@@ -564,7 +564,7 @@ export function CustodianReceiptsWorkspace() {
           </DialogHeader>
           <div className="space-y-4 text-xs">
             <div className="rounded-lg border p-3">
-              <p className="font-mono font-semibold">{confirmTarget?.assetTag}</p>
+              <p className="font-medium tabular-nums">{confirmTarget?.assetTag}</p>
               <p className="text-muted-foreground">
                 From {confirmTarget?.fromDepartmentCode} to {confirmTarget?.toDepartmentCode}
                 {confirmTarget?.previousLocationSnapshot

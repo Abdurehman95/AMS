@@ -430,7 +430,7 @@ export function CustodianRequestsWorkspace({
       header: "Reference",
       cell: (row) => (
         <div>
-          <p className="font-mono text-xs font-semibold">
+          <p className="text-xs font-medium tabular-nums">
             {row.requestReference}
           </p>
           <p className="text-xs text-muted-foreground">{row.assetTagSnapshot}</p>
@@ -496,7 +496,7 @@ export function CustodianRequestsWorkspace({
       header: "Asset & Route",
       cell: (row) => (
         <div>
-          <p className="font-mono text-xs font-semibold">
+          <p className="text-xs font-medium tabular-nums">
             #{row.id} · {row.assetTag}
           </p>
           <p className="text-xs text-muted-foreground">
@@ -644,7 +644,7 @@ export function CustodianRequestsWorkspace({
                   >
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div>
-                        <p className="font-mono text-sm font-semibold text-[#04264A]">
+                        <p className="text-sm font-medium text-[#04264A] tabular-nums">
                           {req.requestReference} · {req.assetTagSnapshot}
                         </p>
                         <p className="text-muted-foreground">

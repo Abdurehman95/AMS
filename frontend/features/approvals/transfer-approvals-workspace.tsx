@@ -113,7 +113,7 @@ export function TransferApprovalsWorkspace() {
       header: "Transfer & Asset",
       cell: (row) => (
         <div>
-          <p className="font-mono text-xs font-semibold">
+          <p className="text-xs font-medium tabular-nums">
             {row.transferReference} · {row.assetTag}
           </p>
           <p className="text-xs text-muted-foreground">
@@ -210,7 +210,7 @@ export function TransferApprovalsWorkspace() {
       key: "asset",
       header: "Transfer",
       cell: (row) => (
-        <span className="font-mono text-xs font-semibold">
+        <span className="text-xs font-medium tabular-nums">
           {row.transferReference} · {row.assetTag} ({row.fromDepartmentCode} → {row.toDepartmentCode})
         </span>
       ),

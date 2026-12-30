@@ -145,8 +145,10 @@ export function CustodianSoftwareWorkspace() {
       header: "Software License",
       cell: (r) => (
         <div>
-          <p className="font-mono text-xs font-semibold">{r.licenseCode}</p>
-          <p className="text-xs">{r.productName}</p>
+          <p className="text-[13px] font-medium tabular-nums text-foreground">
+            {r.licenseCode}
+          </p>
+          <p className="text-xs text-muted-foreground">{r.productName}</p>
         </div>
       ),
     },
@@ -178,9 +180,12 @@ export function CustodianSoftwareWorkspace() {
       key: "asset",
       header: "Assigned Hardware",
       cell: (r) => (
-        <span className="font-mono text-xs font-semibold">
-          {r.assetTag} — {r.assetName}
-        </span>
+        <div className="min-w-0">
+          <p className="text-[13px] font-medium tabular-nums text-foreground">
+            {r.assetTag}
+          </p>
+          <p className="truncate text-xs text-muted-foreground">{r.assetName}</p>
+        </div>
       ),
     },
     {
@@ -221,7 +226,9 @@ export function CustodianSoftwareWorkspace() {
       header: "Asset",
       cell: (r) => (
         <div>
-          <p className="font-mono text-xs font-semibold">{r.assetTag}</p>
+          <p className="text-[13px] font-medium tabular-nums text-foreground">
+            {r.assetTag}
+          </p>
           <p className="text-xs text-muted-foreground">{r.assetName}</p>
         </div>
       ),

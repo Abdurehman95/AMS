@@ -129,7 +129,7 @@ export function AssetRegisterTable({
       header: "Asset Tag",
       cell: (row) => (
         <div>
-          <p className="font-mono text-xs font-semibold">{row.assetTag}</p>
+          <p className="text-xs font-medium tabular-nums">{row.assetTag}</p>
           <p className="text-[11px] text-muted-foreground">{row.categoryCode}</p>
         </div>
       ),

@@ -164,7 +164,7 @@ export function MaintenanceApprovalsWorkspace() {
       header: "Asset & Ticket",
       cell: (row) => (
         <div className="space-y-0.5 text-xs">
-          <p className="font-mono font-semibold text-[#04264A]">
+          <p className="font-medium text-[#04264A] tabular-nums">
             {row.requestReference ?? `Request #${row.maintenanceRequestId}`}
             {row.assetTagSnapshot ? ` · ${row.assetTagSnapshot}` : ""}
           </p>
@@ -381,7 +381,7 @@ export function MaintenanceApprovalsWorkspace() {
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <div className="rounded-lg border p-3">
                 <p className="text-muted-foreground">Asset</p>
-                <p className="mt-1 font-mono font-semibold">
+                <p className="mt-1 font-medium tabular-nums">
                   {selectedApproval.assetTagSnapshot ?? reqDetailQuery.data?.assetTagSnapshot ?? "—"}
                 </p>
               </div>
@@ -399,7 +399,7 @@ export function MaintenanceApprovalsWorkspace() {
               </div>
               <div className="rounded-lg border p-3">
                 <p className="text-muted-foreground">Recorded Material / Labor Cost</p>
-                <p className="mt-1 font-mono font-semibold">
+                <p className="mt-1 font-medium tabular-nums">
                   {(
                     (selectedApproval.totalMaterialCost ??
                       reqDetailQuery.data?.totalMaterialCost ??

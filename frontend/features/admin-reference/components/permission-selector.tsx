@@ -261,7 +261,7 @@ export function PermissionSelector({
                       />
                       <div className="min-w-0 flex-1 space-y-1">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="font-mono text-[11px] font-semibold text-foreground">
+                          <span className="text-[11px] font-medium text-foreground tabular-nums">
                             {perm.code}
                           </span>
                           <PermissionActionBadge actionType={perm.actionType} />

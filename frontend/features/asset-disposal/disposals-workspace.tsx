@@ -244,7 +244,7 @@ export function DisposalsWorkspace() {
       header: "Asset & Request",
       cell: (row) => (
         <div>
-          <p className="font-mono text-xs font-semibold">
+          <p className="text-xs font-medium tabular-nums">
             {row.disposalReference} · {row.assetTag}
           </p>
           <p className="text-xs text-muted-foreground">{row.assetName}</p>

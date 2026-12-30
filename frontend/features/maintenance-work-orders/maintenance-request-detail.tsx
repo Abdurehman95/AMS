@@ -621,19 +621,19 @@ export function MaintenanceRequestDetail({ requestId }: { requestId: number }) {
         <CardContent className="grid gap-3 pt-4 text-xs sm:grid-cols-2 lg:grid-cols-4">
           <div className="rounded-lg border p-3">
             <p className="text-muted-foreground">Asset Reference</p>
-            <p className="mt-1 font-mono font-semibold">
+            <p className="mt-1 font-medium tabular-nums">
               {req.assetTagSnapshot} (#{req.assetId})
             </p>
           </div>
           <div className="rounded-lg border p-3">
             <p className="text-muted-foreground">Assigned Internal Technician</p>
-            <p className="mt-1 break-all font-mono font-semibold">
+            <p className="mt-1 break-all font-medium tabular-nums">
               {req.assignedTechnicianSubjectId ?? "Unassigned"}
             </p>
           </div>
           <div className="rounded-lg border p-3">
             <p className="text-muted-foreground">Total Material Cost</p>
-            <p className="mt-1 font-mono font-semibold">
+            <p className="mt-1 font-medium tabular-nums">
               {req.totalMaterialCost !== null
                 ? req.totalMaterialCost.toLocaleString()
                 : "0"}
@@ -641,7 +641,7 @@ export function MaintenanceRequestDetail({ requestId }: { requestId: number }) {
           </div>
           <div className="rounded-lg border p-3">
             <p className="text-muted-foreground">Work Records Logged</p>
-            <p className="mt-1 font-mono font-semibold">{workCount}</p>
+            <p className="mt-1 font-medium tabular-nums">{workCount}</p>
           </div>
           {req.collectionLocationName ? (
             <div className="rounded-lg border border-[#04264A]/30 bg-[#04264A]/5 p-3 sm:col-span-2 lg:col-span-4">
@@ -1016,7 +1016,7 @@ export function MaintenanceRequestDetail({ requestId }: { requestId: number }) {
                   className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3"
                 >
                   <div>
-                    <p className="font-mono font-semibold">Approval #{ap.id}</p>
+                    <p className="font-medium tabular-nums">Approval #{ap.id}</p>
                     <p className="text-muted-foreground">
                       {ap.approvalRemarks ?? "No remarks"}
                     </p>
@@ -1183,7 +1183,7 @@ export function MaintenanceRequestDetail({ requestId }: { requestId: number }) {
           <CardContent className="space-y-2 text-xs">
             {assignmentHistoryQuery.data!.map((h) => (
               <div key={h.id} className="rounded-lg border p-3">
-                <p className="font-mono font-semibold">
+                <p className="font-medium tabular-nums">
                   {h.previousTechnicianSubjectId
                     ? `${h.previousTechnicianSubjectId} → ${h.assignedTechnicianSubjectId}`
                     : `Assigned to ${h.assignedTechnicianSubjectId}`}

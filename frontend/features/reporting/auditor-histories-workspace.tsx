@@ -61,7 +61,7 @@ export function AuditorHistoriesWorkspace() {
       cell: (row) => (
         <Link
           href={`/auditor/assets/${row.assetId}`}
-          className="font-mono text-xs font-semibold text-primary hover:underline"
+          className="text-xs font-medium text-primary hover:underline tabular-nums"
         >
           {row.assetTag} — {row.assetName}
         </Link>
@@ -100,7 +100,7 @@ export function AuditorHistoriesWorkspace() {
       cell: (row) => (
         <Link
           href={`/auditor/assets/${row.assetId}`}
-          className="font-mono text-xs font-semibold text-primary hover:underline"
+          className="text-xs font-medium text-primary hover:underline tabular-nums"
         >
           #{row.id} · {row.assetTag}
         </Link>
@@ -138,7 +138,7 @@ export function AuditorHistoriesWorkspace() {
       cell: (row) => (
         <Link
           href={`/auditor/assets/${row.assetId}`}
-          className="font-mono text-xs font-semibold text-primary hover:underline"
+          className="text-xs font-medium text-primary hover:underline tabular-nums"
         >
           #{row.id} · {row.assetTag} — {row.assetName}
         </Link>
@@ -172,7 +172,7 @@ export function AuditorHistoriesWorkspace() {
       cell: (row) => (
         <Link
           href={`/auditor/assets/${row.assetId}`}
-          className="font-mono text-xs font-semibold text-primary hover:underline"
+          className="text-xs font-medium text-primary hover:underline tabular-nums"
         >
           {row.requestReference} ({row.assetTagSnapshot})
         </Link>

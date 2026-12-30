@@ -501,7 +501,7 @@ export function AssetDetailView({
         <CardHeader>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <p className="font-mono text-xs font-semibold text-primary">
+              <p className="text-xs font-medium text-primary tabular-nums">
                 {asset.assetTag}
               </p>
               <CardTitle className="mt-1 text-xl">{asset.name}</CardTitle>
@@ -981,7 +981,7 @@ export function AssetDetailView({
                   {paginatedMaint.items.map((req) => (
                     <li key={req.id} className="rounded-lg border p-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-mono font-semibold">
+                        <span className="font-medium tabular-nums">
                           {req.requestReference}
                         </span>
                         <WorkflowStatusBadge status={req.status} />

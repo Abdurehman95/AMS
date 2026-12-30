@@ -60,6 +60,7 @@ export interface AssetCategory {
   name: string;
   description: string | null;
   categoryType?: CategoryType;
+  maxActivePerEmployee?: number | null;
   active: boolean;
   version: number;
   createdAt: string;

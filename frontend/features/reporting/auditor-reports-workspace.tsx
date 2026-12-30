@@ -203,7 +203,7 @@ export function AuditorReportsWorkspace() {
                 key: "ref",
                 header: "Report Ref",
                 cell: (r) => (
-                  <span className="font-mono text-xs font-semibold">
+                  <span className="text-xs font-medium tabular-nums">
                     {r.reportReference}
                   </span>
                 ),

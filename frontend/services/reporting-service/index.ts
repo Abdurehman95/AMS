@@ -1,6 +1,9 @@
 import type {
   AssetLifecycleReport,
   AuditLog,
+  AuditOutboxEvent,
+  AuditOutboxStatus,
+  AuditOutboxSummary,
   ManagementSummary,
   ReportRecord,
 } from "@/entities/reporting/model/reporting.types";
@@ -19,6 +22,11 @@ export interface AuditLogSearchParams extends PaginationParams {
   entityId?: string;
   action?: string;
   performedBy?: string;
+  employeeId?: string;
+  businessReference?: string;
+  assetTag?: string;
+  result?: string;
+  correlationId?: string;
   fromTimestamp?: string;
   toTimestamp?: string;
 }
@@ -189,6 +197,59 @@ export const reportingServiceClient = {
     const response = await apiClient.get<ApiResponse<PageResponse<AuditLog>>>(
       `/api/v1/audit/users/${encodeURIComponent(userId)}`,
       { params },
+    );
+    return response.data;
+  },
+
+  async getCorrelatedAuditEvents(correlationId: string) {
+    const response = await apiClient.get<ApiResponse<AuditLog[]>>(
+      `/api/v1/audit/correlations/${encodeURIComponent(correlationId)}`,
+    );
+    return response.data;
+  },
+
+  async getAssetOutboxSummary() {
+    const response = await apiClient.get<ApiResponse<AuditOutboxSummary>>(
+      "/api/v1/audit-outbox/summary",
+    );
+    return response.data;
+  },
+
+  async listAssetOutboxEvents(
+    params?: PaginationParams & { status?: AuditOutboxStatus },
+  ) {
+    const response = await apiClient.get<
+      ApiResponse<PageResponse<AuditOutboxEvent>>
+    >("/api/v1/audit-outbox/events", { params });
+    return response.data;
+  },
+
+  async retryAssetOutboxEvent(id: number) {
+    const response = await apiClient.post<ApiResponse<AuditOutboxEvent>>(
+      `/api/v1/audit-outbox/events/${id}/retry`,
+    );
+    return response.data;
+  },
+
+  async getMaintenanceOutboxSummary() {
+    const response = await apiClient.get<ApiResponse<AuditOutboxSummary>>(
+      "/api/v1/maintenance/audit-outbox/summary",
+    );
+    return response.data;
+  },
+
+  async listMaintenanceOutboxEvents(
+    params?: PaginationParams & { status?: AuditOutboxStatus },
+  ) {
+    const response = await apiClient.get<
+      ApiResponse<PageResponse<AuditOutboxEvent>>
+    >("/api/v1/maintenance/audit-outbox/events", { params });
+    return response.data;
+  },
+
+  async retryMaintenanceOutboxEvent(id: number) {
+    const response = await apiClient.post<ApiResponse<AuditOutboxEvent>>(
+      `/api/v1/maintenance/audit-outbox/events/${id}/retry`,
     );
     return response.data;
   },

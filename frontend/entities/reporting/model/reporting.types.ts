@@ -14,12 +14,45 @@ export interface AuditLog {
   serviceName: string;
   entityType: string;
   entityId: string;
+  businessReference?: string | null;
   action: string;
   performedBySubjectId: string;
+  employeeId?: string | null;
+  actorRole?: string | null;
   eventTimestamp: string;
   correlationId: string | null;
   result: string;
+  reason?: string | null;
+  previousValues?: Record<string, unknown>;
+  newValues?: Record<string, unknown>;
+  metadata?: Record<string, unknown>;
   details: Record<string, unknown>;
+}
+
+export type AuditOutboxStatus = "PENDING" | "DELIVERED" | "FAILED";
+
+export interface AuditOutboxSummary {
+  serviceName: string;
+  pending: number;
+  delivered: number;
+  failed: number;
+}
+
+export interface AuditOutboxEvent {
+  id: number;
+  eventId: string;
+  serviceName: string;
+  entityType: string;
+  entityId: string | null;
+  businessReference: string | null;
+  action: string;
+  correlationId: string | null;
+  status: AuditOutboxStatus;
+  attemptCount: number;
+  nextAttemptAt: string;
+  lastError: string | null;
+  createdAt: string;
+  deliveredAt: string | null;
 }
 
 export type ReportStatus = "GENERATED" | "FAILED";

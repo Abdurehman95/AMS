@@ -163,7 +163,7 @@ export function WorkshopOrdersWorkspace() {
       header: "Work Order Ref",
       cell: (row) => (
         <div>
-          <p className="font-mono text-xs font-semibold">
+          <p className="text-xs font-medium tabular-nums">
             {row.requestReference}
           </p>
           <p className="text-xs text-muted-foreground">

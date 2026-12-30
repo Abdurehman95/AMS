@@ -278,7 +278,7 @@ export function TransfersWorkspace() {
       header: "Asset & Route",
       cell: (row) => (
         <div>
-          <p className="font-mono text-xs font-semibold">
+          <p className="text-xs font-medium tabular-nums">
             {row.transferReference} · {row.assetTag}
           </p>
           <p className="text-xs text-muted-foreground">

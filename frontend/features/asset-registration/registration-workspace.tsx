@@ -592,7 +592,7 @@ export function RegistrationWorkspace() {
         const remaining = getRemainingCount(row);
         return (
           <div className="space-y-0.5 text-xs">
-            <p className="font-mono font-semibold text-[#252B35]">
+            <p className="font-medium text-[#252B35] tabular-nums">
               {registered} / {row.quantity} registered
             </p>
             <p className="text-[#04264A]">{remaining} remaining</p>
@@ -767,7 +767,7 @@ export function RegistrationWorkspace() {
                   <div className="grid gap-3 text-xs sm:grid-cols-2 lg:grid-cols-4">
                     <div className="rounded-md border bg-background p-2.5">
                       <p className="text-muted-foreground">Receiving Reference</p>
-                      <p className="mt-0.5 font-mono font-semibold">
+                      <p className="mt-0.5 font-medium tabular-nums">
                         {selectedItem.receivingReference} (Item #{selectedItem.id})
                       </p>
                     </div>
