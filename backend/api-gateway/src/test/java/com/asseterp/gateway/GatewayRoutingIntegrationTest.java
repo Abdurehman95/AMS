@@ -38,6 +38,9 @@ class GatewayRoutingIntegrationTest {
     private static final AtomicReference<String> CAPTURED_AUTH = new AtomicReference<>();
     private static final AtomicReference<String> CAPTURED_CORR = new AtomicReference<>();
     private static final AtomicReference<String> CAPTURED_COOKIE = new AtomicReference<>();
+    private static final AtomicReference<String> CAPTURED_USER_ROLES = new AtomicReference<>();
+    private static final AtomicReference<String> CAPTURED_INTERNAL_SVC = new AtomicReference<>();
+    private static final AtomicReference<String> CAPTURED_AUDIT_TOKEN = new AtomicReference<>();
 
     @Autowired
     private WebTestClient webTestClient;
@@ -52,6 +55,9 @@ class GatewayRoutingIntegrationTest {
             CAPTURED_AUTH.set(exchange.getRequestHeaders().getFirst("Authorization"));
             CAPTURED_CORR.set(exchange.getRequestHeaders().getFirst("X-Correlation-ID"));
             CAPTURED_COOKIE.set(exchange.getRequestHeaders().getFirst("Cookie"));
+            CAPTURED_USER_ROLES.set(exchange.getRequestHeaders().getFirst("X-User-Roles"));
+            CAPTURED_INTERNAL_SVC.set(exchange.getRequestHeaders().getFirst("X-Internal-Service"));
+            CAPTURED_AUDIT_TOKEN.set(exchange.getRequestHeaders().getFirst("X-Assetra-Internal-Audit-Token"));
             byte[] resp = "{\"success\":true,\"data\":[]}".getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().add("Content-Type", "application/json");
             exchange.sendResponseHeaders(200, resp.length);
@@ -93,6 +99,9 @@ class GatewayRoutingIntegrationTest {
                 .header("Authorization", "Bearer valid-jwt-token")
                 .header("X-Correlation-ID", "gw-e2e-99")
                 .header("Cookie", "JSESSIONID=should-not-forward")
+                .header("X-User-Roles", "SYSTEM_ADMIN")
+                .header("X-Internal-Service", "true")
+                .header("X-Assetra-Internal-Audit-Token", "spoofed-token")
                 .exchange()
                 .expectStatus().isOk()
                 .expectHeader().valueEquals("X-Correlation-ID", "gw-e2e-99")
@@ -102,6 +111,18 @@ class GatewayRoutingIntegrationTest {
         assertThat(CAPTURED_AUTH.get()).isEqualTo("Bearer valid-jwt-token");
         assertThat(CAPTURED_CORR.get()).isEqualTo("gw-e2e-99");
         assertThat(CAPTURED_COOKIE.get()).isNull();
+        assertThat(CAPTURED_USER_ROLES.get()).isNull();
+        assertThat(CAPTURED_INTERNAL_SVC.get()).isNull();
+        assertThat(CAPTURED_AUDIT_TOKEN.get()).isNull();
+    }
+
+    @Test
+    void internalAuditEndpointsAreNotExposedThroughGatewayEvenWithToken() {
+        webTestClient.post()
+                .uri("/internal/v1/audit/events")
+                .header("X-Assetra-Internal-Audit-Token", "any-token")
+                .exchange()
+                .expectStatus().isUnauthorized();
     }
 }
 
