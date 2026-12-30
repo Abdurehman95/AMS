@@ -521,7 +521,7 @@ describe("P3 seven role-specific dashboards (data, empty, and error states)", ()
     );
 
     await waitFor(() => {
-      expect(screen.getByText("REGISTER_ASSET")).toBeInTheDocument();
+      expect(screen.getByText("Register Asset")).toBeInTheDocument();
     });
     expect(screen.getByText("RPT-2026-81")).toBeInTheDocument();
     expect(screen.getByText(/25 audit events/i)).toBeInTheDocument();

@@ -5,10 +5,15 @@ import FeaturesPage from "@/app/(public)/features/page";
 import LifecyclePage from "@/app/(public)/lifecycle/page";
 import AboutPage from "@/app/(public)/about/page";
 import * as sessionModule from "@/services/auth-service/session";
+import { ThemeProvider } from "@/shared/providers/ThemeProvider";
 import {
   APPLICATION_ROLES,
   ROLE_DASHBOARD_ROUTES,
 } from "@/shared/constants/roles";
+
+function renderWithTheme(ui: React.ReactElement) {
+  return render(<ThemeProvider>{ui}</ThemeProvider>);
+}
 
 const redirectMock = vi.fn((url: string) => {
   throw new Error(`NEXT_REDIRECT:${url}`);
@@ -33,7 +38,11 @@ describe("ITAM Root Page (/) & Public Landing Experience", () => {
 
     const element = await LandingRedirector();
     expect(element).not.toBeNull();
-    render(element as React.ReactElement);
+    renderWithTheme(element as React.ReactElement);
+
+    expect(
+      screen.getByRole("button", { name: /Switch to (dark|light) mode/i }),
+    ).toBeInTheDocument();
 
     expect(
       screen.getByRole("heading", {
@@ -157,7 +166,7 @@ describe("ITAM Root Page (/) & Public Landing Experience", () => {
   });
 
   it("routes the 4 navbar links to distinct pages and highlights the active route", () => {
-    const { rerender } = render(<FeaturesPage />);
+    const { rerender } = renderWithTheme(<FeaturesPage />);
     const desktopNav = screen.getByRole("navigation", {
       name: "Landing navigation",
     });
@@ -176,7 +185,7 @@ describe("ITAM Root Page (/) & Public Landing Experience", () => {
     ).toHaveAttribute("href", "/about");
 
     mockPathname = "/features";
-    rerender(<FeaturesPage />);
+    rerender(<ThemeProvider><FeaturesPage /></ThemeProvider>);
     expect(
       within(screen.getByRole("navigation", { name: "Landing navigation" })).getByRole(
         "link",
@@ -188,7 +197,7 @@ describe("ITAM Root Page (/) & Public Landing Experience", () => {
     ).toBeInTheDocument();
 
     mockPathname = "/lifecycle";
-    rerender(<LifecyclePage />);
+    rerender(<ThemeProvider><LifecyclePage /></ThemeProvider>);
     expect(
       within(screen.getByRole("navigation", { name: "Landing navigation" })).getByRole(
         "link",
@@ -203,7 +212,7 @@ describe("ITAM Root Page (/) & Public Landing Experience", () => {
     ).toBeInTheDocument();
 
     mockPathname = "/about";
-    rerender(<AboutPage />);
+    rerender(<ThemeProvider><AboutPage /></ThemeProvider>);
     expect(
       within(screen.getByRole("navigation", { name: "Landing navigation" })).getByRole(
         "link",
@@ -216,7 +225,7 @@ describe("ITAM Root Page (/) & Public Landing Experience", () => {
   });
 
   it("opens the Roles mega-menu showing all 7 Assetra roles and closes on Escape", () => {
-    render(<FeaturesPage />);
+    renderWithTheme(<FeaturesPage />);
     const desktopNav = screen.getByRole("navigation", {
       name: "Landing navigation",
     });

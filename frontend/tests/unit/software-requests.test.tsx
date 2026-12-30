@@ -148,13 +148,18 @@ describe("Software Request Workflow UI", () => {
     expect(screen.getByText("Confirmed")).toBeInTheDocument();
   });
 
-  it("allows Asset Officer to approve a SUBMITTED request for installation without allocating a license", async () => {
+  it("allows Asset Officer to approve a SUBMITTED request and reserve a seat without allocating a license", async () => {
     mockAuth("ASSET_OFFICER");
     const submitted = makeRequest({ status: "SUBMITTED" });
     const approved = makeRequest({
       status: "APPROVED_FOR_INSTALLATION",
       preliminaryLicenseStatus: "AVAILABLE",
-      preliminaryLicenseNote: "1 seat available (not allocated yet)",
+      preliminaryLicenseNote: "Seat reserved via RES-0001",
+      licenseReservationId: 7,
+      reservationCode: "RES-0001",
+      reservationStatus: "RESERVED",
+      reservationExpiresAt: "2099-01-01T00:00:00Z",
+      reservedLicenseCode: "LIC-0001",
       reviewedAt: "2026-12-26T09:00:00Z",
     });
 
@@ -174,7 +179,7 @@ describe("Software Request Workflow UI", () => {
     fireEvent.click(reviewBtn);
 
     const approveBtn = await screen.findByRole("button", {
-      name: /^Approve$/i,
+      name: /^Approve & Reserve$/i,
     });
     fireEvent.click(approveBtn);
 
@@ -214,6 +219,7 @@ describe("Software Request Workflow UI", () => {
   it("allows Custodian to confirm software is working", async () => {
     mockAuth("DEPARTMENT_CUSTODIAN");
     const awaiting = makeRequest({
+      requesterSubjectId: "user-department_custodian",
       status: "AWAITING_EMPLOYEE_CONFIRMATION",
       installationTaskStatus: "INSTALLED",
       licenseAllocationId: 9,
@@ -246,12 +252,17 @@ describe("Software Request Workflow UI", () => {
     });
   });
 
-  it("shows assigned Software Request tasks to Workshop Technician and starts installation", async () => {
+  it("shows assigned Software Request tasks with active reservation to Workshop Technician and starts installation", async () => {
     mockAuth("WORKSHOP_TECHNICIAN");
     const task = makeRequest({
       status: "APPROVED_FOR_INSTALLATION",
       installationTaskStatus: "ASSIGNED",
       assignedTechnicianSubjectId: "user-workshop_technician",
+      licenseReservationId: 7,
+      reservationCode: "RES-0001",
+      reservationStatus: "RESERVED",
+      reservationExpiresAt: "2099-01-01T00:00:00Z",
+      reservedLicenseCode: "LIC-0001",
     });
     vi.spyOn(softwareRequestClient, "search").mockResolvedValue(okPage([task]));
     const startSpy = vi
@@ -274,10 +285,34 @@ describe("Software Request Workflow UI", () => {
       await screen.findByText(/Assigned Software Request Tasks/i),
     ).toBeInTheDocument();
     const startBtn = await screen.findByRole("button", { name: /^Start$/i });
+    expect(startBtn).not.toBeDisabled();
     fireEvent.click(startBtn);
 
     await waitFor(() => {
       expect(startSpy).toHaveBeenCalledWith(1);
     });
+  });
+
+  it("blocks Workshop Technician from starting installation when licensed request lacks an active reservation", async () => {
+    mockAuth("WORKSHOP_TECHNICIAN");
+    const task = makeRequest({
+      status: "APPROVED_FOR_INSTALLATION",
+      installationTaskStatus: "ASSIGNED",
+      assignedTechnicianSubjectId: "user-workshop_technician",
+      reservationStatus: null,
+    });
+    vi.spyOn(softwareRequestClient, "search").mockResolvedValue(okPage([task]));
+    const startSpy = vi.spyOn(softwareRequestClient, "startInstallation");
+
+    render(
+      <AppProviders>
+        <TechnicianInstallationsWorkspace />
+      </AppProviders>,
+    );
+
+    const startBtn = await screen.findByRole("button", { name: /^Start$/i });
+    expect(startBtn).toBeDisabled();
+    fireEvent.click(startBtn);
+    expect(startSpy).not.toHaveBeenCalled();
   });
 });

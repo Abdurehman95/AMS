@@ -216,6 +216,96 @@ describe("P8 ITAM Snipe-IT-inspired Capabilities UI", () => {
     expect(screen.getByText("LOW STOCK")).toBeInTheDocument();
   });
 
+  it("sends idempotencyKey and shows inline error without closing dialog on 409 insufficient stock", async () => {
+    const { ApiClientError } = await import("@/services/api-client");
+    vi.spyOn(authHook, "useAuth").mockReturnValue({
+      user: {
+        id: "store-1",
+        name: "Store Officer",
+        username: "store",
+        email: null,
+        roles: ["STORE_OFFICER"],
+      },
+      roles: ["STORE_OFFICER"],
+      status: "authenticated",
+      isLoading: false,
+      isAuthenticated: true,
+      isSessionExpired: false,
+      refreshSession: vi.fn(),
+      defaultDashboardRoute: "/store",
+    });
+    vi.spyOn(itamOpsServiceClient, "listLocations").mockResolvedValue(okPage([]));
+    const listItemsSpy = vi
+      .spyOn(itamOpsServiceClient, "listInventoryItems")
+      .mockResolvedValue(
+        okPage([
+          {
+            id: 7,
+            sku: "INV-0007",
+            name: "HDMI Cable",
+            itemType: "ACCESSORY",
+            categoryId: null,
+            categoryName: null,
+            locationId: null,
+            locationName: null,
+            description: null,
+            unitOfMeasure: "UNIT",
+            availableQuantity: 10,
+            reservedQuantity: 0,
+            damagedQuantity: 0,
+            minimumQuantity: 2,
+            lowStock: false,
+            active: true,
+            createdAt: "2026-12-01T00:00:00Z",
+            updatedAt: null,
+          },
+        ]),
+      );
+    vi.spyOn(itamOpsServiceClient, "listInventoryAlerts").mockResolvedValue(okPage([]));
+    const txSpy = vi
+      .spyOn(itamOpsServiceClient, "recordInventoryTransaction")
+      .mockRejectedValue(
+        new ApiClientError({
+          status: 409,
+          title: "Conflict",
+          detail: "Insufficient available stock. The requested quantity cannot be issued.",
+          errorCode: "INSUFFICIENT_STOCK",
+        }),
+      );
+
+    render(
+      <AppProviders>
+        <InventoryAlertsWorkspace />
+      </AppProviders>,
+    );
+
+    const txBtn = await screen.findByRole("button", { name: /Stock Tx/i });
+    fireEvent.click(txBtn);
+
+    const callsBefore = listItemsSpy.mock.calls.length;
+    fireEvent.click(screen.getByRole("button", { name: /Confirm Transaction/i }));
+
+    expect(
+      (
+        await screen.findAllByText(
+          "Insufficient available stock. The requested quantity cannot be issued.",
+        )
+      ).length,
+    ).toBeGreaterThanOrEqual(2);
+    expect(txSpy).toHaveBeenCalledWith(
+      7,
+      expect.objectContaining({
+        idempotencyKey: expect.any(String),
+        quantity: 1,
+      }),
+    );
+    await waitFor(() => {
+      expect(listItemsSpy.mock.calls.length).toBeGreaterThan(callsBefore);
+    });
+    // Dialog must stay open after rejection so the user never mistakes failure for success
+    expect(screen.getByText("Record Stock Transaction")).toBeInTheDocument();
+  });
+
   it("renders Custodian Asset Summary, Onboarding Kits, and Recent Operational + Maintenance Activity", async () => {
     vi.spyOn(authHook, "useAuth").mockReturnValue({
       user: {

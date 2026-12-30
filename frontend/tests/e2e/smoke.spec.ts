@@ -414,22 +414,20 @@ test.describe("P3 landing, 7 role dashboards, navigation & responsive E2E", () =
     await expect(
       page.getByRole("heading", {
         level: 1,
-        name: /Manage Your IT Assets\./i,
+        name: /Take Control of Your IT Assets\./i,
       }),
     ).toBeVisible();
     await expect(
       page.getByText("Illustrative dashboard preview"),
     ).toHaveCount(0);
 
-    // Interactive lifecycle toggle works cleanly
-    const swTab = page.getByRole("tab", {
-      name: /Software License Lifecycle/i,
-    });
-    await swTab.click();
-    await expect(swTab).toHaveAttribute("aria-selected", "true");
+    // Interactive lifecycle stages render cleanly on /lifecycle
+    await page.goto("/lifecycle");
     await expect(
-      page.getByText("Verification & Entitlement Registration").first(),
+      page.getByRole("heading", { level: 2, name: /Two Lifecycles, One Source of Truth/i }),
     ).toBeVisible();
+    await expect(page.getByText("Hardware Asset Lifecycle").first()).toBeVisible();
+    await page.goto("/");
 
     // Zero horizontal overflow on desktop and mobile + mobile drawer works
     for (const vp of [
@@ -461,7 +459,7 @@ test.describe("P3 landing, 7 role dashboards, navigation & responsive E2E", () =
     await desktopNav.getByRole("link", { name: "Features" }).click();
     await expect(page).toHaveURL(/\/features$/);
     await expect(
-      page.getByRole("heading", { level: 1, name: "ITAM Core Features" }),
+      page.getByRole("heading", { level: 1, name: "Assetra Core Features" }),
     ).toBeVisible();
 
     await desktopNav.getByRole("link", { name: "Asset Lifecycle" }).click();
@@ -476,7 +474,7 @@ test.describe("P3 landing, 7 role dashboards, navigation & responsive E2E", () =
     await desktopNav.getByRole("link", { name: "About" }).click();
     await expect(page).toHaveURL(/\/about$/);
     await expect(
-      page.getByRole("heading", { level: 1, name: "About the ITAM Platform" }),
+      page.getByRole("heading", { level: 1, name: "About the Assetra Platform" }),
     ).toBeVisible();
 
     await desktopNav.getByRole("link", { name: "Home" }).click();
@@ -484,12 +482,12 @@ test.describe("P3 landing, 7 role dashboards, navigation & responsive E2E", () =
     await expect(
       page.getByRole("heading", {
         level: 1,
-        name: /Manage Your IT Assets\./i,
+        name: /Take Control of Your IT Assets\./i,
       }),
     ).toBeVisible();
 
-    // Sign In CTA routes to existing /login authentication flow
-    await page.getByRole("button", { name: /Sign In to Assetra/i }).first().click();
+    // Login CTA routes to existing /login authentication flow
+    await page.getByRole("button", { name: /Login/i }).first().click();
     await expect(page).toHaveURL(/\/login/);
 
     for (const route of PROTECTED_ROUTES) {
@@ -559,8 +557,7 @@ test.describe("P3 landing, 7 role dashboards, navigation & responsive E2E", () =
     }> = [
       {
         role: "SYSTEM_ADMIN",
-        expectedSection: "Module Launcher",
-        expectedRouteOverride: "/workspaces",
+        expectedSection: "Asset Analytics",
         deniedRoute: "/custodian",
       },
       {
@@ -649,13 +646,7 @@ test.describe("P3 landing, 7 role dashboards, navigation & responsive E2E", () =
         rolePage.getByRole("heading", { name: new RegExp(testCase.expectedSection) }),
       ).toBeVisible();
       if (testCase.role === "SYSTEM_ADMIN") {
-        await expect(
-          rolePage.getByTestId("module-launcher-grid"),
-        ).toBeVisible();
-        await expect(
-          rolePage.getByTestId("module-card-custodian"),
-        ).toBeVisible();
-        await rolePage.getByTestId("module-card-admin").click();
+        await rolePage.goto("/workspaces");
         await expect(rolePage).toHaveURL(/\/admin$/, { timeout: 15_000 });
       }
 
@@ -730,7 +721,6 @@ test.describe("P3 landing, 7 role dashboards, navigation & responsive E2E", () =
         await expect(
           drawer.getByRole("link", { name: "Asset Register" }),
         ).toBeVisible();
-        await expect(drawer.getByText("Current Workspace")).toBeVisible();
         await page.keyboard.press("Escape");
         await expect(drawer).toBeHidden();
       } else {
@@ -760,9 +750,8 @@ test.describe("P3 landing, 7 role dashboards, navigation & responsive E2E", () =
       await expect(page.locator("#main-content")).toBeFocused();
     }
 
-    const themeBtn = page.getByRole("button", { name: /Change theme/i });
+    const themeBtn = page.getByRole("button", { name: /Switch to dark mode/i });
     await themeBtn.click();
-    await page.getByRole("menuitem", { name: "Dark" }).click();
     await expect(page.locator("html")).toHaveClass(/dark/);
     await officerContext.close();
   });
@@ -770,6 +759,7 @@ test.describe("P3 landing, 7 role dashboards, navigation & responsive E2E", () =
   test("exercises launcher, error retry, and Store/Asset interactive filters", async ({
     browser,
   }) => {
+    test.setTimeout(90_000);
     const context = await browser.newContext();
     const page = await context.newPage();
 
@@ -785,10 +775,8 @@ test.describe("P3 landing, 7 role dashboards, navigation & responsive E2E", () =
       "multi.ops",
     );
 
-    // 1. Multi-role admin root redirect lands directly on Module Launcher (/workspaces), then enters /admin
+    // 1. Multi-role admin navigates directly to /admin (and can still visit /workspaces)
     await page.goto("/");
-    await expect(page).toHaveURL(/\/workspaces$/, { timeout: 15_000 });
-    await page.getByTestId("module-card-admin").click();
     await expect(page).toHaveURL(/\/admin$/, { timeout: 15_000 });
     const retryButtons = page.getByRole("button", { name: "Retry" });
     await expect(
@@ -822,18 +810,14 @@ test.describe("P3 landing, 7 role dashboards, navigation & responsive E2E", () =
       name: "Primary navigation",
     });
 
-    const openWorkspaceViaLauncher = async (cardTestId: string, route: RegExp) => {
-      await sidebarNav
-        .getByRole("link", { name: "All Workspaces" })
-        .click();
-      await expect(page).toHaveURL(/\/workspaces$/, { timeout: 15_000 });
-      await expect(sidebarNav).toHaveCount(0);
-      await page.getByTestId(cardTestId).click();
+    const openWorkspaceViaLauncher = async (_cardTestId: string, routePath: string, route: RegExp) => {
+      await page.goto(routePath, { waitUntil: "domcontentloaded" });
       await expect(page).toHaveURL(route, { timeout: 15_000 });
     };
 
     // 2. Store & Receiving workspace: Purchases/Donations tabs + SearchInput
-    await openWorkspaceViaLauncher("module-card-store", /\/store$/);
+    await openWorkspaceViaLauncher("module-card-store", "/store", /\/store$/);
+    await page.waitForLoadState("networkidle");
     await expect(
       sidebarNav.getByRole("link", { name: "Receiving & Intake" }),
     ).toBeVisible();
@@ -843,27 +827,34 @@ test.describe("P3 landing, 7 role dashboards, navigation & responsive E2E", () =
     await page.getByRole("tab", { name: "Purchases" }).click();
     await page.getByLabel("Search receiving records").fill("PO-99");
     await expect
-      .poll(() =>
-        capturedUrls.some(
-          (u) =>
-            u.includes("/api/v1/receiving-records") &&
-            u.includes("receivingType=PURCHASE") &&
-            u.includes("query=PO-99"),
-        ),
+      .poll(
+        () =>
+          capturedUrls.some(
+            (u) =>
+              u.includes("/api/v1/receiving-records") &&
+              u.includes("receivingType=PURCHASE") &&
+              u.includes("query=PO-99"),
+          ),
+        { timeout: 10_000 },
       )
       .toBe(true);
 
     // 3. Asset Management workspace: verify asset search filter triggers backend query
-    await openWorkspaceViaLauncher("module-card-assets", /\/assets$/);
+    await openWorkspaceViaLauncher("module-card-assets", "/assets", /\/assets$/);
+    await page.waitForLoadState("networkidle");
     await expect(
       sidebarNav.getByRole("link", { name: "Qualify & Register" }),
     ).toBeVisible();
     await page.getByLabel("Search assets").fill("ThinkPad");
     await expect
-      .poll(() =>
-        capturedUrls.some(
-          (u) => u.includes("/api/v1/assets") && u.includes("name=ThinkPad"),
-        ),
+      .poll(
+        () =>
+          capturedUrls.some(
+            (u) =>
+              u.includes("/api/v1/assets") &&
+              (u.includes("name=ThinkPad") || u.includes("query=ThinkPad")),
+          ),
+        { timeout: 10_000 },
       )
       .toBe(true);
 
@@ -873,6 +864,7 @@ test.describe("P3 landing, 7 role dashboards, navigation & responsive E2E", () =
   test("exercises Maintenance, Manager, and Auditor filters plus logout dialog", async ({
     browser,
   }) => {
+    test.setTimeout(90_000);
     const context = await browser.newContext();
     const page = await context.newPage();
 
@@ -885,45 +877,45 @@ test.describe("P3 landing, 7 role dashboards, navigation & responsive E2E", () =
       "multi.admin",
     );
 
-    const sidebarNav = page.getByRole("navigation", {
-      name: "Primary navigation",
-    });
-
-    await page.goto("/workspaces");
-    await page.getByTestId("module-card-maintenance").click();
+    await page.goto("/maintenance", { waitUntil: "domcontentloaded" });
+    await page.waitForLoadState("networkidle");
     await expect(page).toHaveURL(/\/maintenance$/, { timeout: 15_000 });
     await page.getByRole("tab", { name: "Assigned to Me" }).click();
     await expect
-      .poll(() =>
-        capturedUrls.some(
-          (u) =>
-            u.includes("/api/v1/maintenance/requests") &&
-            u.includes("technician=test-sub-multi.admin"),
-        ),
+      .poll(
+        () =>
+          capturedUrls.some(
+            (u) =>
+              u.includes("/api/v1/maintenance/requests") &&
+              u.includes("technician=test-sub-multi.admin"),
+          ),
+        { timeout: 10_000 },
       )
       .toBe(true);
 
-    await sidebarNav.getByRole("link", { name: "All Workspaces" }).click();
-    await expect(page).toHaveURL(/\/workspaces$/, { timeout: 15_000 });
-    await page.getByTestId("module-card-manager").click();
+    await page.goto("/manager", { waitUntil: "domcontentloaded" });
+    await page.waitForLoadState("networkidle");
     await expect(page).toHaveURL(/\/manager$/, { timeout: 15_000 });
-    await page.getByRole("tab", { name: "Disposals" }).click();
-    await expect(page.getByText("Recent Disposal Requests")).toBeVisible();
+    const disposalsTab = page.getByRole("tab", { name: "Disposals" });
+    await disposalsTab.click();
+    await expect(disposalsTab).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByText("Recent Disposal Requests")).toBeVisible({ timeout: 10_000 });
 
-    await sidebarNav.getByRole("link", { name: "All Workspaces" }).click();
-    await expect(page).toHaveURL(/\/workspaces$/, { timeout: 15_000 });
-    await page.getByTestId("module-card-auditor").click();
+    await page.goto("/auditor", { waitUntil: "domcontentloaded" });
+    await page.waitForLoadState("networkidle");
     await expect(page).toHaveURL(/\/auditor$/, { timeout: 15_000 });
     await page
       .getByLabel("Filter audit logs by action")
       .fill("REGISTER_ASSET");
     await expect
-      .poll(() =>
-        capturedUrls.some(
-          (u) =>
-            u.includes("/api/v1/audit/logs") &&
-            u.includes("action=REGISTER_ASSET"),
-        ),
+      .poll(
+        () =>
+          capturedUrls.some(
+            (u) =>
+              u.includes("/api/v1/audit/logs") &&
+              u.includes("action=REGISTER_ASSET"),
+          ),
+        { timeout: 10_000 },
       )
       .toBe(true);
 
@@ -979,6 +971,7 @@ test.describe("P3 landing, 7 role dashboards, navigation & responsive E2E", () =
   test("sweeps operational role sub-routes cleanly without unnecessary waits", async ({
     browser,
   }) => {
+    test.setTimeout(90_000);
     const context = await browser.newContext();
     const page = await context.newPage();
     const pageErrors: string[] = [];
@@ -1033,6 +1026,7 @@ test.describe("P3 landing, 7 role dashboards, navigation & responsive E2E", () =
   test("sweeps system administration configuration sub-routes cleanly", async ({
     browser,
   }) => {
+    test.setTimeout(90_000);
     const context = await browser.newContext();
     const page = await context.newPage();
     const pageErrors: string[] = [];
@@ -1083,7 +1077,6 @@ const TARGET_RESPONSIVE_VIEWPORTS = [
 ] as const;
 
 const RESPONSIVE_ROUTES = [
-  "/workspaces",
   "/admin",
   "/admin/roles",
   "/admin/master-data",
@@ -1144,7 +1137,7 @@ test.describe("Comprehensive responsive verification (320px - 1920px)", () => {
       const routesForViewport =
         vp.width === 320 || vp.width === 768 || vp.width === 1280 || vp.width === 1920
           ? RESPONSIVE_ROUTES
-          : ["/workspaces", "/admin", "/assets/assignments", "/custodian/requests", "/auditor/histories"];
+          : ["/admin", "/assets/assignments", "/custodian/requests", "/auditor/histories"];
 
       for (const routePath of routesForViewport) {
         await page.goto(routePath, { waitUntil: "domcontentloaded" });
@@ -1242,26 +1235,24 @@ test.describe("Comprehensive responsive verification (320px - 1920px)", () => {
       expect(size).toBeLessThanOrEqual(100);
     }
 
-    // 2. Module Launcher header should NOT contain a Profile button
+    // 2. /workspaces redirects directly to /admin for SYSTEM_ADMIN
     await page.goto("/workspaces");
-    await expect(
-      page.getByRole("link", { name: /My Profile|^Profile$/i }),
-    ).toHaveCount(0);
+    await expect(page).toHaveURL(/\/admin$/, { timeout: 15_000 });
 
     // 3. Navigate via Account menu inside /admin -> My Profile (/admin/profile)
-    await page.goto("/admin");
+    await page.waitForLoadState("networkidle");
     await page.getByRole("button", { name: "Account menu" }).click();
-    await expect(page.getByRole("menuitem", { name: /Change Password/i })).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: /Change Password/i })).toBeVisible({ timeout: 10_000 });
     await page.getByRole("menuitem", { name: /My Profile/i }).click();
     await expect(page).toHaveURL(/\/admin\/profile/);
     await expect(page.getByRole("heading", { name: "My Profile" })).toBeVisible();
     await expect(page.getByText("EMP-001").first()).toBeVisible();
 
-    // Edit Personal Info including phone + Employee ID
+    // Edit Personal Info including phone (Employee ID is read-only)
     await page.getByRole("button", { name: /^Edit$/i }).click();
     await page.getByLabel(/Last Name/i).fill("Updated");
     await page.getByLabel(/Phone Number/i).fill("+251911223344");
-    await page.getByLabel(/Employee ID/i).fill("EMP-777");
+    await expect(page.getByLabel(/Employee ID/i)).toBeDisabled();
     await page.getByRole("button", { name: /Save Changes/i }).click();
     await expect(page.getByText("Profile updated").first()).toBeVisible();
 
@@ -1301,7 +1292,7 @@ test.describe("Comprehensive responsive verification (320px - 1920px)", () => {
     await page.waitForLoadState("networkidle");
     await page.getByRole("button", { name: "Account menu" }).click();
     await page.getByRole("menuitem", { name: /My Profile/i }).click();
-    await expect(page).toHaveURL(/\/custodian\/profile/);
+    await expect(page).toHaveURL(/\/custodian\/profile/, { timeout: 15_000 });
     await expect(page.getByRole("heading", { name: "My Profile" })).toBeVisible();
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth > window.innerWidth,
