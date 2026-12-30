@@ -5,6 +5,11 @@ import {
 } from "@/features/authentication/utils/roles";
 import { getServerAuthEnv } from "@/services/auth-service/env.server";
 import { buildKeycloakOidcConfig } from "@/services/auth-service/keycloak.config";
+import {
+  clearLoginFailures,
+  isLoginTemporarilyLocked,
+  recordFailedLoginAttempt,
+} from "@/services/auth-service/login-throttle";
 import { resolveBackendAccessFromToken } from "@/services/auth-service/resolve-backend-access";
 import type { ApplicationRole } from "@/shared/constants/roles";
 
@@ -14,6 +19,10 @@ export class InvalidCredentialsSignInError extends CredentialsSignin {
 
 export class AccountSetupRequiredSignInError extends CredentialsSignin {
   code = "AccountSetupRequired";
+}
+
+export class AccountTemporarilyLockedSignInError extends CredentialsSignin {
+  code = "AccountTemporarilyLocked";
 }
 
 export class KeycloakUnavailableSignInError extends CredentialsSignin {
@@ -38,16 +47,25 @@ export interface CredentialAuthenticatedPayload {
  * Exchanges username & password server-side against Keycloak `asset-erp` realm's
  * OpenID Connect token endpoint so credentials never touch browser storage and the
  * resulting session holds authentic Keycloak JWT tokens + realm roles.
+ *
+ * Keycloak Brute Force Detection remains authoritative for existing accounts;
+ * login-throttle supplements protection for unknown usernames and lockout UX.
  */
 export async function authenticateWithKeycloakCredentials(
   rawUsername: unknown,
   rawPassword: unknown,
+  options?: { clientIp?: string | null },
 ): Promise<CredentialAuthenticatedPayload> {
   const username = typeof rawUsername === "string" ? rawUsername.trim() : "";
   const password = typeof rawPassword === "string" ? rawPassword : "";
+  const clientIp = options?.clientIp ?? null;
 
   if (!username || !password) {
     throw new InvalidCredentialsSignInError();
+  }
+
+  if (isLoginTemporarilyLocked(username, clientIp)) {
+    throw new AccountTemporarilyLockedSignInError();
   }
 
   const env = getServerAuthEnv();
@@ -98,6 +116,16 @@ export async function authenticateWithKeycloakCredentials(
     if (description.includes("account is not fully set up")) {
       throw new AccountSetupRequiredSignInError();
     }
+    if (
+      description.includes("temporarily disabled") ||
+      description.includes("account disabled")
+    ) {
+      throw new AccountTemporarilyLockedSignInError();
+    }
+    const throttleResult = recordFailedLoginAttempt(username, clientIp);
+    if (throttleResult.locked) {
+      throw new AccountTemporarilyLockedSignInError();
+    }
     throw new InvalidCredentialsSignInError();
   }
 
@@ -111,6 +139,8 @@ export async function authenticateWithKeycloakCredentials(
   if (!tokenData.access_token) {
     throw new InvalidCredentialsSignInError();
   }
+
+  clearLoginFailures(username, clientIp);
 
   const claims = parseJwtClaims(tokenData.access_token);
   const sub =
@@ -157,4 +187,3 @@ export async function authenticateWithKeycloakCredentials(
     expiresAt: Math.floor(Date.now() / 1000) + expiresIn,
   };
 }
-

@@ -35,6 +35,11 @@ const MESSAGES_EN: Record<AuthErrorCode, Omit<AuthErrorMessage, "code">> = {
     description:
       "Your account requires a first-login setup step (such as updating your temporary password). Please click Sign in with Keycloak to complete it.",
   },
+  AccountTemporarilyLocked: {
+    title: "Account temporarily locked",
+    description:
+      "Too many unsuccessful login attempts have been detected. Please wait before trying again.",
+  },
   CredentialsSignin: {
     title: "Invalid username or password",
     description:
@@ -107,6 +112,11 @@ const MESSAGES_AM: Record<AuthErrorCode, Omit<AuthErrorMessage, "code">> = {
     title: "የይለፍ ቃል መቀየር ያስፈልጋል",
     description:
       "መለያዎ የመጀመሪያ መግቢያ ማጠናቀቂያ (የይለፍ ቃል መቀየር) ይፈልጋል። እባክዎ «በKeycloak ይግቡ» የሚለውን ይጫኑ።",
+  },
+  AccountTemporarilyLocked: {
+    title: "መለያው ለጊዜው ታግዷል",
+    description:
+      "በጣም ብዙ ያልተሳኩ የመግቢያ ሙከራዎች ተገኝተዋል። እባክዎ ትንሽ ቆይተው እንደገና ይሞክሩ።",
   },
   CredentialsSignin: {
     title: "የተሳሳተ የተጠቃሚ ስም ወይም የይለፍ ቃል",

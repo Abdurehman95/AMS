@@ -1,4 +1,4 @@
-import { encode, getToken } from "next-auth/jwt";
+import { getToken } from "next-auth/jwt";
 import { NextResponse, type NextRequest } from "next/server";
 import { sanitizeRedirectPath } from "@/features/authentication/utils/redirect";
 import {
@@ -8,6 +8,10 @@ import {
 } from "@/features/authentication/utils/roles";
 import { getAuthCookieConfig } from "@/services/auth-service/auth-config";
 import { getServerAuthEnv } from "@/services/auth-service/env.server";
+import {
+  clearAuthSessionCookies,
+  persistRefreshedSessionCookie,
+} from "@/services/auth-service/session";
 import {
   isAccessTokenExpiringSoon,
   refreshKeycloakAccessToken,
@@ -38,13 +42,7 @@ export async function proxy(request: NextRequest) {
       const response = NextResponse.next();
       response.headers.set("x-asseterp-route", pathname);
       if (token?.error === "RefreshAccessTokenError") {
-        response.cookies.set(cookieCfg.sessionTokenName, "", {
-          httpOnly: true,
-          sameSite: "lax",
-          path: "/",
-          secure: cookieCfg.useSecureCookies,
-          maxAge: 0,
-        });
+        clearAuthSessionCookies(response, request);
       }
       return response;
     }
@@ -56,13 +54,7 @@ export async function proxy(request: NextRequest) {
       if (!refreshed || refreshed.error === "RefreshAccessTokenError") {
         const response = NextResponse.next();
         response.headers.set("x-asseterp-route", pathname);
-        response.cookies.set(cookieCfg.sessionTokenName, "", {
-          httpOnly: true,
-          sameSite: "lax",
-          path: "/",
-          secure: cookieCfg.useSecureCookies,
-          maxAge: 0,
-        });
+        clearAuthSessionCookies(response, request);
         return response;
       }
       const refreshedTarget =
@@ -70,17 +62,7 @@ export async function proxy(request: NextRequest) {
           (Array.isArray(refreshed.roles) ? refreshed.roles : roles) as ApplicationRole[],
         ) ?? "/unauthorized?reason=no_role";
       const redirectRes = NextResponse.redirect(new URL(refreshedTarget, request.url));
-      const encoded = await encode({
-        token: refreshed,
-        secret: env.authSecret,
-        salt: cookieCfg.sessionTokenName,
-      });
-      redirectRes.cookies.set(cookieCfg.sessionTokenName, encoded, {
-        httpOnly: true,
-        sameSite: "lax",
-        path: "/",
-        secure: cookieCfg.useSecureCookies,
-      });
+      await persistRefreshedSessionCookie(redirectRes, refreshed, request);
       return redirectRes;
     }
 
@@ -118,13 +100,7 @@ export async function proxy(request: NextRequest) {
         if (!refreshed || refreshed.error === "RefreshAccessTokenError") {
           const response = NextResponse.next();
           response.headers.set("x-asseterp-route", pathname);
-          response.cookies.set(cookieCfg.sessionTokenName, "", {
-            httpOnly: true,
-            sameSite: "lax",
-            path: "/",
-            secure: cookieCfg.useSecureCookies,
-            maxAge: 0,
-          });
+          clearAuthSessionCookies(response, request);
           return response;
         }
         const refreshedRoles = (
@@ -133,18 +109,7 @@ export async function proxy(request: NextRequest) {
         const target =
           getDefaultDashboardRoute(refreshedRoles) ?? "/unauthorized?reason=no_role";
         const redirectRes = NextResponse.redirect(new URL(target, request.url));
-        const encoded = await encode({
-          token: refreshed,
-          secret: env.authSecret,
-          salt: cookieCfg.sessionTokenName,
-        });
-        redirectRes.cookies.set(cookieCfg.sessionTokenName, encoded, {
-          httpOnly: true,
-          sameSite: "lax",
-          path: "/",
-          secure: cookieCfg.useSecureCookies,
-          maxAge: 8 * 60 * 60,
-        });
+        await persistRefreshedSessionCookie(redirectRes, refreshed, request);
         return redirectRes;
       }
 
@@ -155,13 +120,7 @@ export async function proxy(request: NextRequest) {
     const response = NextResponse.next();
     response.headers.set("x-asseterp-route", pathname);
     if (token?.error === "RefreshAccessTokenError") {
-      response.cookies.set(cookieCfg.sessionTokenName, "", {
-        httpOnly: true,
-        sameSite: "lax",
-        path: "/",
-        secure: cookieCfg.useSecureCookies,
-        maxAge: 0,
-      });
+      clearAuthSessionCookies(response, request);
     }
     return response;
   }
@@ -186,22 +145,11 @@ export async function proxy(request: NextRequest) {
           const refreshedRoles = (
             Array.isArray(refreshed.roles) ? refreshed.roles : []
           ) as ApplicationRole[];
-          const encoded = await encode({
-            token: refreshed,
-            secret: env.authSecret,
-            salt: cookieCfg.sessionTokenName,
-          });
 
           if (canAccessRoute(refreshedRoles, pathname)) {
             const response = NextResponse.next();
             response.headers.set("x-asseterp-route", pathname);
-            response.cookies.set(cookieCfg.sessionTokenName, encoded, {
-              httpOnly: true,
-              sameSite: "lax",
-              path: "/",
-              secure: cookieCfg.useSecureCookies,
-              maxAge: 8 * 60 * 60,
-            });
+            await persistRefreshedSessionCookie(response, refreshed, request);
             return response;
           }
 
@@ -212,13 +160,7 @@ export async function proxy(request: NextRequest) {
           );
           unauthorizedUrl.searchParams.set("from", pathname);
           const redirectRes = NextResponse.redirect(unauthorizedUrl);
-          redirectRes.cookies.set(cookieCfg.sessionTokenName, encoded, {
-            httpOnly: true,
-            sameSite: "lax",
-            path: "/",
-            secure: cookieCfg.useSecureCookies,
-            maxAge: 8 * 60 * 60,
-          });
+          await persistRefreshedSessionCookie(redirectRes, refreshed, request);
           return redirectRes;
         }
 

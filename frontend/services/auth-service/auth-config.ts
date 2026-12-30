@@ -11,6 +11,7 @@ import {
   authenticateWithKeycloakCredentials,
   type CredentialAuthenticatedPayload,
 } from "@/services/auth-service/keycloak-credentials";
+import { extractClientIpFromRequest } from "@/services/auth-service/login-throttle";
 import { resolveBackendAccessFromToken } from "@/services/auth-service/resolve-backend-access";
 import {
   isAccessTokenExpiringSoon,
@@ -92,10 +93,11 @@ export function createNextAuthConfig(): NextAuthConfig {
           username: { label: "Username", type: "text" },
           password: { label: "Password", type: "password" },
         },
-        async authorize(credentials) {
+        async authorize(credentials, request) {
           return authenticateWithKeycloakCredentials(
             credentials?.username,
             credentials?.password,
+            { clientIp: extractClientIpFromRequest(request) },
           );
         },
       }),
