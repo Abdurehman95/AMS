@@ -49,7 +49,17 @@ public final class OnboardingKitDtos {
             String idempotencyKey,
             @Valid List<IssueKitAssetSelection> selectedAssets,
             Boolean allowPartial,
-            String notes) {
+            String notes,
+            List<Long> exceptionRequestIds) {
+        public IssueOnboardingKitRequest(
+                String employeeSubjectId,
+                Long departmentId,
+                String idempotencyKey,
+                List<IssueKitAssetSelection> selectedAssets,
+                Boolean allowPartial,
+                String notes) {
+            this(employeeSubjectId, departmentId, idempotencyKey, selectedAssets, allowPartial, notes, null);
+        }
     }
 
     public record KitItemResponse(
@@ -60,7 +70,22 @@ public final class OnboardingKitDtos {
             Long inventoryItemId,
             String inventoryItemName,
             int quantity,
-            String notes) {
+            String notes,
+            Long categoryId,
+            String categoryName,
+            Integer maxActivePerEmployee) {
+        public KitItemResponse(
+                Long id,
+                KitItemType itemType,
+                Long hardwareModelId,
+                String hardwareModelName,
+                Long inventoryItemId,
+                String inventoryItemName,
+                int quantity,
+                String notes) {
+            this(id, itemType, hardwareModelId, hardwareModelName, inventoryItemId, inventoryItemName,
+                    quantity, notes, null, null, null);
+        }
     }
 
     public record OnboardingKitResponse(

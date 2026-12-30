@@ -33,6 +33,22 @@ public interface AssetAssignmentRepository extends JpaRepository<AssetAssignment
     long countByCustodianSubjectIdAndStatus(String custodianSubjectId, AssignmentStatus status);
 
     @Query("""
+            SELECT COUNT(aa.id)
+            FROM AssetAssignment aa
+            WHERE aa.custodianSubjectId = :custodianSubjectId
+              AND aa.status IN :statuses
+              AND aa.asset.category.id = :categoryId
+            """)
+    long countByCustodianAndCategoryAndStatusIn(
+            @Param("custodianSubjectId") String custodianSubjectId,
+            @Param("categoryId") Long categoryId,
+            @Param("statuses") Collection<AssignmentStatus> statuses);
+
+    @EntityGraph(attributePaths = {"asset", "asset.category", "department"})
+    List<AssetAssignment> findByCustodianSubjectIdAndStatusInOrderByAssignedAtDesc(
+            String custodianSubjectId, Collection<AssignmentStatus> statuses);
+
+    @Query("""
             SELECT aa.custodianSubjectId, aa.status, COUNT(aa.id)
             FROM AssetAssignment aa
             WHERE aa.custodianSubjectId IN :subjects

@@ -5,8 +5,10 @@ import com.asseterp.asset.asset.domain.Asset;
 import com.asseterp.asset.asset.domain.AssetStatus;
 import com.asseterp.asset.asset.persistence.AssetRepository;
 import com.asseterp.asset.assignment.api.dto.AssetAssignmentResponse;
+import com.asseterp.asset.assignment.api.dto.AssignmentPolicyDtos.CustodianAssignmentSummaryResponse;
 import com.asseterp.asset.assignment.api.dto.CreateAssignmentRequest;
 import com.asseterp.asset.assignment.domain.AssetAssignment;
+import com.asseterp.asset.assignment.domain.AssignmentLimitException;
 import com.asseterp.asset.assignment.domain.AssignmentStatus;
 import com.asseterp.asset.assignment.persistence.AssetAssignmentRepository;
 import com.asseterp.asset.audit.AuditPublisher;
@@ -22,8 +24,10 @@ import com.asseterp.common.error.ResourceNotFoundException;
 import com.asseterp.common.pagination.PageResponse;
 import com.asseterp.common.pagination.PageableValidator;
 import com.asseterp.common.security.SecuritySubjectUtils;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -48,10 +52,16 @@ public class AssetAssignmentService {
     private final CustodianEligibilityValidator custodianEligibilityValidator;
     private final AuditPublisher auditPublisher;
     private SoftwareComplianceService complianceService;
+    private AssignmentPolicyService policyService;
 
     @Autowired(required = false)
     public void setComplianceService(SoftwareComplianceService complianceService) {
         this.complianceService = complianceService;
+    }
+
+    @Autowired(required = false)
+    public void setPolicyService(AssignmentPolicyService policyService) {
+        this.policyService = policyService;
     }
 
     public AssetAssignmentService(
@@ -90,6 +100,10 @@ public class AssetAssignmentService {
         String cleanCustodianSubject = request.custodianSubjectId().trim();
         custodianEligibilityValidator.requireEligibleCustodianForDepartment(department, cleanCustodianSubject);
         UserAccount custodianUser = userAccountSyncService.findBySubject(cleanCustodianSubject).orElse(null);
+
+        Optional<AssignmentLimitException> usedException = policyService != null
+                ? policyService.validateAndResolveException(cleanCustodianSubject, asset, request.exceptionRequestId())
+                : Optional.empty();
         try {
             AssetAssignment saved = assignmentRepository.saveAndFlush(AssetAssignment.createPending(
                     asset,
@@ -101,16 +115,23 @@ public class AssetAssignmentService {
             asset.transitionStatus(AssetStatus.ASSIGNED);
             assetRepository.saveAndFlush(asset);
 
+            if (usedException.isPresent() && policyService != null) {
+                policyService.markExceptionConsumed(usedException.get(), saved.getId());
+            }
+
             if (complianceService != null) {
                 complianceService.recalculateForAsset(
                         asset.getId(),
                         "Asset assigned to custodian " + saved.getCustodianSubjectId());
             }
 
-            auditPublisher.publish("ASSET_ASSIGNMENT", saved.getId(), "CREATE_ASSIGNMENT",
-                    Map.of("assetId", asset.getId(),
-                            "departmentId", department.getId(),
-                            "custodianSubjectId", saved.getCustodianSubjectId()));
+            Map<String, Object> auditDetails = new LinkedHashMap<>();
+            auditDetails.put("assetId", asset.getId());
+            auditDetails.put("departmentId", department.getId());
+            auditDetails.put("custodianSubjectId", saved.getCustodianSubjectId());
+            usedException.ifPresent(ex -> auditDetails.put("exceptionReference", ex.getExceptionReference()));
+
+            auditPublisher.publish("ASSET_ASSIGNMENT", saved.getId(), "CREATE_ASSIGNMENT", auditDetails);
 
             return AssetAssignmentResponse.from(saved);
         } catch (DataIntegrityViolationException ex) {
@@ -247,6 +268,16 @@ public class AssetAssignmentService {
                 .stream()
                 .map(AssetAssignmentResponse::from)
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public CustodianAssignmentSummaryResponse getCustodianSummary(
+            String custodianSubjectId,
+            Authentication authentication) {
+        if (policyService == null) {
+            throw new IllegalStateException("AssignmentPolicyService is not configured.");
+        }
+        return policyService.getCustodianSummary(custodianSubjectId, authentication);
     }
 
     @Transactional(readOnly = true)

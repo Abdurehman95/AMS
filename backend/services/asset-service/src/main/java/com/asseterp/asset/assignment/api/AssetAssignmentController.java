@@ -1,6 +1,7 @@
 package com.asseterp.asset.assignment.api;
 
 import com.asseterp.asset.assignment.api.dto.AssetAssignmentResponse;
+import com.asseterp.asset.assignment.api.dto.AssignmentPolicyDtos.CustodianAssignmentSummaryResponse;
 import com.asseterp.asset.assignment.api.dto.CreateAssignmentRequest;
 import com.asseterp.asset.assignment.api.dto.EndAssignmentRequest;
 import com.asseterp.asset.assignment.application.AssetAssignmentService;
@@ -57,6 +58,17 @@ public class AssetAssignmentController {
         return ApiResponse.ok(
                 "Assignments retrieved",
                 assignmentService.search(assetId, departmentId, custodianSubjectId, status, pageable, authentication),
+                CorrelationIdHolder.getCurrentCorrelationId());
+    }
+
+    @GetMapping("/api/v1/assignments/custodian-summary")
+    @PreAuthorize("@authz.hasAnyPermission(authentication, 'ASSIGNMENT_READ', 'ASSIGNMENT_MANAGE', 'CUSTODY_CONFIRM')")
+    public ApiResponse<CustodianAssignmentSummaryResponse> custodianSummary(
+            @RequestParam(required = false) String custodianSubjectId,
+            Authentication authentication) {
+        return ApiResponse.ok(
+                "Custodian assignment summary retrieved",
+                assignmentService.getCustodianSummary(custodianSubjectId, authentication),
                 CorrelationIdHolder.getCurrentCorrelationId());
     }
 

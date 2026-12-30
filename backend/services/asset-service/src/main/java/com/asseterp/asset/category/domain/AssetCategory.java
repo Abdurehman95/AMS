@@ -37,6 +37,9 @@ public class AssetCategory extends AuditableEntity {
     @Column(name = "active", nullable = false)
     private boolean active = true;
 
+    @Column(name = "max_active_per_employee")
+    private Integer maxActivePerEmployee;
+
     @Version
     @Column(name = "version", nullable = false)
     private long version;
@@ -48,25 +51,68 @@ public class AssetCategory extends AuditableEntity {
         return create(code, name, description, CategoryType.HARDWARE);
     }
 
-    public static AssetCategory create(String code, String name, String description, CategoryType categoryType) {
+    public static AssetCategory create(
+            String code,
+            String name,
+            String description,
+            CategoryType categoryType) {
+        return create(code, name, description, categoryType, resolveDefaultMaxActive(code, name));
+    }
+
+    public static AssetCategory create(
+            String code,
+            String name,
+            String description,
+            CategoryType categoryType,
+            Integer maxActivePerEmployee) {
         AssetCategory c = new AssetCategory();
         c.code = normalizeCode(code);
         c.name = Objects.requireNonNull(name, "name").trim();
         c.description = description != null ? description.trim() : null;
         c.categoryType = categoryType != null ? categoryType : CategoryType.HARDWARE;
+        c.maxActivePerEmployee = maxActivePerEmployee;
         c.active = true;
         return c;
     }
 
+    public static Integer resolveDefaultMaxActive(String code, String name) {
+        String normCode = code != null ? code.trim().toUpperCase(Locale.ROOT) : "";
+        String normName = name != null ? name.trim().toUpperCase(Locale.ROOT) : "";
+        if (normCode.equals("DESKTOP")
+                || normCode.equals("DESKTOP_PC")
+                || normCode.equals("LAPTOP")
+                || normCode.equals("NOTEBOOK")
+                || normCode.equals("UPS")
+                || normName.contains("DESKTOP")
+                || normName.contains("LAPTOP")
+                || normName.equals("UPS")
+                || normName.contains("UNINTERRUPTIBLE POWER")) {
+            return 1;
+        }
+        return null;
+    }
+
     public void updateMetadata(String name, String description) {
-        updateMetadata(name, description, this.categoryType);
+        updateMetadata(name, description, this.categoryType, false, this.maxActivePerEmployee);
     }
 
     public void updateMetadata(String name, String description, CategoryType categoryType) {
+        updateMetadata(name, description, categoryType, false, this.maxActivePerEmployee);
+    }
+
+    public void updateMetadata(
+            String name,
+            String description,
+            CategoryType categoryType,
+            boolean updateMaxActiveLimit,
+            Integer maxActivePerEmployee) {
         this.name = Objects.requireNonNull(name, "name").trim();
         this.description = description != null ? description.trim() : null;
         if (categoryType != null) {
             this.categoryType = categoryType;
+        }
+        if (updateMaxActiveLimit) {
+            this.maxActivePerEmployee = maxActivePerEmployee;
         }
     }
 
@@ -104,6 +150,10 @@ public class AssetCategory extends AuditableEntity {
 
     public boolean isActive() {
         return active;
+    }
+
+    public Integer getMaxActivePerEmployee() {
+        return maxActivePerEmployee;
     }
 
     public long getVersion() {

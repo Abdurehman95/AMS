@@ -11,7 +11,7 @@ public interface OnboardingKitRepository extends JpaRepository<OnboardingKit, Lo
 
     boolean existsByItemsHardwareModelId(Long hardwareModelId);
 
-    @EntityGraph(attributePaths = {"items", "items.hardwareModel", "items.inventoryItem"})
+    @EntityGraph(attributePaths = {"items", "items.hardwareModel", "items.hardwareModel.category", "items.inventoryItem"})
     Optional<OnboardingKit> findWithItemsById(Long id);
 }
 

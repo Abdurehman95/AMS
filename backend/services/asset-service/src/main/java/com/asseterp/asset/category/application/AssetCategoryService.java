@@ -53,8 +53,16 @@ public class AssetCategoryService {
                     "Asset category with name '" + cleanName + "' already exists.");
         }
         try {
+            Integer effectiveLimit = request.maxActivePerEmployee() != null
+                    ? request.maxActivePerEmployee()
+                    : AssetCategory.resolveDefaultMaxActive(normalizedCode, cleanName);
             AssetCategory saved = categoryRepository.saveAndFlush(
-                    AssetCategory.create(normalizedCode, cleanName, request.description(), request.categoryType()));
+                    AssetCategory.create(
+                            normalizedCode,
+                            cleanName,
+                            request.description(),
+                            request.categoryType(),
+                            effectiveLimit));
             auditPublisher.publish("ASSET_CATEGORY", saved.getId(), "CREATE_ASSET_CATEGORY",
                     Map.of("code", saved.getCode(), "name", saved.getName(), "categoryType", saved.getCategoryType().name()));
             return AssetCategoryResponse.from(saved);
@@ -113,7 +121,12 @@ public class AssetCategoryService {
                     "CATEGORY_NAME_EXISTS",
                     "Asset category with name '" + cleanName + "' already exists.");
         }
-        category.updateMetadata(cleanName, request.description(), request.categoryType());
+        boolean updateLimit = Boolean.TRUE.equals(request.clearMaxActiveLimit())
+                || request.maxActivePerEmployee() != null;
+        Integer nextLimit = Boolean.TRUE.equals(request.clearMaxActiveLimit())
+                ? null
+                : request.maxActivePerEmployee();
+        category.updateMetadata(cleanName, request.description(), request.categoryType(), updateLimit, nextLimit);
         AssetCategory saved = categoryRepository.saveAndFlush(category);
         auditPublisher.publish("ASSET_CATEGORY", saved.getId(), "UPDATE_ASSET_CATEGORY",
                 Map.of("code", saved.getCode(), "name", saved.getName(), "categoryType", saved.getCategoryType().name()));
