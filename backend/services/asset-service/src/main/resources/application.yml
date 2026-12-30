@@ -78,6 +78,17 @@ asseterp:
   documents:
     storage-root: ${ASSET_DOCUMENT_STORAGE_ROOT:./local-storage/documents}
     max-size-bytes: ${ASSET_DOCUMENT_MAX_BYTES:10485760}
+  software:
+    reservation:
+      ttl-hours: ${SOFTWARE_RESERVATION_TTL_HOURS:72}
+      install-grace-hours: ${SOFTWARE_RESERVATION_INSTALL_GRACE_HOURS:24}
+      expire-poll-ms: ${SOFTWARE_RESERVATION_EXPIRE_POLL_MS:60000}
   integration:
     reporting-service-url: ${REPORTING_SERVICE_URL:http://localhost:8083}
+  audit:
+    internal-token: ${INTERNAL_AUDIT_TOKEN:}
+    outbox:
+      poll-ms: ${AUDIT_OUTBOX_POLL_MS:5000}
+      initial-delay-ms: ${AUDIT_OUTBOX_INITIAL_DELAY_MS:5000}
+      max-attempts: ${AUDIT_OUTBOX_MAX_ATTEMPTS:10}
 

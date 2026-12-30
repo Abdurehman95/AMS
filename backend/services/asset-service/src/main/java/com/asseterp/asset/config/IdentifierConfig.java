@@ -26,6 +26,9 @@ public class IdentifierConfig {
     public static final String PREFIX_LICENSE = "LIC";
     public static final String SEQ_LICENSE = "seq_license_code";
 
+    public static final String PREFIX_LICENSE_RESERVATION = "RES";
+    public static final String SEQ_LICENSE_RESERVATION = "seq_license_reservation_ref";
+
     public static final String PREFIX_INVENTORY = "INV";
     public static final String SEQ_INVENTORY = "seq_inventory_sku";
 
@@ -33,6 +36,9 @@ public class IdentifierConfig {
     public static final String SEQ_SOFTWARE_REQUEST = "seq_software_request_ref";
     public static final String PREFIX_DEACTIVATION_TASK = "DTK";
     public static final String SEQ_DEACTIVATION_TASK = "seq_offboarding_deactivation_task_ref";
+
+    public static final String PREFIX_ASSIGNMENT_EXCEPTION = "EXC";
+    public static final String SEQ_ASSIGNMENT_EXCEPTION = "seq_assignment_exception_ref";
 
     @Bean
     public BusinessIdentifierGenerator businessIdentifierGenerator(JdbcTemplate jdbcTemplate) {
