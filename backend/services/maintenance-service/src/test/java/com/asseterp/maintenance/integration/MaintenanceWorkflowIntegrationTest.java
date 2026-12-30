@@ -393,8 +393,14 @@ class MaintenanceWorkflowIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("CLOSED"));
 
-        verify(assetServiceClient).transitionAssetStatus(
-                eq(50L), eq("ASSIGNED"), eq("GOOD"), any(), any());
+        // Confirm receipt enqueues a durable domain outbox event (MAINTENANCE_ASSET_STATUS_SYNC)
+        // instead of making a fragile synchronous call to asset-service inside the transaction.
+        mockMvc.perform(get("/api/v1/maintenance/audit-outbox/events?eventCategory=DOMAIN&destinationService=asset-service")
+                        .with(jwtFor("admin-1", "SYSTEM_ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content[0].action").value("MAINTENANCE_ASSET_STATUS_SYNC"))
+                .andExpect(jsonPath("$.data.content[0].destinationService").value("asset-service"))
+                .andExpect(jsonPath("$.data.content[0].status").value("PENDING"));
 
         // 9. Reopening creates a linked follow-up request while preserving CLOSED record
         mockMvc.perform(post("/api/v1/maintenance/requests/" + reqId + "/reopen")
