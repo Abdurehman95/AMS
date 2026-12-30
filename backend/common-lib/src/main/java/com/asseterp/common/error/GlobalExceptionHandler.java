@@ -16,11 +16,16 @@ import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /**
  * Centralized ProblemDetail exception handler shared by MVC microservices.
@@ -34,6 +39,7 @@ public class GlobalExceptionHandler {
     public ProblemDetail handleAssetErpException(AssetErpException ex, HttpServletRequest request) {
         ProblemDetail problem = baseProblem(ex.getStatus(), ex.getStatus().getReasonPhrase(),
                 ex.getMessage(), ex.getErrorCode(), request);
+        ex.getProperties().forEach(problem::setProperty);
         return problem;
     }
 
@@ -68,13 +74,49 @@ public class GlobalExceptionHandler {
         return problem;
     }
 
-    @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class, IllegalArgumentException.class})
+    @ExceptionHandler({
+            HttpMessageNotReadableException.class,
+            MethodArgumentTypeMismatchException.class,
+            MissingServletRequestParameterException.class,
+            MissingServletRequestPartException.class,
+            IllegalArgumentException.class
+    })
     public ProblemDetail handleBadRequest(Exception ex, HttpServletRequest request) {
         return baseProblem(
                 HttpStatus.BAD_REQUEST,
                 "Invalid request",
                 "The request payload or parameter format is invalid.",
                 ErrorCode.VALIDATION_ERROR.name(),
+                request);
+    }
+
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    public ProblemDetail handleUnsupportedMediaType(HttpMediaTypeNotSupportedException ex, HttpServletRequest request) {
+        return baseProblem(
+                HttpStatus.UNSUPPORTED_MEDIA_TYPE,
+                "Unsupported media type",
+                "The request content type is not supported.",
+                "UNSUPPORTED_MEDIA_TYPE",
+                request);
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ProblemDetail handleMaxUploadSize(MaxUploadSizeExceededException ex, HttpServletRequest request) {
+        return baseProblem(
+                HttpStatus.PAYLOAD_TOO_LARGE,
+                "File too large",
+                "The uploaded file exceeds the maximum permitted size.",
+                "PAYLOAD_TOO_LARGE",
+                request);
+    }
+
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ProblemDetail handleNoResourceFound(NoResourceFoundException ex, HttpServletRequest request) {
+        return baseProblem(
+                HttpStatus.NOT_FOUND,
+                "Resource not found",
+                "The requested endpoint or resource was not found.",
+                ErrorCode.RESOURCE_NOT_FOUND.name(),
                 request);
     }
 

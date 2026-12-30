@@ -26,6 +26,7 @@ public final class PermissionCodes {
 
     public static final String ASSIGNMENT_READ = "ASSIGNMENT_READ";
     public static final String ASSIGNMENT_MANAGE = "ASSIGNMENT_MANAGE";
+    public static final String ASSIGNMENT_EXCEPTION_APPROVE = "ASSIGNMENT_EXCEPTION_APPROVE";
     public static final String CUSTODY_CONFIRM = "CUSTODY_CONFIRM";
 
     public static final String TRANSFER_READ = "TRANSFER_READ";

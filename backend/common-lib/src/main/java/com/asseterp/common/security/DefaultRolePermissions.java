@@ -27,8 +27,7 @@ public final class DefaultRolePermissions {
             PermissionCodes.DISPOSAL_APPROVE,
             PermissionCodes.MAINTENANCE_APPROVE,
             PermissionCodes.DEPARTMENT_CATEGORY_MANAGE,
-            PermissionCodes.EMPLOYEE_MANAGE,
-            PermissionCodes.SOFTWARE_READ
+            PermissionCodes.EMPLOYEE_MANAGE
     );
 
     public static final Map<String, Set<String>> ROLE_TO_PERMISSIONS = Map.of(
@@ -160,6 +159,7 @@ public final class DefaultRolePermissions {
                     PermissionCodes.ASSET_READ,
                     PermissionCodes.RECEIVING_READ,
                     PermissionCodes.ASSIGNMENT_READ,
+                    PermissionCodes.ASSIGNMENT_EXCEPTION_APPROVE,
                     PermissionCodes.TRANSFER_READ,
                     PermissionCodes.TRANSFER_APPROVE,
                     PermissionCodes.DISPOSAL_READ,
