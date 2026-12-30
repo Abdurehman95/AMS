@@ -61,7 +61,7 @@ const PENDING_CUSTODY_COLUMNS: readonly DataTableColumn<AssetAssignment>[] = [
     header: "Asset",
     cell: (row) => (
       <div>
-        <div className="font-mono text-xs font-semibold">{row.assetTag}</div>
+        <div className="text-xs font-medium tabular-nums">{row.assetTag}</div>
         <div className="text-xs text-muted-foreground">{row.assetName}</div>
       </div>
     ),
@@ -353,7 +353,7 @@ export function CustodianDashboard({
                     className="flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2 text-xs"
                   >
                     <div>
-                      <span className="font-mono font-semibold">{tr.assetTag}</span>{" "}
+                      <span className="font-medium tabular-nums">{tr.assetTag}</span>{" "}
                       <span className="text-muted-foreground">
                         ({tr.fromDepartmentCode} → {tr.toDepartmentCode})
                       </span>
@@ -464,7 +464,7 @@ export function CustodianDashboard({
                 header: "Asset",
                 cell: (row) => (
                   <div>
-                    <div className="font-mono text-xs font-semibold">
+                    <div className="text-xs font-medium tabular-nums">
                       {row.assetTag}
                     </div>
                     <div className="text-xs text-muted-foreground">

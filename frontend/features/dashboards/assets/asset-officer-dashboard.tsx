@@ -74,7 +74,7 @@ const ASSIGNMENT_COLUMNS: readonly DataTableColumn<AssetAssignment>[] = [
     header: "Asset",
     cell: (row) => (
       <div>
-        <div className="font-mono text-xs font-semibold">{row.assetTag}</div>
+        <div className="text-xs font-medium tabular-nums">{row.assetTag}</div>
         <div className="text-xs text-muted-foreground">{row.assetName}</div>
       </div>
     ),
@@ -107,7 +107,7 @@ const TRANSFER_COLUMNS: readonly DataTableColumn<AssetTransfer>[] = [
     key: "asset",
     header: "Asset",
     cell: (row) => (
-      <span className="font-mono text-xs font-semibold">{row.assetTag}</span>
+      <span className="text-xs font-medium tabular-nums">{row.assetTag}</span>
     ),
   },
   {
@@ -376,7 +376,7 @@ export function AssetOfficerDashboard() {
                   className="flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs"
                 >
                   <div className="min-w-0 flex-1">
-                    <p className="font-mono font-semibold text-foreground">
+                    <p className="font-medium text-foreground tabular-nums">
                       {req.requestReference} · {req.assetTagSnapshot}
                     </p>
                     <p className="truncate text-muted-foreground">

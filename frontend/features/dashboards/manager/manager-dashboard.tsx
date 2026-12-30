@@ -54,7 +54,7 @@ const TRANSFER_COLUMNS: readonly DataTableColumn<AssetTransfer>[] = [
     key: "tag",
     header: "Asset",
     cell: (row) => (
-      <span className="font-mono text-xs font-semibold">{row.assetTag}</span>
+      <span className="text-xs font-medium tabular-nums">{row.assetTag}</span>
     ),
   },
   {
@@ -93,7 +93,7 @@ const DISPOSAL_COLUMNS: readonly DataTableColumn<DisposalRequest>[] = [
     header: "Asset",
     cell: (row) => (
       <div>
-        <div className="font-mono text-xs font-semibold">{row.assetTag}</div>
+        <div className="text-xs font-medium tabular-nums">{row.assetTag}</div>
         <div className="text-xs text-muted-foreground">{row.assetName}</div>
       </div>
     ),

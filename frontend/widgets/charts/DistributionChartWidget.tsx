@@ -300,7 +300,7 @@ export function DistributionChartWidget({
                     }`}
                   >
                     <StatusBadge label={item.label} tone={item.tone} />
-                    <span className="font-mono font-semibold text-foreground">
+                    <span className="font-medium text-foreground tabular-nums">
                       {item.count}
                       {showPercentages ? ` (${pct}%)` : ""}
                     </span>
@@ -308,7 +308,7 @@ export function DistributionChartWidget({
                 ) : (
                   <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-md border px-2.5 py-1.5 text-xs">
                     <StatusBadge label={item.label} tone={item.tone} />
-                    <span className="font-mono font-semibold text-foreground">
+                    <span className="font-medium text-foreground tabular-nums">
                       {item.count}
                       {showPercentages ? ` (${pct}%)` : ""}
                     </span>

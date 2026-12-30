@@ -40,7 +40,7 @@ const RECEIVING_COLUMNS: readonly DataTableColumn<ReceivingRecord>[] = [
     key: "ref",
     header: "Reference",
     cell: (row) => (
-      <span className="font-mono text-xs font-semibold">
+      <span className="text-xs font-medium tabular-nums">
         {row.receivingReference}
       </span>
     ),
@@ -116,7 +116,7 @@ const SPARE_PART_COLUMNS: readonly DataTableColumn<SparePart>[] = [
     key: "code",
     header: "Part Code",
     cell: (row) => (
-      <span className="font-mono text-xs font-semibold">{row.partCode}</span>
+      <span className="text-xs font-medium tabular-nums">{row.partCode}</span>
     ),
   },
   {

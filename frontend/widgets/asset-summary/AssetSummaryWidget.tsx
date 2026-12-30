@@ -65,7 +65,7 @@ export function AssetSummaryWidget({
                 className="flex items-center justify-between rounded-md border px-3 py-2 text-sm"
               >
                 <StatusBadge label={item.status} tone={item.tone} />
-                <span className="font-mono font-semibold">{item.count}</span>
+                <span className="font-medium tabular-nums">{item.count}</span>
               </li>
             ))}
           </ul>

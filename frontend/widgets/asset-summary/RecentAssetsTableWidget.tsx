@@ -35,7 +35,7 @@ const COLUMNS: readonly DataTableColumn<Asset>[] = [
     key: "assetTag",
     header: "Asset Tag",
     cell: (row) => (
-      <span className="font-mono text-xs font-semibold">{row.assetTag}</span>
+      <span className="text-xs font-medium tabular-nums">{row.assetTag}</span>
     ),
   },
   {

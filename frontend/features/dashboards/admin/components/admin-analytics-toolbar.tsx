@@ -132,7 +132,7 @@ export function AdminAnalyticsToolbar({
             <Bell className="size-4 text-primary" aria-hidden="true" />
             <span>Notifications</span>
             {unreadCount > 0 ? (
-              <Badge className="h-4 min-w-4 bg-brand-orange px-1 font-mono text-[10px] font-bold text-brand-orange-foreground">
+              <Badge className="h-4 min-w-4 bg-brand-orange px-1 text-[10px] font-medium text-brand-orange-foreground tabular-nums">
                 {unreadCount}
               </Badge>
             ) : null}
@@ -172,7 +172,7 @@ export function AdminAnalyticsToolbar({
                       className="flex flex-col items-start gap-0.5 py-2"
                     >
                       <div className="flex w-full items-center justify-between gap-2">
-                        <span className="truncate font-mono text-[11px] font-semibold text-foreground">
+                        <span className="truncate text-[11px] font-medium text-foreground tabular-nums">
                           {log.action} · {log.entityType} #{log.entityId}
                         </span>
                         {isUnread ? (

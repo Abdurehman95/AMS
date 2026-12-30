@@ -66,15 +66,35 @@ import {
   formatTimestamp,
 } from "@/features/dashboards/shared/format-error";
 
+function formatActionLabel(raw: string): string {
+  return raw
+    .toLowerCase()
+    .split("_")
+    .filter(Boolean)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(" ");
+}
+
+function formatShortSubject(subjectId: string): string {
+  if (!subjectId) return "—";
+  if (subjectId.length <= 16) return subjectId;
+  return `${subjectId.slice(0, 8)}…${subjectId.slice(-4)}`;
+}
+
 const AUDIT_COLUMNS: readonly DataTableColumn<AuditLog>[] = [
   {
     key: "action",
     header: "Action",
     cell: (row) => (
-      <div>
-        <div className="font-mono text-xs font-semibold">{row.action}</div>
-        <div className="text-xs text-muted-foreground">
-          {row.entityType} #{row.entityId}
+      <div className="min-w-0">
+        <div
+          className="truncate text-[13px] font-medium text-foreground"
+          title={row.action}
+        >
+          {formatActionLabel(row.action)}
+        </div>
+        <div className="truncate text-[12px] font-normal text-muted-foreground">
+          {formatActionLabel(row.entityType)} #{row.entityId}
         </div>
       </div>
     ),
@@ -83,15 +103,20 @@ const AUDIT_COLUMNS: readonly DataTableColumn<AuditLog>[] = [
     key: "service",
     header: "Service",
     cell: (row) => (
-      <span className="font-mono text-xs">{row.serviceName}</span>
+      <span className="text-[12.5px] font-normal text-muted-foreground">
+        {row.serviceName}
+      </span>
     ),
   },
   {
     key: "actor",
     header: "Performed By",
     cell: (row) => (
-      <span className="font-mono text-xs text-muted-foreground">
-        {row.performedBySubjectId}
+      <span
+        className="font-mono text-[12px] font-normal text-muted-foreground"
+        title={row.performedBySubjectId}
+      >
+        {formatShortSubject(row.performedBySubjectId)}
       </span>
     ),
   },
@@ -109,7 +134,7 @@ const AUDIT_COLUMNS: readonly DataTableColumn<AuditLog>[] = [
     key: "time",
     header: "Timestamp",
     cell: (row) => (
-      <span className="text-xs text-muted-foreground">
+      <span className="whitespace-nowrap text-[12px] font-normal tabular-nums text-muted-foreground">
         {formatTimestamp(row.eventTimestamp)}
       </span>
     ),
@@ -121,7 +146,7 @@ const REPORT_HISTORY_COLUMNS: readonly DataTableColumn<ReportRecord>[] = [
     key: "ref",
     header: "Reference",
     cell: (row) => (
-      <span className="font-mono text-xs font-semibold">
+      <span className="font-mono text-[12.5px] font-medium text-foreground">
         {row.reportReference}
       </span>
     ),
@@ -129,12 +154,20 @@ const REPORT_HISTORY_COLUMNS: readonly DataTableColumn<ReportRecord>[] = [
   {
     key: "type",
     header: "Report Type",
-    cell: (row) => row.reportType,
+    cell: (row) => (
+      <span className="text-[13px] font-normal text-foreground">
+        {row.reportType}
+      </span>
+    ),
   },
   {
     key: "count",
     header: "Records",
-    cell: (row) => <span className="font-mono text-xs">{row.recordCount}</span>,
+    cell: (row) => (
+      <span className="text-[12.5px] font-normal tabular-nums text-muted-foreground">
+        {row.recordCount}
+      </span>
+    ),
   },
   {
     key: "status",
@@ -150,7 +183,7 @@ const REPORT_HISTORY_COLUMNS: readonly DataTableColumn<ReportRecord>[] = [
     key: "generatedAt",
     header: "Generated",
     cell: (row) => (
-      <span className="text-xs text-muted-foreground">
+      <span className="whitespace-nowrap text-[12px] font-normal tabular-nums text-muted-foreground">
         {formatTimestamp(row.generatedAt)}
       </span>
     ),
@@ -162,14 +195,16 @@ const TRANSFER_COLUMNS: readonly DataTableColumn<AssetTransfer>[] = [
     key: "tag",
     header: "Asset",
     cell: (row) => (
-      <span className="font-mono text-xs font-semibold">{row.assetTag}</span>
+      <span className="font-mono text-[12.5px] font-medium text-foreground">
+        {row.assetTag}
+      </span>
     ),
   },
   {
     key: "route",
     header: "Department Transfer",
     cell: (row) => (
-      <span className="text-xs">
+      <span className="text-[13px] font-normal text-muted-foreground">
         {row.fromDepartmentCode} → {row.toDepartmentCode}
       </span>
     ),
@@ -188,13 +223,19 @@ const DISPOSAL_COLUMNS: readonly DataTableColumn<DisposalRequest>[] = [
     key: "tag",
     header: "Asset",
     cell: (row) => (
-      <span className="font-mono text-xs font-semibold">{row.assetTag}</span>
+      <span className="font-mono text-[12.5px] font-medium text-foreground">
+        {row.assetTag}
+      </span>
     ),
   },
   {
     key: "reason",
     header: "Reason",
-    cell: (row) => <span className="text-xs">{row.reason}</span>,
+    cell: (row) => (
+      <span className="text-[13px] font-normal text-muted-foreground">
+        {row.reason}
+      </span>
+    ),
   },
   {
     key: "status",

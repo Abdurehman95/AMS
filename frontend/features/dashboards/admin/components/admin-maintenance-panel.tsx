@@ -87,25 +87,25 @@ export function AdminMaintenanceAndLifecyclePanel({
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
             <div className="rounded-lg border bg-muted/40 p-2.5">
               <p className="text-[11px] text-muted-foreground">Total Requests</p>
-              <p className="mt-0.5 font-mono text-lg font-semibold tabular-nums text-primary">
+              <p className="mt-0.5 text-lg font-medium tabular-nums text-primary">
                 {performance.total}
               </p>
             </div>
             <div className="rounded-lg border bg-muted/40 p-2.5">
               <p className="text-[11px] text-muted-foreground">Completed</p>
-              <p className="mt-0.5 font-mono text-lg font-semibold tabular-nums text-success">
+              <p className="mt-0.5 text-lg font-medium tabular-nums text-success">
                 {performance.completed}
               </p>
             </div>
             <div className="rounded-lg border bg-muted/40 p-2.5">
               <p className="text-[11px] text-muted-foreground">In Progress</p>
-              <p className="mt-0.5 font-mono text-lg font-semibold tabular-nums text-primary">
+              <p className="mt-0.5 text-lg font-medium tabular-nums text-primary">
                 {performance.inProgress}
               </p>
             </div>
             <div className="rounded-lg border bg-muted/40 p-2.5">
               <p className="text-[11px] text-muted-foreground">Pending</p>
-              <p className="mt-0.5 font-mono text-lg font-semibold tabular-nums text-brand-orange-text">
+              <p className="mt-0.5 text-lg font-medium tabular-nums text-brand-orange-text">
                 {performance.pending}
               </p>
             </div>
@@ -183,7 +183,7 @@ export function AdminMaintenanceAndLifecyclePanel({
         <CardContent className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div className="rounded-lg border p-3">
             <p className="text-xs text-muted-foreground">Registered Assets</p>
-            <p className="mt-1 font-mono text-lg font-semibold tabular-nums text-primary">
+            <p className="mt-1 text-lg font-medium tabular-nums text-primary">
               {lifecycleCounts.registrations}
             </p>
           </div>

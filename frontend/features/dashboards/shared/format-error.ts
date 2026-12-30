@@ -6,6 +6,10 @@ export function formatQueryError(error: unknown): string | null {
   }
   if (error instanceof ApiClientError) {
     if (error.status === 403) {
+      const detail = error.message?.trim();
+      if (detail && detail.toLowerCase() !== "forbidden" && detail.toLowerCase() !== "access denied") {
+        return detail;
+      }
       return "Access denied by backend security policy (403 ACCESS_DENIED).";
     }
     return error.message;
