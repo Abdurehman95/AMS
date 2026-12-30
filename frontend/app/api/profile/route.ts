@@ -510,7 +510,7 @@ export async function GET(request: NextRequest) {
 
   const res = NextResponse.json({ profile: result.profile });
   if (latestJwt) {
-    await persistRefreshedSessionCookie(res, latestJwt);
+    await persistRefreshedSessionCookie(res, latestJwt, request);
   }
   return res;
 }

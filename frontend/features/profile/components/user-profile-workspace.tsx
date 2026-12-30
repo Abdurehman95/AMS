@@ -392,7 +392,7 @@ export function UserProfileWorkspace() {
               <p className="text-xs font-medium text-muted-foreground">
                 Employee ID
               </p>
-              <p className="font-mono text-sm font-semibold text-foreground">
+              <p className="text-sm font-medium text-foreground tabular-nums">
                 {profile.employee?.employeeCode ?? "Not linked"}
               </p>
             </div>
@@ -625,7 +625,7 @@ export function UserProfileWorkspace() {
                   <ShieldCheck className="size-4 shrink-0" aria-hidden="true" />
                   <span>System Role</span>
                 </dt>
-                <dd className="min-w-0 font-mono text-xs font-semibold text-foreground sm:text-sm">
+                <dd className="min-w-0 text-xs font-medium text-foreground sm:text-sm tabular-nums">
                   {systemRoleText}
                 </dd>
               </div>

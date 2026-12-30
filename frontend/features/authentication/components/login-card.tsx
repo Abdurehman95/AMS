@@ -56,7 +56,7 @@ const COPY: Record<
     usernameLabel: "Username",
     usernamePlaceholder: "Enter your username",
     passwordLabel: "Password",
-    passwordPlaceholder: "Enter your password",
+    passwordPlaceholder: "••••••••",
     invalidUsername: "Invalid username",
     invalidPassword: "Invalid password",
     loginCta: "Login",
@@ -76,7 +76,7 @@ const COPY: Record<
     usernameLabel: "የተጠቃሚ ስም",
     usernamePlaceholder: "የተጠቃሚ ስምዎን ያስገቡ",
     passwordLabel: "የይለፍ ቃል",
-    passwordPlaceholder: "የይለፍ ቃልዎን ያስገቡ",
+    passwordPlaceholder: "••••••••",
     invalidUsername: "ልክ ያልሆነ የተጠቃሚ ስም",
     invalidPassword: "ልክ ያልሆነ የይለፍ ቃል",
     loginCta: "ግባ",
@@ -166,7 +166,9 @@ export function LoginCard({
             ? "KeycloakUnavailable"
             : result.code === "AccountSetupRequired"
               ? "AccountSetupRequired"
-              : "InvalidCredentials",
+              : result.code === "AccountTemporarilyLocked"
+                ? "AccountTemporarilyLocked"
+                : "InvalidCredentials",
         );
         setPendingMode(null);
         return;
