@@ -76,4 +76,6 @@ asseterp:
   integration:
     asset-service-url: ${ASSET_SERVICE_URL:http://localhost:8081}
     maintenance-service-url: ${MAINTENANCE_SERVICE_URL:http://localhost:8082}
+  audit:
+    internal-token: ${INTERNAL_AUDIT_TOKEN:}
 

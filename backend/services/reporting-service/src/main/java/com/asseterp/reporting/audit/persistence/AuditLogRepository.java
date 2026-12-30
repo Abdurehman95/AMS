@@ -1,6 +1,7 @@
 package com.asseterp.reporting.audit.persistence;
 
 import com.asseterp.reporting.audit.domain.AuditLog;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -16,4 +17,6 @@ public interface AuditLogRepository extends JpaRepository<AuditLog, Long>, JpaSp
 
     Page<AuditLog> findByPerformedBySubjectId(
             String performedBySubjectId, Pageable pageable);
+
+    List<AuditLog> findByCorrelationIdOrderByEventTimestampAscIdAsc(String correlationId);
 }
