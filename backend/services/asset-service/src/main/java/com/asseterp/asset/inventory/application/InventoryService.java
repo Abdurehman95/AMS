@@ -2,6 +2,7 @@ package com.asseterp.asset.inventory.application;
 
 import com.asseterp.asset.activity.application.OperationalActivityService;
 import com.asseterp.asset.activity.domain.ActivityScope;
+import com.asseterp.asset.audit.AuditPublisher;
 import com.asseterp.asset.config.IdentifierConfig;
 import com.asseterp.asset.category.domain.AssetCategory;
 import com.asseterp.asset.category.persistence.AssetCategoryRepository;
@@ -22,28 +23,41 @@ import com.asseterp.asset.inventory.persistence.InventoryItemRepository;
 import com.asseterp.asset.inventory.persistence.InventoryTransactionRepository;
 import com.asseterp.asset.location.domain.Location;
 import com.asseterp.asset.location.persistence.LocationRepository;
+import com.asseterp.common.audit.AuditResult;
+import com.asseterp.common.error.BusinessRuleException;
 import com.asseterp.common.error.ResourceConflictException;
 import com.asseterp.common.error.ResourceNotFoundException;
 import com.asseterp.common.identifier.BusinessIdentifierGenerator;
 import com.asseterp.common.pagination.PageResponse;
 import com.asseterp.common.pagination.PageableValidator;
 import com.asseterp.common.security.SecuritySubjectUtils;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import jakarta.persistence.criteria.Predicate;
+import java.time.Instant;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 public class InventoryService {
 
+    private static final int MAX_IDEMPOTENCY_KEY_LENGTH = 120;
     private static final Set<String> ALLOWED_SORT_FIELDS = Set.of("id", "sku", "name", "availableQuantity", "minimumQuantity", "createdAt");
     private static final Sort DEFAULT_SORT = Sort.by(Sort.Direction.ASC, "name");
 
@@ -54,6 +68,28 @@ public class InventoryService {
     private final LocationRepository locationRepository;
     private final OperationalActivityService activityService;
     private final BusinessIdentifierGenerator identifierGenerator;
+
+    @PersistenceContext
+    private EntityManager entityManager;
+
+    private AuditPublisher auditPublisher;
+    private TransactionTemplate transactionTemplate;
+    private TransactionTemplate readOnlyTemplate;
+
+    @Autowired(required = false)
+    public void setAuditPublisher(AuditPublisher auditPublisher) {
+        this.auditPublisher = auditPublisher;
+    }
+
+    @Autowired(required = false)
+    public void setTransactionManager(PlatformTransactionManager transactionManager) {
+        if (transactionManager != null) {
+            this.transactionTemplate = new TransactionTemplate(transactionManager);
+            TransactionTemplate ro = new TransactionTemplate(transactionManager);
+            ro.setReadOnly(true);
+            this.readOnlyTemplate = ro;
+        }
+    }
 
     public InventoryService(
             InventoryItemRepository itemRepository,
@@ -126,13 +162,20 @@ public class InventoryService {
         if (request.initialQuantity() > 0) {
             txRepository.save(InventoryTransaction.create(
                     saved, InventoryTransactionType.RECEIVE, request.initialQuantity(),
-                    saved.getAvailableQuantity(), "INITIAL_STOCK", String.valueOf(saved.getId()),
+                    0, saved.getAvailableQuantity(), null, "INITIAL_STOCK", String.valueOf(saved.getId()),
                     null, "Initial stock quantity", actor));
         }
         reconcileAlert(saved, actor);
         activityService.record("CREATE_INVENTORY_ITEM", ActivityScope.RECEIVING, "INVENTORY_ITEM",
                 saved.getId(), saved.getSku(), null,
                 "Created " + saved.getItemType() + " item " + saved.getName() + " (qty: " + saved.getAvailableQuantity() + ")");
+        if (auditPublisher != null) {
+            auditPublisher.publishChange("INVENTORY_ITEM", saved.getId(), saved.getSku(),
+                    "INVENTORY_ITEM_CREATED", null, AuditResult.SUCCESS, null,
+                    Map.of(),
+                    Map.of("sku", saved.getSku(), "availableQuantity", saved.getAvailableQuantity(), "minimumQuantity", saved.getMinimumQuantity()),
+                    Map.of("itemType", saved.getItemType().name()));
+        }
         return toResponse(saved);
     }
 
@@ -140,6 +183,7 @@ public class InventoryService {
     public InventoryItemResponse update(Long id, UpdateInventoryItemRequest request, Authentication auth) {
         InventoryItem item = itemRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Inventory item not found: " + id));
+        int prevMin = item.getMinimumQuantity();
         AssetCategory category = request.categoryId() != null
                 ? categoryRepository.findById(request.categoryId())
                         .orElseThrow(() -> new ResourceNotFoundException("Category not found: " + request.categoryId()))
@@ -155,16 +199,62 @@ public class InventoryService {
         activityService.record("UPDATE_INVENTORY_ITEM", ActivityScope.ASSET, "INVENTORY_ITEM",
                 item.getId(), item.getSku(), null,
                 "Updated inventory item " + item.getName() + " (threshold: " + item.getMinimumQuantity() + ")");
+        if (auditPublisher != null) {
+            auditPublisher.publishChange("INVENTORY_ITEM", item.getId(), item.getSku(),
+                    "INVENTORY_ITEM_UPDATED", null, AuditResult.SUCCESS, null,
+                    Map.of("minimumQuantity", prevMin),
+                    Map.of("minimumQuantity", item.getMinimumQuantity(), "active", item.isActive()),
+                    Map.of("sku", item.getSku()));
+        }
         return toResponse(item);
     }
 
-    @Transactional
     public InventoryTransactionResponse recordTransaction(
             Long itemId, InventoryTransactionRequest request, Authentication auth) {
+        return recordTransaction(itemId, request, null, auth);
+    }
+
+    public InventoryTransactionResponse recordTransaction(
+            Long itemId,
+            InventoryTransactionRequest request,
+            String idempotencyKeyHeader,
+            Authentication auth) {
         String actor = SecuritySubjectUtils.requireSubject(auth);
-        return applyLockedTransaction(itemId, request.transactionType(), request.quantity(),
-                request.referenceType(), request.referenceId(), request.custodianSubjectId(),
-                request.notes(), actor);
+        String idempotencyKey = resolveIdempotencyKey(request.idempotencyKey(), idempotencyKeyHeader);
+        if (request.quantity() <= 0) {
+            throw new BusinessRuleException("INVALID_QUANTITY", HttpStatus.BAD_REQUEST,
+                    "Transaction quantity must be positive.");
+        }
+        if (transactionTemplate == null) {
+            return applyAtomicTransaction(itemId, request.transactionType(), request.quantity(),
+                    idempotencyKey, request.referenceType(), request.referenceId(),
+                    request.custodianSubjectId(), request.notes(), actor);
+        }
+        try {
+            return transactionTemplate.execute(status ->
+                    applyAtomicTransaction(itemId, request.transactionType(), request.quantity(),
+                            idempotencyKey, request.referenceType(), request.referenceId(),
+                            request.custodianSubjectId(), request.notes(), actor));
+        } catch (DataIntegrityViolationException ex) {
+            if (idempotencyKey != null) {
+                InventoryTransactionResponse replayed = findIdempotentReplay(
+                        idempotencyKey, itemId, request.transactionType(), request.quantity());
+                if (replayed != null) {
+                    return replayed;
+                }
+            }
+            throw ex;
+        } catch (ResourceConflictException ex) {
+            // If a concurrent identical retry lost the row lock after the winner committed, replay instead of failing.
+            if (idempotencyKey != null && "INSUFFICIENT_STOCK".equals(ex.getErrorCode())) {
+                InventoryTransactionResponse replayed = findIdempotentReplay(
+                        idempotencyKey, itemId, request.transactionType(), request.quantity());
+                if (replayed != null) {
+                    return replayed;
+                }
+            }
+            throw ex;
+        }
     }
 
     @Transactional
@@ -177,18 +267,193 @@ public class InventoryService {
             String custodianSubjectId,
             String notes,
             String actor) {
-        InventoryItem item = itemRepository.findByIdForUpdate(itemId)
+        return applyAtomicTransaction(itemId, type, quantity, null,
+                referenceType, referenceId, custodianSubjectId, notes, actor);
+    }
+
+    @Transactional
+    public InventoryTransactionResponse applyAtomicTransaction(
+            Long itemId,
+            InventoryTransactionType type,
+            int quantity,
+            String idempotencyKey,
+            String referenceType,
+            String referenceId,
+            String custodianSubjectId,
+            String notes,
+            String actor) {
+        if (quantity <= 0) {
+            throw new BusinessRuleException("INVALID_QUANTITY", HttpStatus.BAD_REQUEST,
+                    "Transaction quantity must be positive.");
+        }
+        String normalizedKey = resolveIdempotencyKey(idempotencyKey, null);
+        if (normalizedKey != null) {
+            Optional<InventoryTransaction> existing = txRepository.findByIdempotencyKey(normalizedKey);
+            if (existing.isPresent()) {
+                return validateAndMapIdempotentMatch(existing.get(), itemId, type, quantity);
+            }
+        }
+
+        Instant now = Instant.now();
+        int updated;
+        int delta;
+        Integer previousAvailable = null;
+
+        switch (type) {
+            case RECEIVE, RETURN -> {
+                updated = itemRepository.addAvailableAtomic(itemId, quantity, now);
+                if (updated == 0) {
+                    throw new ResourceNotFoundException("Inventory item not found: " + itemId);
+                }
+                delta = quantity;
+            }
+            case ISSUE -> {
+                updated = itemRepository.deductAvailableAtomic(itemId, quantity, now);
+                if (updated == 0) {
+                    throwStockConflictOrNotFound(itemId, quantity,
+                            "INSUFFICIENT_STOCK",
+                            "Insufficient available stock. The requested quantity cannot be issued.");
+                }
+                delta = -quantity;
+            }
+            case DAMAGED -> {
+                updated = itemRepository.markDamagedAtomic(itemId, quantity, now);
+                if (updated == 0) {
+                    throwStockConflictOrNotFound(itemId, quantity,
+                            "INSUFFICIENT_STOCK",
+                            "Cannot mark more damaged units than currently available.");
+                }
+                delta = -quantity;
+            }
+            case RESERVE -> {
+                updated = itemRepository.reserveAtomic(itemId, quantity, now);
+                if (updated == 0) {
+                    throwStockConflictOrNotFound(itemId, quantity,
+                            "INSUFFICIENT_STOCK",
+                            "Insufficient available stock to reserve the requested quantity.");
+                }
+                delta = -quantity;
+            }
+            case RELEASE -> {
+                updated = itemRepository.releaseAtomic(itemId, quantity, now);
+                if (updated == 0) {
+                    throwReleaseConflictOrNotFound(itemId, quantity);
+                }
+                delta = quantity;
+            }
+            case ADJUST -> {
+                InventoryItem locked = itemRepository.findByIdForUpdate(itemId)
+                        .orElseThrow(() -> new ResourceNotFoundException("Inventory item not found: " + itemId));
+                previousAvailable = locked.getAvailableQuantity();
+                updated = itemRepository.adjustAvailableAtomic(itemId, quantity, now);
+                if (updated == 0) {
+                    throw new ResourceNotFoundException("Inventory item not found: " + itemId);
+                }
+                delta = quantity;
+            }
+            default -> throw new IllegalArgumentException("Unsupported transaction type: " + type);
+        }
+
+        // Reload fresh post-UPDATE database state while PostgreSQL holds the row lock for this transaction.
+        InventoryItem item = itemRepository.findWithDetailsById(itemId)
                 .orElseThrow(() -> new ResourceNotFoundException("Inventory item not found: " + itemId));
-        int delta = item.applyTransaction(type, quantity);
+        if (entityManager != null) {
+            entityManager.refresh(item);
+        }
+        int resultingAvailable = item.getAvailableQuantity();
+        if (previousAvailable == null) {
+            previousAvailable = switch (type) {
+                case ISSUE, DAMAGED, RESERVE -> resultingAvailable + quantity;
+                case RECEIVE, RETURN, RELEASE -> resultingAvailable - quantity;
+                default -> resultingAvailable;
+            };
+        }
+
         InventoryTransaction tx = txRepository.saveAndFlush(InventoryTransaction.create(
-                item, type, delta, item.getAvailableQuantity(),
+                item, type, delta, previousAvailable, resultingAvailable, normalizedKey,
                 referenceType, referenceId, custodianSubjectId, notes, actor));
         reconcileAlert(item, actor);
         activityService.record("INVENTORY_" + type.name(), ActivityScope.ASSET, "INVENTORY_ITEM",
                 item.getId(), item.getSku(), custodianSubjectId,
                 type.name() + " " + quantity + " " + item.getUnitOfMeasure() + " of " + item.getName()
-                        + " (available: " + item.getAvailableQuantity() + ")");
+                        + " (available: " + resultingAvailable + ")");
+        if (auditPublisher != null) {
+            Map<String, Object> metadata = new LinkedHashMap<>();
+            metadata.put("sku", item.getSku());
+            metadata.put("unitOfMeasure", item.getUnitOfMeasure());
+            metadata.put("quantity", quantity);
+            if (referenceType != null) metadata.put("referenceType", referenceType);
+            if (referenceId != null) metadata.put("referenceId", referenceId);
+            if (custodianSubjectId != null) metadata.put("custodianSubjectId", custodianSubjectId);
+            if (normalizedKey != null) metadata.put("idempotencyKey", normalizedKey);
+            auditPublisher.publishChange("INVENTORY_ITEM", item.getId(), item.getSku(),
+                    "INVENTORY_STOCK_" + type.name(), null, AuditResult.SUCCESS, notes,
+                    Map.of("availableQuantity", previousAvailable),
+                    Map.of("availableQuantity", resultingAvailable),
+                    metadata);
+        }
         return toTxResponse(tx);
+    }
+
+    private void throwStockConflictOrNotFound(Long itemId, int requestedQty, String errorCode, String message) {
+        InventoryItem current = itemRepository.findById(itemId)
+                .orElseThrow(() -> new ResourceNotFoundException("Inventory item not found: " + itemId));
+        Map<String, Object> props = new LinkedHashMap<>();
+        props.put("sku", current.getSku());
+        props.put("availableQuantity", current.getAvailableQuantity());
+        props.put("requestedQuantity", requestedQty);
+        throw new ResourceConflictException(errorCode, message, props);
+    }
+
+    private void throwReleaseConflictOrNotFound(Long itemId, int requestedQty) {
+        InventoryItem current = itemRepository.findById(itemId)
+                .orElseThrow(() -> new ResourceNotFoundException("Inventory item not found: " + itemId));
+        Map<String, Object> props = new LinkedHashMap<>();
+        props.put("sku", current.getSku());
+        props.put("reservedQuantity", current.getReservedQuantity());
+        props.put("availableQuantity", current.getAvailableQuantity());
+        props.put("requestedQuantity", requestedQty);
+        throw new ResourceConflictException(
+                "INVALID_RELEASE_QUANTITY",
+                "Cannot release more reserved units than currently reserved (" + current.getReservedQuantity() + ").",
+                props);
+    }
+
+    private String resolveIdempotencyKey(String bodyKey, String headerKey) {
+        String candidate = (bodyKey != null && !bodyKey.isBlank()) ? bodyKey.trim()
+                : (headerKey != null && !headerKey.isBlank()) ? headerKey.trim() : null;
+        if (candidate != null && candidate.length() > MAX_IDEMPOTENCY_KEY_LENGTH) {
+            throw new BusinessRuleException("INVALID_IDEMPOTENCY_KEY", HttpStatus.BAD_REQUEST,
+                    "Idempotency key must not exceed " + MAX_IDEMPOTENCY_KEY_LENGTH + " characters.");
+        }
+        return candidate;
+    }
+
+    private InventoryTransactionResponse findIdempotentReplay(
+            String idempotencyKey, Long itemId, InventoryTransactionType type, int quantity) {
+        if (readOnlyTemplate != null) {
+            return readOnlyTemplate.execute(status -> txRepository.findByIdempotencyKey(idempotencyKey)
+                    .map(tx -> validateAndMapIdempotentMatch(tx, itemId, type, quantity))
+                    .orElse(null));
+        }
+        return txRepository.findByIdempotencyKey(idempotencyKey)
+                .map(tx -> validateAndMapIdempotentMatch(tx, itemId, type, quantity))
+                .orElse(null);
+    }
+
+    private InventoryTransactionResponse validateAndMapIdempotentMatch(
+            InventoryTransaction existing, Long itemId, InventoryTransactionType type, int quantity) {
+        boolean sameItem = existing.getInventoryItem().getId().equals(itemId);
+        boolean sameType = existing.getTransactionType() == type;
+        boolean sameQty = type == InventoryTransactionType.ADJUST
+                ? existing.getResultingAvailable() == quantity
+                : Math.abs(existing.getQuantityDelta()) == quantity;
+        if (!sameItem || !sameType || !sameQty) {
+            throw new ResourceConflictException(
+                    "IDEMPOTENCY_KEY_CONFLICT",
+                    "Idempotency key was already used for a different inventory transaction.");
+        }
+        return toTxResponse(existing);
     }
 
     @Transactional(readOnly = true)
@@ -258,7 +523,9 @@ public class InventoryService {
                 tx.getInventoryItem().getName(),
                 tx.getTransactionType(),
                 tx.getQuantityDelta(),
+                tx.getPreviousAvailable(),
                 tx.getResultingAvailable(),
+                tx.getIdempotencyKey(),
                 tx.getReferenceType(),
                 tx.getReferenceId(),
                 tx.getCustodianSubjectId(),

@@ -33,8 +33,14 @@ public class InventoryTransaction {
     @Column(name = "quantity_delta", nullable = false)
     private int quantityDelta;
 
+    @Column(name = "previous_available")
+    private Integer previousAvailable;
+
     @Column(name = "resulting_available", nullable = false)
     private int resultingAvailable;
+
+    @Column(name = "idempotency_key", length = 120)
+    private String idempotencyKey;
 
     @Column(name = "reference_type", length = 50)
     private String referenceType;
@@ -67,11 +73,29 @@ public class InventoryTransaction {
             String custodianSubjectId,
             String notes,
             String performedBySubjectId) {
+        return create(item, type, quantityDelta, null, resultingAvailable, null,
+                referenceType, referenceId, custodianSubjectId, notes, performedBySubjectId);
+    }
+
+    public static InventoryTransaction create(
+            InventoryItem item,
+            InventoryTransactionType type,
+            int quantityDelta,
+            Integer previousAvailable,
+            int resultingAvailable,
+            String idempotencyKey,
+            String referenceType,
+            String referenceId,
+            String custodianSubjectId,
+            String notes,
+            String performedBySubjectId) {
         InventoryTransaction tx = new InventoryTransaction();
         tx.inventoryItem = Objects.requireNonNull(item, "item");
         tx.transactionType = Objects.requireNonNull(type, "type");
         tx.quantityDelta = quantityDelta;
+        tx.previousAvailable = previousAvailable;
         tx.resultingAvailable = resultingAvailable;
+        tx.idempotencyKey = (idempotencyKey == null || idempotencyKey.isBlank()) ? null : idempotencyKey.trim();
         tx.referenceType = referenceType;
         tx.referenceId = referenceId;
         tx.custodianSubjectId = (custodianSubjectId == null || custodianSubjectId.isBlank()) ? null : custodianSubjectId.trim();
@@ -85,7 +109,9 @@ public class InventoryTransaction {
     public InventoryItem getInventoryItem() { return inventoryItem; }
     public InventoryTransactionType getTransactionType() { return transactionType; }
     public int getQuantityDelta() { return quantityDelta; }
+    public Integer getPreviousAvailable() { return previousAvailable; }
     public int getResultingAvailable() { return resultingAvailable; }
+    public String getIdempotencyKey() { return idempotencyKey; }
     public String getReferenceType() { return referenceType; }
     public String getReferenceId() { return referenceId; }
     public String getCustodianSubjectId() { return custodianSubjectId; }

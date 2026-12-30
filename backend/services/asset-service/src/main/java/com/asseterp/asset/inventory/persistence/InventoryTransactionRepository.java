@@ -2,6 +2,7 @@ package com.asseterp.asset.inventory.persistence;
 
 import com.asseterp.asset.inventory.domain.InventoryTransaction;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
@@ -14,5 +15,8 @@ public interface InventoryTransactionRepository extends JpaRepository<InventoryT
 
     @EntityGraph(attributePaths = {"inventoryItem"})
     List<InventoryTransaction> findByCustodianSubjectIdOrderByOccurredAtDescIdDesc(String custodianSubjectId);
+
+    @EntityGraph(attributePaths = {"inventoryItem"})
+    Optional<InventoryTransaction> findByIdempotencyKey(String idempotencyKey);
 }
 

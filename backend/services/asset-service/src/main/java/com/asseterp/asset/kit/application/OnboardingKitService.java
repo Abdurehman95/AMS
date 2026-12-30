@@ -2,12 +2,18 @@ package com.asseterp.asset.kit.application;
 
 import com.asseterp.asset.activity.application.OperationalActivityService;
 import com.asseterp.asset.activity.domain.ActivityScope;
+import com.asseterp.asset.audit.AuditPublisher;
+import com.asseterp.common.audit.AuditResult;
 import com.asseterp.asset.asset.domain.Asset;
 import com.asseterp.asset.asset.domain.AssetStatus;
 import com.asseterp.asset.asset.persistence.AssetRepository;
 import com.asseterp.asset.assignment.api.dto.AssetAssignmentResponse;
 import com.asseterp.asset.assignment.api.dto.CreateAssignmentRequest;
 import com.asseterp.asset.assignment.application.AssetAssignmentService;
+import com.asseterp.asset.assignment.application.AssignmentPolicyService;
+import com.asseterp.asset.assignment.domain.AssignmentLimitException;
+import com.asseterp.asset.assignment.persistence.AssetAssignmentRepository;
+import com.asseterp.asset.category.domain.AssetCategory;
 import com.asseterp.asset.config.IdentifierConfig;
 import com.asseterp.asset.department.application.DepartmentService;
 import com.asseterp.asset.department.domain.Department;
@@ -52,6 +58,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
@@ -71,6 +78,24 @@ public class OnboardingKitService {
     private final DepartmentService departmentService;
     private final OperationalActivityService activityService;
     private final BusinessIdentifierGenerator identifierGenerator;
+    private AssignmentPolicyService assignmentPolicyService;
+    private AssetAssignmentRepository assignmentRepository;
+    private AuditPublisher auditPublisher;
+
+    @Autowired(required = false)
+    public void setAssignmentPolicyService(AssignmentPolicyService assignmentPolicyService) {
+        this.assignmentPolicyService = assignmentPolicyService;
+    }
+
+    @Autowired(required = false)
+    public void setAssignmentRepository(AssetAssignmentRepository assignmentRepository) {
+        this.assignmentRepository = assignmentRepository;
+    }
+
+    @Autowired(required = false)
+    public void setAuditPublisher(AuditPublisher auditPublisher) {
+        this.auditPublisher = auditPublisher;
+    }
 
     public OnboardingKitService(
             OnboardingKitRepository kitRepository,
@@ -203,71 +228,104 @@ public class OnboardingKitService {
                 issueReference, kit, request.employeeSubjectId(), department, request.idempotencyKey(),
                 KitIssueStatus.ISSUED, actor, request.notes());
 
+        // Resolve all planned hardware assets and aggregate category counts BEFORE mutating stock/assignments
+        List<PlannedHardwareLine> plannedHardware = new ArrayList<>();
+        Map<Long, Integer> kitQtyByCategory = new HashMap<>();
         Set<Long> usedAssets = new HashSet<>();
         for (OnboardingKitItem item : kit.getItems()) {
-            if (item.getItemType() == KitItemType.HARDWARE_MODEL) {
-                HardwareModel model = item.getHardwareModel();
-                List<Long> chosen = selectedByModel.getOrDefault(model.getId(), List.of());
-                List<Asset> available = assetRepository.findByHardwareModelIdAndStatus(model.getId(), AssetStatus.AVAILABLE);
-                List<Long> targetAssetIds = new ArrayList<>();
-                for (Long cid : chosen) {
-                    if (usedAssets.add(cid)) {
-                        targetAssetIds.add(cid);
-                    }
+            if (item.getItemType() != KitItemType.HARDWARE_MODEL) {
+                continue;
+            }
+            HardwareModel model = item.getHardwareModel();
+            List<Long> chosen = selectedByModel.getOrDefault(model.getId(), List.of());
+            List<Asset> available = assetRepository.findByHardwareModelIdAndStatus(model.getId(), AssetStatus.AVAILABLE);
+            List<Long> targetAssetIds = new ArrayList<>();
+            for (Long cid : chosen) {
+                if (usedAssets.add(cid)) {
+                    targetAssetIds.add(cid);
                 }
-                for (Asset cand : available) {
-                    if (targetAssetIds.size() >= item.getQuantity()) break;
-                    if (!chosen.contains(cand.getId()) && usedAssets.add(cand.getId())) {
-                        targetAssetIds.add(cand.getId());
-                    }
+            }
+            for (Asset cand : available) {
+                if (targetAssetIds.size() >= item.getQuantity()) break;
+                if (!chosen.contains(cand.getId()) && usedAssets.add(cand.getId())) {
+                    targetAssetIds.add(cand.getId());
                 }
-                if (targetAssetIds.size() < item.getQuantity()) {
-                    if (!allowPartial) {
-                        throw new ResourceConflictException("INSUFFICIENT_MODEL_STOCK",
-                                "Need " + item.getQuantity() + " available unit(s) of " + model.getModelName()
-                                        + ", found " + targetAssetIds.size() + ".");
-                    }
+            }
+            if (targetAssetIds.size() < item.getQuantity()) {
+                if (!allowPartial) {
+                    throw new ResourceConflictException("INSUFFICIENT_MODEL_STOCK",
+                            "Need " + item.getQuantity() + " available unit(s) of " + model.getModelName()
+                                    + ", found " + targetAssetIds.size() + ".");
+                }
+                hadShortage = true;
+            }
+            for (int i = 0; i < Math.min(item.getQuantity(), targetAssetIds.size()); i++) {
+                Long assetId = targetAssetIds.get(i);
+                Asset asset = assetRepository.findWithDetailsById(assetId)
+                        .orElseThrow(() -> new ResourceNotFoundException("Asset not found: " + assetId));
+                if (asset.getHardwareModel() == null || !asset.getHardwareModel().getId().equals(model.getId())) {
+                    throw new BusinessRuleException("ASSET_MODEL_MISMATCH", HttpStatus.BAD_REQUEST,
+                            "Selected asset " + asset.getAssetTag() + " does not belong to model " + model.getModelName());
+                }
+                if (asset.getStatus() != AssetStatus.AVAILABLE) {
+                    throw new ResourceConflictException("ASSET_NOT_AVAILABLE",
+                            "Selected asset " + asset.getAssetTag() + " is not AVAILABLE (current status: " + asset.getStatus() + ").");
+                }
+                plannedHardware.add(new PlannedHardwareLine(item, model, asset));
+                if (asset.getCategory() != null) {
+                    kitQtyByCategory.merge(asset.getCategory().getId(), 1, Integer::sum);
+                }
+            }
+        }
+
+        // Pre-validate category assignment limits across the entire kit + existing open assignments
+        List<AssignmentLimitException> approvedExceptions = assignmentPolicyService != null
+                ? assignmentPolicyService.validateKitBatch(
+                        request.employeeSubjectId(),
+                        kitQtyByCategory,
+                        request.exceptionRequestIds())
+                : List.of();
+        Set<Long> allocatedExceptionIds = new HashSet<>();
+
+        for (PlannedHardwareLine planned : plannedHardware) {
+            Asset asset = planned.asset();
+            Long exceptionId = selectExceptionForAsset(asset, request.employeeSubjectId(), approvedExceptions, allocatedExceptionIds);
+            AssetAssignmentResponse assignment = assignmentService.create(
+                    new CreateAssignmentRequest(asset.getId(), department.getId(), request.employeeSubjectId(), exceptionId),
+                    actor);
+            if (exceptionId != null) {
+                allocatedExceptionIds.add(exceptionId);
+            }
+            draft.addLine(OnboardingKitIssueLine.create(
+                    draft, KitItemType.HARDWARE_MODEL, planned.model().getId(), null,
+                    asset.getId(), asset.getAssetTag(), assignment.id(), 1, planned.item().getNotes()));
+        }
+
+        for (OnboardingKitItem item : kit.getItems()) {
+            if (item.getItemType() != KitItemType.INVENTORY_ITEM) {
+                continue;
+            }
+            InventoryItem inv = item.getInventoryItem();
+            int qtyToIssue;
+            if (allowPartial) {
+                InventoryItem lockedInv = inventoryItemRepository.findByIdForUpdate(inv.getId())
+                        .orElseThrow(() -> new ResourceNotFoundException("Inventory item not found: " + inv.getId()));
+                qtyToIssue = Math.min(item.getQuantity(), lockedInv.getAvailableQuantity());
+                if (qtyToIssue < item.getQuantity()) {
                     hadShortage = true;
-                }
-                for (int i = 0; i < Math.min(item.getQuantity(), targetAssetIds.size()); i++) {
-                    Long assetId = targetAssetIds.get(i);
-                    Asset asset = assetRepository.findWithDetailsById(assetId)
-                            .orElseThrow(() -> new ResourceNotFoundException("Asset not found: " + assetId));
-                    if (asset.getHardwareModel() == null || !asset.getHardwareModel().getId().equals(model.getId())) {
-                        throw new BusinessRuleException("ASSET_MODEL_MISMATCH", HttpStatus.BAD_REQUEST,
-                                "Selected asset " + asset.getAssetTag() + " does not belong to model " + model.getModelName());
-                    }
-                    if (asset.getStatus() != AssetStatus.AVAILABLE) {
-                        throw new ResourceConflictException("ASSET_NOT_AVAILABLE",
-                                "Selected asset " + asset.getAssetTag() + " is not AVAILABLE (current status: " + asset.getStatus() + ").");
-                    }
-                    AssetAssignmentResponse assignment = assignmentService.create(
-                            new CreateAssignmentRequest(asset.getId(), department.getId(), request.employeeSubjectId()),
-                            actor);
-                    draft.addLine(OnboardingKitIssueLine.create(
-                            draft, KitItemType.HARDWARE_MODEL, model.getId(), null,
-                            asset.getId(), asset.getAssetTag(), assignment.id(), 1, item.getNotes()));
                 }
             } else {
-                InventoryItem inv = item.getInventoryItem();
-                int qtyToIssue = Math.min(item.getQuantity(), inv.getAvailableQuantity());
-                if (qtyToIssue < item.getQuantity()) {
-                    if (!allowPartial) {
-                        throw new ResourceConflictException("INSUFFICIENT_INVENTORY_STOCK",
-                                "Insufficient stock for " + inv.getName() + " (required " + item.getQuantity()
-                                        + ", available " + inv.getAvailableQuantity() + ").");
-                    }
-                    hadShortage = true;
-                }
-                if (qtyToIssue > 0) {
-                    inventoryService.applyLockedTransaction(
-                            inv.getId(), InventoryTransactionType.ISSUE, qtyToIssue,
-                            "ONBOARDING_KIT", kit.getCode(), request.employeeSubjectId(),
-                            "Issued via onboarding kit " + kit.getName(), actor);
-                    draft.addLine(OnboardingKitIssueLine.create(
-                            draft, KitItemType.INVENTORY_ITEM, null, inv.getId(),
-                            null, null, null, qtyToIssue, item.getNotes()));
-                }
+                // Delegate authoritative stock check & deduction directly to atomic conditional UPDATE
+                qtyToIssue = item.getQuantity();
+            }
+            if (qtyToIssue > 0) {
+                inventoryService.applyLockedTransaction(
+                        inv.getId(), InventoryTransactionType.ISSUE, qtyToIssue,
+                        "ONBOARDING_KIT", kit.getCode(), request.employeeSubjectId(),
+                        "Issued via onboarding kit " + kit.getName(), actor);
+                draft.addLine(OnboardingKitIssueLine.create(
+                        draft, KitItemType.INVENTORY_ITEM, null, inv.getId(),
+                        null, null, null, qtyToIssue, item.getNotes()));
             }
         }
 
@@ -290,6 +348,13 @@ public class OnboardingKitService {
                 saved.getId(), saved.getIssueReference(), request.employeeSubjectId(),
                 "Issued kit " + kit.getName() + " (" + saved.getIssueReference() + ", " + saved.getLines().size() + " lines) to custodian",
                 saved.getStatus().name());
+        if (auditPublisher != null) {
+            auditPublisher.publishChange("ONBOARDING_KIT_ISSUE", saved.getId(), saved.getIssueReference(),
+                    "ONBOARDING_KIT_ISSUED", null, AuditResult.SUCCESS, request.notes(),
+                    Map.of(),
+                    Map.of("status", saved.getStatus().name(), "lineCount", saved.getLines().size(), "kitCode", kit.getCode()),
+                    Map.of("custodianSubjectId", request.employeeSubjectId(), "departmentCode", department.getCode()));
+        }
         return toIssueResponse(saved);
     }
 
@@ -343,17 +408,58 @@ public class OnboardingKitService {
                 && !roles.contains(CommonRoles.AUDITOR);
     }
 
+    private Long selectExceptionForAsset(
+            Asset asset,
+            String employeeSubjectId,
+            List<AssignmentLimitException> approvedExceptions,
+            Set<Long> allocatedExceptionIds) {
+        AssetCategory category = asset.getCategory();
+        if (category == null || category.getMaxActivePerEmployee() == null || approvedExceptions.isEmpty()) {
+            return null;
+        }
+        if (assignmentRepository != null) {
+            long openCount = assignmentRepository.countByCustodianAndCategoryAndStatusIn(
+                    employeeSubjectId.trim(), category.getId(), AssignmentPolicyService.OPEN_STATUSES);
+            if (openCount < category.getMaxActivePerEmployee()) {
+                return null;
+            }
+        }
+        // Prefer an asset-specific approved exception first, then a category-wide one
+        return approvedExceptions.stream()
+                .filter(ex -> !allocatedExceptionIds.contains(ex.getId()))
+                .filter(ex -> ex.getAssetCategory().getId().equals(category.getId()))
+                .filter(ex -> ex.getAsset() != null && ex.getAsset().getId().equals(asset.getId()))
+                .map(AssignmentLimitException::getId)
+                .findFirst()
+                .orElseGet(() -> approvedExceptions.stream()
+                        .filter(ex -> !allocatedExceptionIds.contains(ex.getId()))
+                        .filter(ex -> ex.getAssetCategory().getId().equals(category.getId()))
+                        .filter(ex -> ex.getAsset() == null)
+                        .map(AssignmentLimitException::getId)
+                        .findFirst()
+                        .orElse(null));
+    }
+
+    private record PlannedHardwareLine(OnboardingKitItem item, HardwareModel model, Asset asset) {
+    }
+
     private OnboardingKitResponse toResponse(OnboardingKit kit) {
         List<KitItemResponse> itemDtos = kit.getItems().stream()
-                .map(i -> new KitItemResponse(
-                        i.getId(),
-                        i.getItemType(),
-                        i.getHardwareModel() != null ? i.getHardwareModel().getId() : null,
-                        i.getHardwareModel() != null ? i.getHardwareModel().getModelName() : null,
-                        i.getInventoryItem() != null ? i.getInventoryItem().getId() : null,
-                        i.getInventoryItem() != null ? i.getInventoryItem().getName() : null,
-                        i.getQuantity(),
-                        i.getNotes()))
+                .map(i -> {
+                    AssetCategory cat = i.getHardwareModel() != null ? i.getHardwareModel().getCategory() : null;
+                    return new KitItemResponse(
+                            i.getId(),
+                            i.getItemType(),
+                            i.getHardwareModel() != null ? i.getHardwareModel().getId() : null,
+                            i.getHardwareModel() != null ? i.getHardwareModel().getModelName() : null,
+                            i.getInventoryItem() != null ? i.getInventoryItem().getId() : null,
+                            i.getInventoryItem() != null ? i.getInventoryItem().getName() : null,
+                            i.getQuantity(),
+                            i.getNotes(),
+                            cat != null ? cat.getId() : null,
+                            cat != null ? cat.getName() : null,
+                            cat != null ? cat.getMaxActivePerEmployee() : null);
+                })
                 .toList();
         return new OnboardingKitResponse(
                 kit.getId(), kit.getCode(), kit.getName(), kit.getDescription(),

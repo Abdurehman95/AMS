@@ -44,7 +44,17 @@ public final class InventoryDtos {
             String referenceType,
             String referenceId,
             String custodianSubjectId,
-            String notes) {
+            String notes,
+            @Size(max = 120) String idempotencyKey) {
+        public InventoryTransactionRequest(
+                InventoryTransactionType transactionType,
+                int quantity,
+                String referenceType,
+                String referenceId,
+                String custodianSubjectId,
+                String notes) {
+            this(transactionType, quantity, referenceType, referenceId, custodianSubjectId, notes, null);
+        }
     }
 
     public record InventoryItemResponse(
@@ -75,7 +85,9 @@ public final class InventoryDtos {
             String itemName,
             InventoryTransactionType transactionType,
             int quantityDelta,
+            Integer previousAvailable,
             int resultingAvailable,
+            String idempotencyKey,
             String referenceType,
             String referenceId,
             String custodianSubjectId,
