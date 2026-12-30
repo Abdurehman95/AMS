@@ -2,6 +2,8 @@ package com.asseterp.asset.software.application;
 
 import com.asseterp.asset.activity.application.OperationalActivityService;
 import com.asseterp.asset.activity.domain.ActivityScope;
+import com.asseterp.asset.audit.AuditPublisher;
+import com.asseterp.common.audit.AuditResult;
 import com.asseterp.asset.asset.application.AssetService;
 import com.asseterp.asset.asset.domain.Asset;
 import com.asseterp.asset.asset.domain.AssetStatus;
@@ -9,7 +11,6 @@ import com.asseterp.asset.asset.persistence.AssetRepository;
 import com.asseterp.asset.assignment.domain.AssetAssignment;
 import com.asseterp.asset.assignment.domain.AssignmentStatus;
 import com.asseterp.asset.assignment.persistence.AssetAssignmentRepository;
-import com.asseterp.asset.audit.AuditPublisher;
 import com.asseterp.asset.config.IdentifierConfig;
 import com.asseterp.asset.employee.domain.Employee;
 import com.asseterp.asset.employee.persistence.EmployeeRepository;
@@ -19,6 +20,7 @@ import com.asseterp.asset.software.api.dto.CreateLicenseAllocationRequest;
 import com.asseterp.asset.software.api.dto.CreateSoftwareInstallationRequest;
 import com.asseterp.asset.software.api.dto.LicenseAllocationResponse;
 import com.asseterp.asset.software.api.dto.SoftwareInstallationResponse;
+import com.asseterp.asset.software.api.dto.LicenseReservationDtos.ConvertLicenseReservationRequest;
 import com.asseterp.asset.software.api.dto.SoftwareRequestDtos.AllocateRequestLicensePayload;
 import com.asseterp.asset.software.api.dto.SoftwareRequestDtos.AssignSoftwareTaskPayload;
 import com.asseterp.asset.software.api.dto.SoftwareRequestDtos.CancelSoftwareRequestPayload;
@@ -28,6 +30,7 @@ import com.asseterp.asset.software.api.dto.SoftwareRequestDtos.PreliminaryLicens
 import com.asseterp.asset.software.api.dto.SoftwareRequestDtos.RecordActivationPayload;
 import com.asseterp.asset.software.api.dto.SoftwareRequestDtos.RecordSoftwareTaskResultPayload;
 import com.asseterp.asset.software.api.dto.SoftwareRequestDtos.ReportSoftwareProblemPayload;
+import com.asseterp.asset.software.api.dto.SoftwareRequestDtos.ReserveRequestLicensePayload;
 import com.asseterp.asset.software.api.dto.SoftwareRequestDtos.ReviewSoftwareRequestPayload;
 import com.asseterp.asset.software.api.dto.SoftwareRequestDtos.SoftwareRequestHistoryResponse;
 import com.asseterp.asset.software.api.dto.SoftwareRequestDtos.SoftwareRequestResponse;
@@ -37,6 +40,8 @@ import com.asseterp.asset.software.domain.InstallationTaskStatus;
 import com.asseterp.asset.software.domain.LicenseActivationStatus;
 import com.asseterp.asset.software.domain.LicenseAllocation;
 import com.asseterp.asset.software.domain.LicenseAllocationStatus;
+import com.asseterp.asset.software.domain.LicenseReservationStatus;
+import com.asseterp.asset.software.domain.LicenseSeatReservation;
 import com.asseterp.asset.software.domain.PreliminaryLicenseStatus;
 import com.asseterp.asset.software.domain.SoftwareInstallation;
 import com.asseterp.asset.software.domain.SoftwareLicense;
@@ -60,10 +65,13 @@ import com.asseterp.common.pagination.PageableValidator;
 import com.asseterp.common.security.CommonRoles;
 import com.asseterp.common.security.SecuritySubjectUtils;
 import jakarta.persistence.criteria.Predicate;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -102,6 +110,12 @@ public class SoftwareRequestService {
     private final BusinessIdentifierGenerator identifierGenerator;
     private final OperationalActivityService activityService;
     private final AuditPublisher auditPublisher;
+    private LicenseReservationService reservationService;
+
+    @Autowired(required = false)
+    public void setReservationService(LicenseReservationService reservationService) {
+        this.reservationService = reservationService;
+    }
 
     public SoftwareRequestService(
             SoftwareRequestRepository requestRepository,
@@ -210,7 +224,21 @@ public class SoftwareRequestService {
     @Transactional(readOnly = true)
     public PreliminaryLicenseCheckResponse checkPreliminaryAvailability(Long requestId) {
         SoftwareRequest req = requireWithDetails(requestId);
-        return evaluatePreliminaryAvailability(req);
+        PreliminaryLicenseCheckResponse result = evaluatePreliminaryAvailability(req);
+        auditPublisher.publishChange(
+                "SOFTWARE_REQUEST",
+                req.getId(),
+                req.getRequestNumber(),
+                "LICENSE_AVAILABILITY_CHECKED",
+                req.getEmployee() != null ? req.getEmployee().getEmployeeCode() : null,
+                AuditResult.SUCCESS,
+                result.note(),
+                Map.of(),
+                Map.of("status", result.status().name(),
+                        "totalAvailableSeats", result.totalAvailableSeats(),
+                        "availableEntitlementCount", result.availableEntitlementCount()),
+                Map.of("productCode", req.getSoftwareProduct().getProductCode()));
+        return result;
     }
 
     @Transactional
@@ -238,11 +266,72 @@ public class SoftwareRequestService {
             activityService.record("REJECT_SOFTWARE_REQUEST", ActivityScope.ASSET, "SOFTWARE_REQUEST",
                     saved.getId(), saved.getRequestNumber(), saved.getRequesterSubjectId(),
                     "Rejected request " + saved.getRequestNumber() + ": " + payload.remarks().trim());
+            auditPublisher.publishChange("SOFTWARE_REQUEST", saved.getId(), saved.getRequestNumber(),
+                    "REJECT_SOFTWARE_REQUEST", saved.getEmployee() != null ? saved.getEmployee().getEmployeeCode() : null,
+                    AuditResult.REJECTED, payload.remarks(),
+                    Map.of("status", prev), Map.of("status", saved.getStatus().name()),
+                    Map.of("assetTag", saved.getAsset().getAssetTag(), "productCode", saved.getSoftwareProduct().getProductCode()));
             return SoftwareRequestResponse.from(saved);
         }
 
-        // Preliminary license availability check — strictly READ-ONLY (does NOT allocate any seat!)
+        // Step 2 & 3: Check eligibility (excluding allocated + reserved seats) and reserve a seat atomically
         PreliminaryLicenseCheckResponse check = evaluatePreliminaryAvailability(req);
+        boolean licenseRequired = req.getSoftwareProduct().isLicenseRequired();
+
+        if (!licenseRequired) {
+            String note = (payload.remarks() != null && !payload.remarks().isBlank())
+                    ? payload.remarks().trim() + " | " + check.note()
+                    : check.note();
+            req.approveForInstallation(actor, check.status(), note);
+            SoftwareRequest saved = requestRepository.saveAndFlush(req);
+            recordHistory(saved, actor, "APPROVE_FOR_INSTALLATION", prev, saved.getStatus().name(), note);
+            activityService.record("APPROVE_SOFTWARE_FOR_INSTALLATION", ActivityScope.ASSET, "SOFTWARE_REQUEST",
+                    saved.getId(), saved.getRequestNumber(), saved.getRequesterSubjectId(),
+                    "Approved " + saved.getRequestNumber() + " for installation (" + check.status() + ")");
+            auditPublisher.publishChange("SOFTWARE_REQUEST", saved.getId(), saved.getRequestNumber(),
+                    "APPROVE_SOFTWARE_FOR_INSTALLATION", saved.getEmployee() != null ? saved.getEmployee().getEmployeeCode() : null,
+                    AuditResult.SUCCESS, note,
+                    Map.of("status", prev), Map.of("status", saved.getStatus().name()),
+                    Map.of("assetTag", saved.getAsset().getAssetTag(), "preliminaryLicenseStatus", check.status().name()));
+            return SoftwareRequestResponse.from(saved);
+        }
+
+        if (reservationService != null) {
+            Optional<LicenseSeatReservation> reservedOpt = reservationService.tryReserveForRequest(
+                    req, payload.softwareLicenseId(), payload.allocationTargetType(), actor, payload.remarks());
+            if (reservedOpt.isEmpty()) {
+                req.markPendingLicenseAvailability(actor, PreliminaryLicenseStatus.UNAVAILABLE, check.note());
+                SoftwareRequest saved = requestRepository.saveAndFlush(req);
+                recordHistory(saved, actor, "PENDING_LICENSE_AVAILABILITY", prev, saved.getStatus().name(),
+                        "No eligible seat available to reserve. " + check.note());
+                activityService.record("SOFTWARE_REQUEST_PENDING_LICENSE", ActivityScope.ASSET, "SOFTWARE_REQUEST",
+                        saved.getId(), saved.getRequestNumber(), saved.getRequesterSubjectId(), check.note());
+                return SoftwareRequestResponse.from(saved);
+            }
+
+            LicenseSeatReservation reservation = reservedOpt.get();
+            String note = "Reserved seat " + reservation.getReservationCode()
+                    + " on " + reservation.getSoftwareLicense().getLicenseCode()
+                    + " (expires " + reservation.getExpiresAt() + ")"
+                    + ((payload.remarks() != null && !payload.remarks().isBlank()) ? " | " + payload.remarks().trim() : "");
+            req.approveForInstallation(actor, PreliminaryLicenseStatus.AVAILABLE, note);
+            SoftwareRequest saved = requestRepository.saveAndFlush(req);
+            recordHistory(saved, actor, "APPROVE_FOR_INSTALLATION", prev, saved.getStatus().name(), note);
+            activityService.record("APPROVE_SOFTWARE_FOR_INSTALLATION", ActivityScope.ASSET, "SOFTWARE_REQUEST",
+                    saved.getId(), saved.getRequestNumber(), saved.getRequesterSubjectId(),
+                    "Approved " + saved.getRequestNumber() + " with reserved seat " + reservation.getReservationCode());
+            auditPublisher.publishChange("SOFTWARE_REQUEST", saved.getId(), saved.getRequestNumber(),
+                    "APPROVE_SOFTWARE_FOR_INSTALLATION", saved.getEmployee() != null ? saved.getEmployee().getEmployeeCode() : null,
+                    AuditResult.SUCCESS, note,
+                    Map.of("status", prev),
+                    Map.of("status", saved.getStatus().name(),
+                            "reservationCode", reservation.getReservationCode(),
+                            "licenseCode", reservation.getSoftwareLicense().getLicenseCode()),
+                    Map.of("assetTag", saved.getAsset().getAssetTag(), "preliminaryLicenseStatus", "AVAILABLE"));
+            return SoftwareRequestResponse.from(saved);
+        }
+
+        // Fallback when reservationService is absent in isolated unit tests constructing SoftwareRequestService directly
         if (check.status() == PreliminaryLicenseStatus.UNAVAILABLE) {
             req.markPendingLicenseAvailability(actor, check.status(), check.note());
             SoftwareRequest saved = requestRepository.saveAndFlush(req);
@@ -260,7 +349,61 @@ public class SoftwareRequestService {
         recordHistory(saved, actor, "APPROVE_FOR_INSTALLATION", prev, saved.getStatus().name(), note);
         activityService.record("APPROVE_SOFTWARE_FOR_INSTALLATION", ActivityScope.ASSET, "SOFTWARE_REQUEST",
                 saved.getId(), saved.getRequestNumber(), saved.getRequesterSubjectId(),
-                "Approved " + saved.getRequestNumber() + " for installation (" + check.status() + ", no seat allocated yet)");
+                "Approved " + saved.getRequestNumber() + " for installation (" + check.status() + ")");
+        auditPublisher.publishChange("SOFTWARE_REQUEST", saved.getId(), saved.getRequestNumber(),
+                "APPROVE_SOFTWARE_FOR_INSTALLATION", saved.getEmployee() != null ? saved.getEmployee().getEmployeeCode() : null,
+                AuditResult.SUCCESS, note,
+                Map.of("status", prev), Map.of("status", saved.getStatus().name()),
+                Map.of("assetTag", saved.getAsset().getAssetTag(), "preliminaryLicenseStatus", check.status().name()));
+        return SoftwareRequestResponse.from(saved);
+    }
+
+    @Transactional
+    public SoftwareRequestResponse reserveLicenseForRequest(
+            Long requestId,
+            ReserveRequestLicensePayload payload,
+            String actor) {
+        SoftwareRequest req = requireWithDetails(requestId);
+        if (!req.getSoftwareProduct().isLicenseRequired()) {
+            throw new BusinessRuleException(
+                    "LICENSE_NOT_REQUIRED",
+                    HttpStatus.BAD_REQUEST,
+                    "This software product does not require a license seat reservation.");
+        }
+        if (req.getStatus() != SoftwareRequestStatus.PENDING_LICENSE_AVAILABILITY
+                && req.getStatus() != SoftwareRequestStatus.APPROVED_FOR_INSTALLATION) {
+            throw new ResourceConflictException(
+                    "RESERVATION_STAGE_INVALID",
+                    "Cannot reserve a license seat in status " + req.getStatus() + ".");
+        }
+        if (reservationService == null) {
+            throw new BusinessRuleException(
+                    "RESERVATION_SERVICE_UNAVAILABLE",
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    "License reservation service is not configured.");
+        }
+        Optional<LicenseSeatReservation> reservedOpt = reservationService.tryReserveForRequest(
+                req,
+                payload != null ? payload.softwareLicenseId() : null,
+                payload != null ? payload.allocationTargetType() : null,
+                actor,
+                payload != null ? payload.notes() : null);
+        if (reservedOpt.isEmpty()) {
+            throw new ResourceConflictException(
+                    "NO_AVAILABLE_SEATS",
+                    "No eligible license seat is currently available to reserve for " + req.getSoftwareProduct().getName() + ".");
+        }
+        LicenseSeatReservation reservation = reservedOpt.get();
+        String prev = req.getStatus().name();
+        String note = "Reserved seat " + reservation.getReservationCode()
+                + " on " + reservation.getSoftwareLicense().getLicenseCode();
+        if (req.getStatus() == SoftwareRequestStatus.PENDING_LICENSE_AVAILABILITY) {
+            req.approveForInstallation(actor, PreliminaryLicenseStatus.AVAILABLE, note);
+        }
+        SoftwareRequest saved = requestRepository.saveAndFlush(req);
+        recordHistory(saved, actor, "LICENSE_SEAT_RESERVED", prev, saved.getStatus().name(), note);
+        activityService.record("LICENSE_SEAT_RESERVED", ActivityScope.ASSET, "SOFTWARE_REQUEST",
+                saved.getId(), saved.getRequestNumber(), saved.getRequesterSubjectId(), note);
         return SoftwareRequestResponse.from(saved);
     }
 
@@ -300,6 +443,13 @@ public class SoftwareRequestService {
                 ActivityScope.ASSET, "SOFTWARE_REQUEST",
                 saved.getId(), saved.getRequestNumber(), techId,
                 (isReassign ? "Reassigned" : "Assigned") + " installation task " + saved.getRequestNumber());
+        auditPublisher.publishChange("SOFTWARE_REQUEST", saved.getId(), saved.getRequestNumber(),
+                isReassign ? "REASSIGN_SOFTWARE_TASK" : "ASSIGN_SOFTWARE_TASK",
+                saved.getEmployee() != null ? saved.getEmployee().getEmployeeCode() : null,
+                AuditResult.SUCCESS, payload.reason(),
+                Map.of("installationTaskStatus", prev != null ? prev : ""),
+                Map.of("installationTaskStatus", saved.getInstallationTaskStatus().name(), "technicianSubjectId", techId),
+                Map.of("assetTag", saved.getAsset().getAssetTag()));
         return SoftwareRequestResponse.from(saved);
     }
 
@@ -315,10 +465,31 @@ public class SoftwareRequestService {
                     "TASK_CANNOT_START",
                     "Task must be ASSIGNED (or retried after failure) before starting.");
         }
+        // Step 4 guardrail: licensed software cannot start installation without an active, valid reservation
+        if (req.getSoftwareProduct().isLicenseRequired() && reservationService != null) {
+            LicenseSeatReservation reservation = req.getLicenseReservation();
+            if (reservation == null || !reservation.isUsableNow(Instant.now())) {
+                throw new ResourceConflictException(
+                        "RESERVATION_REQUIRED_OR_INVALID",
+                        "An active, non-expired license seat reservation is required before starting installation. "
+                                + "Ask the Asset Officer to reserve an eligible seat.");
+            }
+            reservationService.protectDuringInstallation(reservation.getId());
+        }
         String prev = req.getStatus().name();
         req.startInstallation();
         SoftwareRequest saved = requestRepository.saveAndFlush(req);
         recordHistory(saved, caller, "START_INSTALLATION", prev, saved.getStatus().name(), "Technician started installation");
+        auditPublisher.publishChange("SOFTWARE_REQUEST", saved.getId(), saved.getRequestNumber(),
+                "SOFTWARE_INSTALLATION_STARTED",
+                saved.getEmployee() != null ? saved.getEmployee().getEmployeeCode() : null,
+                AuditResult.SUCCESS,
+                "Technician started installation",
+                Map.of("status", prev),
+                Map.of("status", saved.getStatus().name(),
+                        "reservationCode", saved.getLicenseReservation() != null
+                                ? saved.getLicenseReservation().getReservationCode() : ""),
+                Map.of("assetTag", saved.getAsset().getAssetTag()));
         return SoftwareRequestResponse.from(saved);
     }
 
@@ -348,11 +519,24 @@ public class SoftwareRequestService {
                         "A failure reason is required when reporting an unsuccessful installation.");
             }
             req.recordInstallationFailure(payload.failureReason(), payload.notes());
+            if (reservationService != null
+                    && req.getLicenseReservation() != null
+                    && req.getLicenseReservation().getStatus() == LicenseReservationStatus.RESERVED) {
+                reservationService.release(
+                        req.getLicenseReservation().getId(),
+                        "Released after installation failure: " + payload.failureReason().trim(),
+                        caller);
+            }
             SoftwareRequest saved = requestRepository.saveAndFlush(req);
             recordHistory(saved, caller, "INSTALLATION_FAILED", prev, saved.getStatus().name(), payload.failureReason());
             activityService.record("SOFTWARE_INSTALLATION_FAILED", ActivityScope.ASSET, "SOFTWARE_REQUEST",
                     saved.getId(), saved.getRequestNumber(), saved.getRequesterSubjectId(),
                     "Installation failed for " + saved.getRequestNumber() + ": " + payload.failureReason().trim());
+            auditPublisher.publishChange("SOFTWARE_REQUEST", saved.getId(), saved.getRequestNumber(),
+                    "SOFTWARE_INSTALLATION_FAILED", saved.getEmployee() != null ? saved.getEmployee().getEmployeeCode() : null,
+                    AuditResult.FAILED, payload.failureReason(),
+                    Map.of("status", prev), Map.of("status", saved.getStatus().name()),
+                    Map.of("assetTag", saved.getAsset().getAssetTag()));
             return SoftwareRequestResponse.from(saved);
         }
 
@@ -381,6 +565,11 @@ public class SoftwareRequestService {
         }
 
         boolean licenseRequired = req.getSoftwareProduct().isLicenseRequired();
+        if (reservationService != null
+                && req.getLicenseReservation() != null
+                && req.getLicenseReservation().getStatus() == LicenseReservationStatus.RESERVED) {
+            reservationService.clearInstallationProtection(req.getLicenseReservation().getId());
+        }
         req.recordInstallationSuccess(installation, payload.installedVersion(), payload.notes(), licenseRequired);
         SoftwareRequest saved = requestRepository.saveAndFlush(req);
 
@@ -392,6 +581,12 @@ public class SoftwareRequestService {
         activityService.record("SOFTWARE_INSTALLED_FOR_REQUEST", ActivityScope.ASSET, "SOFTWARE_REQUEST",
                 saved.getId(), saved.getRequestNumber(), saved.getRequesterSubjectId(),
                 "Installed " + req.getSoftwareProduct().getName() + " on " + req.getAsset().getAssetTag());
+        auditPublisher.publishChange("SOFTWARE_REQUEST", saved.getId(), saved.getRequestNumber(),
+                "SOFTWARE_INSTALLED_FOR_REQUEST", saved.getEmployee() != null ? saved.getEmployee().getEmployeeCode() : null,
+                AuditResult.SUCCESS, payload.notes(),
+                Map.of("status", prev),
+                Map.of("status", saved.getStatus().name(), "installedVersion", payload.installedVersion() != null ? payload.installedVersion() : ""),
+                Map.of("assetTag", req.getAsset().getAssetTag(), "productCode", req.getSoftwareProduct().getProductCode()));
         return SoftwareRequestResponse.from(saved);
     }
 
@@ -401,40 +596,67 @@ public class SoftwareRequestService {
             AllocateRequestLicensePayload payload,
             String actor) {
         SoftwareRequest req = requireWithDetails(requestId);
+        // Idempotent retry if reservation was already converted to an active allocation
         if (req.getStatus() != SoftwareRequestStatus.INSTALLED_PENDING_LICENSE) {
+            if (req.getLicenseAllocation() != null
+                    && req.getLicenseReservation() != null
+                    && req.getLicenseReservation().getStatus() == LicenseReservationStatus.ALLOCATED) {
+                return SoftwareRequestResponse.from(req);
+            }
             throw new ResourceConflictException(
                     "ALLOCATION_STAGE_INVALID",
                     "License allocation is only allowed after successful installation (status INSTALLED_PENDING_LICENSE). Current status: "
                             + req.getStatus());
         }
 
-        SoftwareLicense license = licenseRepository.findWithDetailsById(payload.softwareLicenseId())
-                .orElseThrow(() -> new ResourceNotFoundException("Software license not found: " + payload.softwareLicenseId()));
-        if (!license.getSoftwareProduct().getId().equals(req.getSoftwareProduct().getId())) {
-            throw new BusinessRuleException(
-                    "LICENSE_PRODUCT_MISMATCH",
-                    HttpStatus.BAD_REQUEST,
-                    "Selected license belongs to a different software product than " + req.getSoftwareProduct().getProductCode() + ".");
+        LicenseAllocationResponse allocatedResp;
+        SoftwareLicense license;
+        if (reservationService != null && req.getLicenseReservation() != null) {
+            LicenseSeatReservation reservation = req.getLicenseReservation();
+            if (payload.softwareLicenseId() != null
+                    && !payload.softwareLicenseId().equals(reservation.getSoftwareLicense().getId())) {
+                throw new BusinessRuleException(
+                        "RESERVATION_LICENSE_MISMATCH",
+                        HttpStatus.BAD_REQUEST,
+                        "Request holds reservation " + reservation.getReservationCode()
+                                + " on license " + reservation.getSoftwareLicense().getLicenseCode()
+                                + ". Release that reservation first to switch entitlements.");
+            }
+            allocatedResp = reservationService.convertToAllocation(
+                    reservation.getId(),
+                    new ConvertLicenseReservationRequest(payload.notes()),
+                    actor);
+            license = licenseRepository.findWithDetailsById(allocatedResp.softwareLicenseId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Software license not found"));
+        } else {
+            license = licenseRepository.findWithDetailsById(payload.softwareLicenseId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Software license not found: " + payload.softwareLicenseId()));
+            if (!license.getSoftwareProduct().getId().equals(req.getSoftwareProduct().getId())) {
+                throw new BusinessRuleException(
+                        "LICENSE_PRODUCT_MISMATCH",
+                        HttpStatus.BAD_REQUEST,
+                        "Selected license belongs to a different software product than " + req.getSoftwareProduct().getProductCode() + ".");
+            }
+
+            Long targetEmployeeId = payload.allocationTargetType() == AllocationTargetType.EMPLOYEE
+                    ? (req.getEmployee() != null ? req.getEmployee().getId() : null)
+                    : null;
+            Long targetAssetId = payload.allocationTargetType() == AllocationTargetType.DEVICE
+                    ? req.getAsset().getId()
+                    : null;
+
+            allocatedResp = allocationService.allocate(
+                    new CreateLicenseAllocationRequest(
+                            payload.softwareLicenseId(),
+                            payload.allocationTargetType(),
+                            targetEmployeeId,
+                            targetAssetId,
+                            req.getDepartment().getId(),
+                            payload.notes() != null && !payload.notes().isBlank()
+                                    ? "[" + req.getRequestNumber() + "] " + payload.notes().trim()
+                                    : "Allocated for " + req.getRequestNumber()),
+                    actor);
         }
-
-        Long targetEmployeeId = payload.allocationTargetType() == AllocationTargetType.EMPLOYEE
-                ? (req.getEmployee() != null ? req.getEmployee().getId() : null)
-                : null;
-        Long targetAssetId = payload.allocationTargetType() == AllocationTargetType.DEVICE
-                ? req.getAsset().getId()
-                : null;
-
-        LicenseAllocationResponse allocatedResp = allocationService.allocate(
-                new CreateLicenseAllocationRequest(
-                        payload.softwareLicenseId(),
-                        payload.allocationTargetType(),
-                        targetEmployeeId,
-                        targetAssetId,
-                        req.getDepartment().getId(),
-                        payload.notes() != null && !payload.notes().isBlank()
-                                ? "[" + req.getRequestNumber() + "] " + payload.notes().trim()
-                                : "Allocated for " + req.getRequestNumber()),
-                actor);
 
         LicenseAllocation allocation = allocationRepository.findWithDetailsById(allocatedResp.id())
                 .orElseThrow(() -> new ResourceNotFoundException("Created allocation not found"));
@@ -452,6 +674,12 @@ public class SoftwareRequestService {
         activityService.record("SOFTWARE_REQUEST_LICENSE_ALLOCATED", ActivityScope.ASSET, "SOFTWARE_REQUEST",
                 saved.getId(), saved.getRequestNumber(), saved.getRequesterSubjectId(),
                 "Allocated " + license.getLicenseCode() + " for " + saved.getRequestNumber());
+        auditPublisher.publishChange("SOFTWARE_REQUEST", saved.getId(), saved.getRequestNumber(),
+                "SOFTWARE_LICENSE_ALLOCATED", saved.getEmployee() != null ? saved.getEmployee().getEmployeeCode() : null,
+                AuditResult.SUCCESS, payload.notes(),
+                Map.of("status", prev),
+                Map.of("status", saved.getStatus().name(), "licenseCode", license.getLicenseCode(), "complianceStatus", eval.status().name()),
+                Map.of("assetTag", req.getAsset().getAssetTag(), "allocationTargetType", payload.allocationTargetType().name()));
         return SoftwareRequestResponse.from(saved);
     }
 
@@ -487,6 +715,14 @@ public class SoftwareRequestService {
         activityService.record("SOFTWARE_REQUEST_ACTIVATION", ActivityScope.ASSET, "SOFTWARE_REQUEST",
                 saved.getId(), saved.getRequestNumber(), saved.getRequesterSubjectId(),
                 "Activation " + payload.activationStatus() + " for " + saved.getRequestNumber());
+        auditPublisher.publishChange("SOFTWARE_REQUEST", saved.getId(), saved.getRequestNumber(),
+                "SOFTWARE_ACTIVATION_" + payload.activationStatus().name(),
+                saved.getEmployee() != null ? saved.getEmployee().getEmployeeCode() : null,
+                payload.activationStatus() == LicenseActivationStatus.ACTIVATION_FAILED ? AuditResult.FAILED : AuditResult.SUCCESS,
+                payload.notes(),
+                Map.of("status", prev),
+                Map.of("status", saved.getStatus().name(), "complianceStatus", effectiveCompliance.name()),
+                Map.of("assetTag", req.getAsset().getAssetTag()));
         return SoftwareRequestResponse.from(saved);
     }
 
@@ -500,6 +736,14 @@ public class SoftwareRequestService {
         SoftwareRequest saved = requestRepository.saveAndFlush(req);
         recordHistory(saved, actor, "COMPLIANCE_RECHECK", prev, saved.getStatus().name(),
                 "Compliance=" + eval.status() + (eval.reason() != null ? " · " + eval.reason() : ""));
+        auditPublisher.publishChange("SOFTWARE_REQUEST", saved.getId(), saved.getRequestNumber(),
+                "SOFTWARE_COMPLIANCE_EVALUATED",
+                saved.getEmployee() != null ? saved.getEmployee().getEmployeeCode() : null,
+                AuditResult.SUCCESS,
+                eval.reason(),
+                Map.of("status", prev),
+                Map.of("status", saved.getStatus().name(), "complianceStatus", eval.status().name()),
+                Map.of("assetTag", saved.getAsset().getAssetTag()));
         return SoftwareRequestResponse.from(saved);
     }
 
@@ -529,6 +773,11 @@ public class SoftwareRequestService {
         activityService.record("SOFTWARE_REQUEST_COMPLETED", ActivityScope.CUSTODIAN, "SOFTWARE_REQUEST",
                 saved.getId(), saved.getRequestNumber(), caller,
                 "Completed software request " + saved.getRequestNumber());
+        auditPublisher.publishChange("SOFTWARE_REQUEST", saved.getId(), saved.getRequestNumber(),
+                "SOFTWARE_REQUEST_COMPLETED", saved.getEmployee() != null ? saved.getEmployee().getEmployeeCode() : null,
+                AuditResult.SUCCESS, payload != null ? payload.comments() : "Confirmed working",
+                Map.of("status", prev), Map.of("status", saved.getStatus().name()),
+                Map.of("assetTag", saved.getAsset().getAssetTag()));
         return SoftwareRequestResponse.from(saved);
     }
 
@@ -557,6 +806,11 @@ public class SoftwareRequestService {
         activityService.record("SOFTWARE_REQUEST_PROBLEM_REPORTED", ActivityScope.CUSTODIAN, "SOFTWARE_REQUEST",
                 saved.getId(), saved.getRequestNumber(), caller,
                 "Problem reported on " + saved.getRequestNumber() + ": " + payload.reason().trim());
+        auditPublisher.publishChange("SOFTWARE_REQUEST", saved.getId(), saved.getRequestNumber(),
+                "SOFTWARE_REQUEST_PROBLEM_REPORTED", saved.getEmployee() != null ? saved.getEmployee().getEmployeeCode() : null,
+                AuditResult.FAILED, payload.reason(),
+                Map.of("status", prev), Map.of("status", saved.getStatus().name()),
+                Map.of("assetTag", saved.getAsset().getAssetTag()));
         return SoftwareRequestResponse.from(saved);
     }
 
@@ -564,6 +818,13 @@ public class SoftwareRequestService {
     public SoftwareRequestResponse cancel(Long requestId, CancelSoftwareRequestPayload payload, Authentication auth) {
         SoftwareRequest req = requireWithDetails(requestId);
         String caller = SecuritySubjectUtils.requireSubject(auth);
+        List<String> roles = SecuritySubjectUtils.extractRoleNames(auth);
+        boolean privileged = roles.contains(CommonRoles.ASSET_OFFICER) || roles.contains(CommonRoles.SYSTEM_ADMIN);
+        if (!privileged && !caller.equals(req.getRequesterSubjectId())) {
+            throw new ForbiddenOperationException(
+                    "ACCESS_DENIED",
+                    "Only the requester, an Asset Officer, or a System Administrator can cancel this software request.");
+        }
         if (CLOSED_STATUSES.contains(req.getStatus())) {
             throw new ResourceConflictException("ALREADY_CLOSED", "Request is already closed.");
         }
@@ -573,6 +834,14 @@ public class SoftwareRequestService {
                     "ACTIVE_ALLOCATION_EXISTS",
                     "Release the active license allocation before cancelling this software request.");
         }
+        if (reservationService != null
+                && req.getLicenseReservation() != null
+                && req.getLicenseReservation().getStatus() == LicenseReservationStatus.RESERVED) {
+            reservationService.release(
+                    req.getLicenseReservation().getId(),
+                    "Released on request cancellation: " + payload.reason().trim(),
+                    caller);
+        }
         String prev = req.getStatus().name();
         req.cancel(caller, payload.reason());
         SoftwareRequest saved = requestRepository.saveAndFlush(req);
@@ -580,6 +849,11 @@ public class SoftwareRequestService {
         activityService.record("CANCEL_SOFTWARE_REQUEST", ActivityScope.ASSET, "SOFTWARE_REQUEST",
                 saved.getId(), saved.getRequestNumber(), saved.getRequesterSubjectId(),
                 "Cancelled " + saved.getRequestNumber() + ": " + payload.reason().trim());
+        auditPublisher.publishChange("SOFTWARE_REQUEST", saved.getId(), saved.getRequestNumber(),
+                "CANCEL_SOFTWARE_REQUEST", saved.getEmployee() != null ? saved.getEmployee().getEmployeeCode() : null,
+                AuditResult.SUCCESS, payload.reason(),
+                Map.of("status", prev), Map.of("status", saved.getStatus().name()),
+                Map.of("assetTag", saved.getAsset().getAssetTag()));
         return SoftwareRequestResponse.from(saved);
     }
 
@@ -599,7 +873,8 @@ public class SoftwareRequestService {
         boolean techOnly = roles.contains(CommonRoles.WORKSHOP_TECHNICIAN)
                 && !roles.contains(CommonRoles.SYSTEM_ADMIN)
                 && !roles.contains(CommonRoles.ASSET_OFFICER)
-                && !roles.contains(CommonRoles.AUDITOR);
+                && !roles.contains(CommonRoles.AUDITOR)
+                && !roles.contains(CommonRoles.AUTHORIZED_MANAGER);
 
         Specification<SoftwareRequest> spec = (root, cq, cb) -> {
             List<Predicate> predicates = new ArrayList<>();

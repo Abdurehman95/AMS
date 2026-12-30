@@ -14,12 +14,14 @@ import com.asseterp.asset.software.api.dto.UpdateSoftwareLicenseRequest;
 import com.asseterp.asset.software.domain.InstallationComplianceStatus;
 import com.asseterp.asset.software.domain.InstallationStatus;
 import com.asseterp.asset.software.domain.LicenseAllocationStatus;
+import com.asseterp.asset.software.domain.LicenseReservationStatus;
 import com.asseterp.asset.software.domain.RenewalRequestStatus;
 import com.asseterp.asset.software.domain.SoftwareLicense;
 import com.asseterp.asset.software.domain.SoftwareLicenseStatus;
 import com.asseterp.asset.software.domain.SoftwareLicenseType;
 import com.asseterp.asset.software.domain.SoftwareProduct;
 import com.asseterp.asset.software.persistence.LicenseAllocationRepository;
+import com.asseterp.asset.software.persistence.LicenseSeatReservationRepository;
 import com.asseterp.asset.software.persistence.SoftwareInstallationRepository;
 import com.asseterp.asset.software.persistence.SoftwareLicenseRenewalRepository;
 import com.asseterp.asset.software.persistence.SoftwareLicenseRepository;
@@ -63,6 +65,12 @@ public class SoftwareLicenseService {
     private final SoftwareComplianceService complianceService;
     private final AuditPublisher auditPublisher;
     private final BusinessIdentifierGenerator identifierGenerator;
+    private LicenseSeatReservationRepository reservationRepository;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setReservationRepository(LicenseSeatReservationRepository reservationRepository) {
+        this.reservationRepository = reservationRepository;
+    }
 
     public SoftwareLicenseService(
             SoftwareLicenseRepository licenseRepository,
@@ -159,12 +167,14 @@ public class SoftwareLicenseService {
         SoftwareLicense license = licenseRepository.findWithDetailsById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Software license not found: " + id));
 
+        int committed = license.getAllocatedQuantity() + license.getReservedQuantity();
         if (request.purchasedQuantity() != null
-                && request.purchasedQuantity() < license.getAllocatedQuantity()) {
+                && request.purchasedQuantity() < committed) {
             throw new ResourceConflictException(
                     "PURCHASED_BELOW_ALLOCATED",
                     "Purchased quantity (" + request.purchasedQuantity()
-                            + ") cannot be reduced below active allocations (" + license.getAllocatedQuantity() + ").");
+                            + ") cannot be reduced below committed seats (allocated=" + license.getAllocatedQuantity()
+                            + ", reserved=" + license.getReservedQuantity() + ").");
         }
 
         if (request.expirationDate() != null
@@ -289,6 +299,7 @@ public class SoftwareLicenseService {
         long perpetual = 0;
         long purchasedSeats = 0;
         long allocatedSeats = 0;
+        long reservedSeats = 0;
 
         for (SoftwareLicense license : allLicenses) {
             SoftwareLicenseStatus effective = license.getEffectiveStatus();
@@ -305,8 +316,16 @@ public class SoftwareLicenseService {
             if (effective != SoftwareLicenseStatus.RETIRED) {
                 purchasedSeats += license.getPurchasedQuantity();
                 allocatedSeats += license.getAllocatedQuantity();
+                reservedSeats += license.getReservedQuantity();
             }
         }
+
+        long activeReservations = reservationRepository != null
+                ? reservationRepository.countByStatus(LicenseReservationStatus.RESERVED)
+                : reservedSeats;
+        long expiredReservations = reservationRepository != null
+                ? reservationRepository.countByStatus(LicenseReservationStatus.EXPIRED)
+                : 0L;
 
         return new SoftwareSummaryResponse(
                 totalProducts,
@@ -318,8 +337,11 @@ public class SoftwareLicenseService {
                 perpetual,
                 purchasedSeats,
                 allocatedSeats,
-                Math.max(0, purchasedSeats - allocatedSeats),
+                reservedSeats,
+                Math.max(0, purchasedSeats - allocatedSeats - reservedSeats),
                 allocationRepository.countByStatus(LicenseAllocationStatus.ACTIVE),
+                activeReservations,
+                expiredReservations,
                 installationRepository.countByStatus(InstallationStatus.INSTALLED),
                 installationRepository.countByComplianceStatusAndStatus(
                         InstallationComplianceStatus.REVIEW_REQUIRED, InstallationStatus.INSTALLED),

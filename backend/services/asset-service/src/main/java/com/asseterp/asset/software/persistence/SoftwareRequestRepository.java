@@ -16,14 +16,16 @@ public interface SoftwareRequestRepository
 
     @EntityGraph(attributePaths = {
             "softwareProduct", "asset", "employee", "department",
-            "softwareInstallation", "licenseAllocation", "licenseAllocation.softwareLicense"
+            "softwareInstallation", "licenseAllocation", "licenseAllocation.softwareLicense",
+            "licenseReservation", "licenseReservation.softwareLicense"
     })
     Optional<SoftwareRequest> findWithDetailsById(Long id);
 
     @Override
     @EntityGraph(attributePaths = {
             "softwareProduct", "asset", "employee", "department",
-            "softwareInstallation", "licenseAllocation", "licenseAllocation.softwareLicense"
+            "softwareInstallation", "licenseAllocation", "licenseAllocation.softwareLicense",
+            "licenseReservation", "licenseReservation.softwareLicense"
     })
     Page<SoftwareRequest> findAll(Specification<SoftwareRequest> spec, Pageable pageable);
 

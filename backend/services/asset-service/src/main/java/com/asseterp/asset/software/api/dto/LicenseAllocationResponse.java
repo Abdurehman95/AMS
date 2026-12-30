@@ -30,6 +30,8 @@ public record LicenseAllocationResponse(
         String deallocationReason,
         LicenseAllocationStatus status,
         String notes,
+        Long reservationId,
+        String reservationCode,
         Instant createdAt
 ) {
     public static LicenseAllocationResponse from(LicenseAllocation allocation) {
@@ -58,6 +60,8 @@ public record LicenseAllocationResponse(
                 allocation.getDeallocationReason(),
                 allocation.getStatus(),
                 allocation.getNotes(),
+                allocation.getReservation() != null ? allocation.getReservation().getId() : null,
+                allocation.getReservation() != null ? allocation.getReservation().getReservationCode() : null,
                 allocation.getCreatedAt());
     }
 }

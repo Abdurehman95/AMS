@@ -111,6 +111,10 @@ public class SoftwareRequest extends AuditableEntity {
     @JoinColumn(name = "license_allocation_id")
     private LicenseAllocation licenseAllocation;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "license_reservation_id")
+    private LicenseSeatReservation licenseReservation;
+
     @Column(name = "activation_required", nullable = false)
     private boolean activationRequired = false;
 
@@ -367,6 +371,11 @@ public class SoftwareRequest extends AuditableEntity {
     public String getInstallationNotes() { return installationNotes; }
     public String getInstallationFailureReason() { return installationFailureReason; }
     public SoftwareInstallation getSoftwareInstallation() { return softwareInstallation; }
+    public void attachReservation(LicenseSeatReservation reservation) {
+        this.licenseReservation = reservation;
+    }
+
+    public LicenseSeatReservation getLicenseReservation() { return licenseReservation; }
     public LicenseAllocation getLicenseAllocation() { return licenseAllocation; }
     public boolean isActivationRequired() { return activationRequired; }
     public LicenseActivationStatus getActivationStatus() { return activationStatus; }

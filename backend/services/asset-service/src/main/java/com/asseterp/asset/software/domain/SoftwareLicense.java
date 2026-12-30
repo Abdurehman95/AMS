@@ -54,6 +54,9 @@ public class SoftwareLicense extends AuditableEntity {
     @Column(name = "allocated_quantity", nullable = false)
     private Integer allocatedQuantity = 0;
 
+    @Column(name = "reserved_quantity", nullable = false)
+    private Integer reservedQuantity = 0;
+
     @Column(name = "purchase_date")
     private LocalDate purchaseDate;
 
@@ -203,8 +206,25 @@ public class SoftwareLicense extends AuditableEntity {
         this.allocatedQuantity = Math.max(0, this.allocatedQuantity - 1);
     }
 
+    public void incrementReserved() {
+        this.reservedQuantity = this.reservedQuantity + 1;
+    }
+
+    public void decrementReserved() {
+        this.reservedQuantity = Math.max(0, this.reservedQuantity - 1);
+    }
+
+    public void convertReservedToAllocated() {
+        this.reservedQuantity = Math.max(0, this.reservedQuantity - 1);
+        this.allocatedQuantity = this.allocatedQuantity + 1;
+    }
+
+    public int getReservedQuantity() {
+        return reservedQuantity != null ? reservedQuantity : 0;
+    }
+
     public int getAvailableQuantity() {
-        return Math.max(0, purchasedQuantity - allocatedQuantity);
+        return Math.max(0, purchasedQuantity - allocatedQuantity - getReservedQuantity());
     }
 
     public SoftwareLicenseStatus getEffectiveStatus() {

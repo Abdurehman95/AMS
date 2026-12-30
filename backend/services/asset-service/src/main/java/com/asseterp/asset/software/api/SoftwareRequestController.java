@@ -9,6 +9,7 @@ import com.asseterp.asset.software.api.dto.SoftwareRequestDtos.PreliminaryLicens
 import com.asseterp.asset.software.api.dto.SoftwareRequestDtos.RecordActivationPayload;
 import com.asseterp.asset.software.api.dto.SoftwareRequestDtos.RecordSoftwareTaskResultPayload;
 import com.asseterp.asset.software.api.dto.SoftwareRequestDtos.ReportSoftwareProblemPayload;
+import com.asseterp.asset.software.api.dto.SoftwareRequestDtos.ReserveRequestLicensePayload;
 import com.asseterp.asset.software.api.dto.SoftwareRequestDtos.ReviewSoftwareRequestPayload;
 import com.asseterp.asset.software.api.dto.SoftwareRequestDtos.SoftwareRequestHistoryResponse;
 import com.asseterp.asset.software.api.dto.SoftwareRequestDtos.SoftwareRequestResponse;
@@ -103,6 +104,17 @@ public class SoftwareRequestController {
             Authentication auth) {
         return ApiResponse.ok("Software request reviewed",
                 service.review(id, payload, SecuritySubjectUtils.requireSubject(auth)),
+                CorrelationIdHolder.getCurrentCorrelationId());
+    }
+
+    @PostMapping("/{id}/reserve-license")
+    @PreAuthorize("hasRole('ASSET_OFFICER')")
+    public ApiResponse<SoftwareRequestResponse> reserveLicense(
+            @PathVariable Long id,
+            @Valid @RequestBody(required = false) ReserveRequestLicensePayload payload,
+            Authentication auth) {
+        return ApiResponse.ok("License seat reserved for software request",
+                service.reserveLicenseForRequest(id, payload, SecuritySubjectUtils.requireSubject(auth)),
                 CorrelationIdHolder.getCurrentCorrelationId());
     }
 

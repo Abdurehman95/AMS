@@ -47,6 +47,10 @@ public class LicenseAllocation extends AuditableEntity {
     @JoinColumn(name = "department_id")
     private Department department;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "reservation_id")
+    private LicenseSeatReservation reservation;
+
     @Column(name = "allocated_by", nullable = false, length = 100)
     private String allocatedBy;
 
@@ -102,6 +106,14 @@ public class LicenseAllocation extends AuditableEntity {
         this.deallocatedBy = Objects.requireNonNull(actorSubjectId, "actorSubjectId").trim();
         this.deallocatedAt = Instant.now();
         this.deallocationReason = reason != null && !reason.isBlank() ? reason.trim() : null;
+    }
+
+    public void linkReservation(LicenseSeatReservation reservation) {
+        this.reservation = reservation;
+    }
+
+    public LicenseSeatReservation getReservation() {
+        return reservation;
     }
 
     public Long getId() {

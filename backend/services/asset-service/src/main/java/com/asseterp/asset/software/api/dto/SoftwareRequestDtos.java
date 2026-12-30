@@ -32,7 +32,20 @@ public final class SoftwareRequestDtos {
     @JsonIgnoreProperties(ignoreUnknown = false)
     public record ReviewSoftwareRequestPayload(
             boolean approved,
-            @Size(max = 2000) String remarks
+            @Size(max = 2000) String remarks,
+            Long softwareLicenseId,
+            AllocationTargetType allocationTargetType
+    ) {
+        public ReviewSoftwareRequestPayload(boolean approved, String remarks) {
+            this(approved, remarks, null, null);
+        }
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = false)
+    public record ReserveRequestLicensePayload(
+            Long softwareLicenseId,
+            AllocationTargetType allocationTargetType,
+            @Size(max = 2000) String notes
     ) {
     }
 
@@ -133,6 +146,12 @@ public final class SoftwareRequestDtos {
             String installationNotes,
             String installationFailureReason,
             Long softwareInstallationId,
+            Long licenseReservationId,
+            String reservationCode,
+            String reservationStatus,
+            Instant reservationExpiresAt,
+            String reservedLicenseCode,
+            boolean reservationProtectedDuringInstall,
             Long licenseAllocationId,
             String allocatedLicenseCode,
             boolean activationRequired,
@@ -189,6 +208,13 @@ public final class SoftwareRequestDtos {
                     r.getInstallationNotes(),
                     r.getInstallationFailureReason(),
                     r.getSoftwareInstallation() != null ? r.getSoftwareInstallation().getId() : null,
+                    r.getLicenseReservation() != null ? r.getLicenseReservation().getId() : null,
+                    r.getLicenseReservation() != null ? r.getLicenseReservation().getReservationCode() : null,
+                    r.getLicenseReservation() != null ? r.getLicenseReservation().getStatus().name() : null,
+                    r.getLicenseReservation() != null ? r.getLicenseReservation().getExpiresAt() : null,
+                    r.getLicenseReservation() != null && r.getLicenseReservation().getSoftwareLicense() != null
+                            ? r.getLicenseReservation().getSoftwareLicense().getLicenseCode() : null,
+                    r.getLicenseReservation() != null && r.getLicenseReservation().isProtectedDuringInstall(),
                     r.getLicenseAllocation() != null ? r.getLicenseAllocation().getId() : null,
                     r.getLicenseAllocation() != null && r.getLicenseAllocation().getSoftwareLicense() != null
                             ? r.getLicenseAllocation().getSoftwareLicense().getLicenseCode() : null,
