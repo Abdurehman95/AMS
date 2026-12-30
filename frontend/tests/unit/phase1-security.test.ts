@@ -244,7 +244,7 @@ describe("Phase 1 Security Hardening — Frontend & BFF", () => {
     );
     expect(blocked.status).toBe(403);
 
-    vi.spyOn(sessionModule, "forceRefreshServerAccessToken").mockResolvedValue({
+    vi.spyOn(sessionModule, "resolveServerAccessToken").mockResolvedValue({
       accessToken: "secret-fresh-access",
       refreshedJwt: {
         sub: "u-1",
