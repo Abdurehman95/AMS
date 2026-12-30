@@ -2,6 +2,8 @@ package com.asseterp.asset.offboarding.application;
 
 import com.asseterp.asset.activity.application.OperationalActivityService;
 import com.asseterp.asset.activity.domain.ActivityScope;
+import com.asseterp.asset.audit.AuditPublisher;
+import com.asseterp.common.audit.AuditResult;
 import com.asseterp.asset.config.IdentifierConfig;
 import com.asseterp.asset.employee.domain.Employee;
 import com.asseterp.asset.employee.persistence.EmployeeRepository;
@@ -31,7 +33,9 @@ import jakarta.persistence.criteria.Predicate;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
@@ -48,6 +52,12 @@ public class OffboardingDeactivationTaskService {
     private final EmployeeRepository employeeRepository;
     private final UserAccountRepository userAccountRepository;
     private final OperationalActivityService activityService;
+    private AuditPublisher auditPublisher;
+
+    @Autowired(required = false)
+    public void setAuditPublisher(AuditPublisher auditPublisher) {
+        this.auditPublisher = auditPublisher;
+    }
     private final BusinessIdentifierGenerator identifierGenerator;
 
     public OffboardingDeactivationTaskService(
@@ -147,6 +157,14 @@ public class OffboardingDeactivationTaskService {
                 subjectId,
                 "Auto-generated account deactivation task " + saved.getTaskReference()
                         + " for closed offboarding " + checklist.getChecklistReference());
+        if (auditPublisher != null) {
+            auditPublisher.publishChange("OFFBOARDING_DEACTIVATION_TASK", saved.getId(), saved.getTaskReference(),
+                    "DEACTIVATION_TASK_CREATED", employeeCode, AuditResult.SUCCESS,
+                    "Generated after closing " + checklist.getChecklistReference(),
+                    Map.of(),
+                    Map.of("status", saved.getStatus().name(), "username", username != null ? username : ""),
+                    Map.of("offboardingReference", checklist.getChecklistReference(), "keycloakUserId", subjectId));
+        }
         return saved;
     }
 
@@ -332,6 +350,14 @@ public class OffboardingDeactivationTaskService {
                     task.getKeycloakUserId(),
                     (alreadyDisabled ? "Reconciled already-disabled Keycloak account for " : "Deactivated Keycloak account for ")
                             + task.getEmployeeName() + " (" + task.getTaskReference() + ")");
+            if (auditPublisher != null) {
+                auditPublisher.publishChange("USER_ACCOUNT", task.getKeycloakUserId(), task.getTaskReference(),
+                        "USER_ACCOUNT_DEACTIVATED", task.getEmployeeCode(), AuditResult.SUCCESS,
+                        alreadyDisabled ? "Already disabled in Keycloak" : "Deactivated via System Admin offboarding task",
+                        Map.of("status", "ACTIVE"),
+                        Map.of("status", "INACTIVE", "taskStatus", task.getStatus().name()),
+                        Map.of("offboardingReference", task.getChecklistReference(), "alreadyDisabled", alreadyDisabled));
+            }
         } else {
             String reason = request.errorMessage() != null && !request.errorMessage().isBlank()
                     ? request.errorMessage().trim()
@@ -350,6 +376,13 @@ public class OffboardingDeactivationTaskService {
                     task.getTaskReference(),
                     task.getKeycloakUserId(),
                     "Account deactivation failed for " + task.getTaskReference() + ": " + reason);
+            if (auditPublisher != null) {
+                auditPublisher.publishChange("USER_ACCOUNT", task.getKeycloakUserId(), task.getTaskReference(),
+                        "USER_ACCOUNT_DEACTIVATION_FAILED", task.getEmployeeCode(), AuditResult.FAILED, reason,
+                        Map.of("status", "ACTIVE"),
+                        Map.of("status", "ACTIVE", "taskStatus", task.getStatus().name()),
+                        Map.of("offboardingReference", task.getChecklistReference()));
+            }
         }
 
         return toResponse(task);

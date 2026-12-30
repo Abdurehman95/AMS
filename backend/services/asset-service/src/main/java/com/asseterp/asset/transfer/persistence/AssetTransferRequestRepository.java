@@ -3,6 +3,7 @@ package com.asseterp.asset.transfer.persistence;
 import com.asseterp.asset.transfer.domain.AssetTransferRequest;
 import com.asseterp.asset.transfer.domain.TransferStatus;
 import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -19,6 +20,8 @@ public interface AssetTransferRequestRepository extends JpaRepository<AssetTrans
     boolean existsByAssetIdAndStatusIn(Long assetId, Collection<TransferStatus> statuses);
 
     long countByStatusIn(Collection<TransferStatus> statuses);
+
+    List<AssetTransferRequest> findByComplianceSyncStatusOrderByIdAsc(String complianceSyncStatus);
 
     boolean existsByFromDepartmentIdOrToDepartmentId(Long fromDepartmentId, Long toDepartmentId);
 

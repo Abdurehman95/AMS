@@ -9,6 +9,7 @@ import com.asseterp.asset.assignment.domain.AssetAssignment;
 import com.asseterp.asset.assignment.domain.AssignmentStatus;
 import com.asseterp.asset.assignment.persistence.AssetAssignmentRepository;
 import com.asseterp.asset.audit.AuditPublisher;
+import com.asseterp.common.audit.AuditResult;
 import com.asseterp.asset.condition.api.dto.AssetConditionHistoryResponse;
 import com.asseterp.asset.condition.api.dto.ChangeConditionRequest;
 import com.asseterp.asset.condition.api.dto.LifecycleEventResponse;
@@ -93,10 +94,17 @@ public class AssetConditionService {
                 actorSubjectId,
                 request.source() != null ? request.source() : ConditionChangeSource.MANUAL));
 
-        auditPublisher.publish("ASSET_CONDITION", asset.getId(), "CHANGE_CONDITION",
-                Map.of("previousCondition", previous != null ? previous.name() : "NONE",
-                        "newCondition", request.newCondition().name(),
-                        "source", saved.getSource().name()));
+        auditPublisher.publishChange(
+                "ASSET_CONDITION",
+                asset.getId(),
+                asset.getAssetTag(),
+                "ASSET_CONDITION_UPDATED",
+                null,
+                AuditResult.SUCCESS,
+                request.remarks(),
+                Map.of("condition", previous != null ? previous.name() : "NONE"),
+                Map.of("condition", request.newCondition().name()),
+                Map.of("assetTag", asset.getAssetTag(), "source", saved.getSource().name()));
 
         return AssetConditionHistoryResponse.from(saved);
     }

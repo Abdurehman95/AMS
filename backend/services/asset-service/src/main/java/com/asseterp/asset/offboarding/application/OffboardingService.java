@@ -2,6 +2,8 @@ package com.asseterp.asset.offboarding.application;
 
 import com.asseterp.asset.activity.application.OperationalActivityService;
 import com.asseterp.asset.activity.domain.ActivityScope;
+import com.asseterp.asset.audit.AuditPublisher;
+import com.asseterp.common.audit.AuditResult;
 import com.asseterp.asset.asset.domain.Asset;
 import com.asseterp.asset.asset.domain.AssetCondition;
 import com.asseterp.asset.asset.domain.AssetStatus;
@@ -72,10 +74,16 @@ public class OffboardingService {
     private final EmployeeRepository employeeRepository;
     private final OperationalActivityService activityService;
     private OffboardingDeactivationTaskService deactivationTaskService;
+    private AuditPublisher auditPublisher;
 
     @Autowired(required = false)
     public void setDeactivationTaskService(OffboardingDeactivationTaskService deactivationTaskService) {
         this.deactivationTaskService = deactivationTaskService;
+    }
+
+    @Autowired(required = false)
+    public void setAuditPublisher(AuditPublisher auditPublisher) {
+        this.auditPublisher = auditPublisher;
     }
 
     public OffboardingService(
@@ -176,6 +184,14 @@ public class OffboardingService {
                 saved.getId(), saved.getChecklistReference(), subjectId,
                 "Initiated offboarding return checklist " + saved.getChecklistReference()
                         + " with " + saved.getItems().size() + " item(s)");
+        if (auditPublisher != null) {
+            auditPublisher.publishChange("OFFBOARDING_CHECKLIST", saved.getId(), saved.getChecklistReference(),
+                    "OFFBOARDING_INITIATED", emp != null ? emp.getEmployeeCode() : null,
+                    AuditResult.SUCCESS, request.notes(),
+                    Map.of(),
+                    Map.of("status", saved.getStatus().name(), "itemCount", saved.getItems().size()),
+                    Map.of("custodianSubjectId", subjectId, "offboardingReference", saved.getChecklistReference()));
+        }
         return toResponse(saved);
     }
 
@@ -310,6 +326,15 @@ public class OffboardingService {
                 "OFFBOARDING_CHECKLIST", checklist.getId(), checklist.getChecklistReference(),
                 checklist.getEmployeeSubjectId(),
                 item.getResourceIdentifier() + " marked " + item.getStatus() + " in " + checklist.getChecklistReference());
+        if (auditPublisher != null) {
+            auditPublisher.publishChange("OFFBOARDING_CHECKLIST", checklist.getId(), checklist.getChecklistReference(),
+                    "OFFBOARDING_ITEM_" + item.getStatus().name(), null,
+                    AuditResult.SUCCESS,
+                    request.exceptionReason() != null ? request.exceptionReason() : request.notes(),
+                    Map.of("resourceIdentifier", item.getResourceIdentifier(), "status", "PENDING"),
+                    Map.of("resourceIdentifier", item.getResourceIdentifier(), "status", item.getStatus().name()),
+                    Map.of("custodianSubjectId", checklist.getEmployeeSubjectId(), "resourceType", item.getResourceType().name()));
+        }
         return toResponse(requireChecklist(checklistId));
     }
 
@@ -340,6 +365,13 @@ public class OffboardingService {
                 "OFFBOARDING_CHECKLIST", checklist.getId(), checklist.getChecklistReference(),
                 checklist.getEmployeeSubjectId(),
                 "Authorized manager approved exception for " + item.getResourceIdentifier());
+        if (auditPublisher != null) {
+            auditPublisher.publishChange("OFFBOARDING_CHECKLIST", checklist.getId(), checklist.getChecklistReference(),
+                    "OFFBOARDING_EXCEPTION_APPROVED", null, AuditResult.SUCCESS, request.remarks(),
+                    Map.of("resourceIdentifier", item.getResourceIdentifier(), "status", "EXCEPTION_PENDING"),
+                    Map.of("resourceIdentifier", item.getResourceIdentifier(), "status", "EXCEPTION_APPROVED"),
+                    Map.of("custodianSubjectId", checklist.getEmployeeSubjectId()));
+        }
         return toResponse(requireChecklist(checklistId));
     }
 
@@ -363,6 +395,15 @@ public class OffboardingService {
         activityService.record("CLOSE_OFFBOARDING", ActivityScope.ASSET, "OFFBOARDING_CHECKLIST",
                 checklist.getId(), checklist.getChecklistReference(), checklist.getEmployeeSubjectId(),
                 "Closed offboarding checklist " + checklist.getChecklistReference());
+        if (auditPublisher != null) {
+            auditPublisher.publishChange("OFFBOARDING_CHECKLIST", checklist.getId(), checklist.getChecklistReference(),
+                    "OFFBOARDING_CHECKLIST_CLOSED", null, AuditResult.SUCCESS,
+                    request != null ? request.notes() : null,
+                    Map.of("status", "IN_PROGRESS"),
+                    Map.of("status", "CLOSED"),
+                    Map.of("custodianSubjectId", checklist.getEmployeeSubjectId(),
+                            "offboardingReference", checklist.getChecklistReference()));
+        }
         return toResponse(checklist);
     }
 

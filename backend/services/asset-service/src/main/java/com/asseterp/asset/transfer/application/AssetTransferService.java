@@ -429,6 +429,7 @@ public class AssetTransferService {
                 normalizedCondition);
 
         // Recalculate software license compliance AFTER the final assignment change; preserve handover on failure
+        boolean queueComplianceRetry = false;
         if (complianceService != null) {
             try {
                 complianceService.recalculateForAsset(
@@ -437,17 +438,53 @@ public class AssetTransferService {
                 transfer.recordComplianceSync("RECALCULATED", null);
             } catch (RuntimeException ex) {
                 transfer.recordComplianceSync("FAILED", ex.getMessage());
+                queueComplianceRetry = true;
             }
         }
 
         AssetTransferRequest saved = transferRepository.saveAndFlush(transfer);
 
+        if (queueComplianceRetry) {
+            auditPublisher.publishDomainEvent(
+                    "asset-service",
+                    "ASSET_TRANSFER",
+                    saved.getId(),
+                    saved.getTransferReference(),
+                    "ASSET_TRANSFER_COMPLIANCE_SYNC",
+                    Map.of(
+                            "transferId", saved.getId(),
+                            "transferReference", saved.getTransferReference(),
+                            "assetId", asset.getId(),
+                            "assetTag", asset.getAssetTag()));
+        }
+
         recordHistory(saved, callerSubject, "CONFIRM_TRANSFER_RECEIPT", prev, saved.getStatus().name(),
                 request != null && request.receiptRemarks() != null && !request.receiptRemarks().isBlank()
                         ? request.receiptRemarks()
                         : "Physical handover confirmed; previous assignment ended and destination assignment activated.");
-        auditPublisher.publish("ASSET_TRANSFER", saved.getId(), "CONFIRM_TRANSFER_RECEIPT",
-                Map.of("assetId", asset.getId(),
+        auditPublisher.publishChange(
+                "ASSET_TRANSFER",
+                saved.getId(),
+                saved.getTransferReference(),
+                "ASSET_TRANSFER_COMPLETED",
+                null,
+                com.asseterp.common.audit.AuditResult.SUCCESS,
+                request != null ? request.receiptRemarks() : null,
+                Map.of(
+                        "status", prev,
+                        "custodianSubjectId", saved.getFromCustodianSubjectId() != null ? saved.getFromCustodianSubjectId() : "",
+                        "departmentCode", saved.getFromDepartment().getCode(),
+                        "location", saved.getPreviousLocationSnapshot() != null ? saved.getPreviousLocationSnapshot() : ""),
+                Map.of(
+                        "status", saved.getStatus().name(),
+                        "custodianSubjectId", callerSubject,
+                        "departmentCode", saved.getToDepartment().getCode(),
+                        "location", confirmedLocationName != null ? confirmedLocationName : (saved.getPreviousLocationSnapshot() != null ? saved.getPreviousLocationSnapshot() : ""),
+                        "condition", normalizedCondition != null ? normalizedCondition : asset.getCurrentCondition().name()),
+                Map.of(
+                        "assetId", asset.getId(),
+                        "assetTag", asset.getAssetTag(),
+                        "transferReference", saved.getTransferReference(),
                         "custodianSubjectId", callerSubject,
                         "complianceSyncStatus", saved.getComplianceSyncStatus() != null ? saved.getComplianceSyncStatus() : "SKIPPED"));
 
