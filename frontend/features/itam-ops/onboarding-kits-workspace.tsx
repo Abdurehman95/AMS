@@ -1,14 +1,16 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  AlertTriangle,
   CheckCircle2,
   PackageCheck,
   Plus,
   RefreshCw,
   Send,
+  ShieldPlus,
   Trash2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -102,6 +104,15 @@ export function OnboardingKitsWorkspace({
   >({});
   const [allowPartial, setAllowPartial] = useState(false);
   const [issueNotes, setIssueNotes] = useState("");
+  const [selectedExceptionIds, setSelectedExceptionIds] = useState<number[]>(
+    [],
+  );
+  const [exceptionCategoryTarget, setExceptionCategoryTarget] = useState<{
+    categoryId: number;
+    categoryName: string;
+  } | null>(null);
+  const [kitExceptionReason, setKitExceptionReason] = useState("");
+  const [requestingKitException, setRequestingKitException] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{
     tone: "success" | "destructive";
@@ -191,6 +202,77 @@ export function OnboardingKitsWorkspace({
     },
   });
 
+  const issueCustodianSummaryQuery = useQuery({
+    queryKey: ["dashboard", "custodian-summary", issueEmpSubject],
+    enabled: Boolean(issueModalKit && issueEmpSubject),
+    queryFn: async () => {
+      const res = await assetServiceClient.getCustodianAssignmentSummary(
+        issueEmpSubject,
+      );
+      return res.data;
+    },
+  });
+
+  const kitCategoryChecks = useMemo(() => {
+    if (!issueModalKit || !issueEmpSubject || !issueCustodianSummaryQuery.data) {
+      return [];
+    }
+    const summary = issueCustodianSummaryQuery.data;
+    const byCat = new Map<
+      number,
+      {
+        categoryId: number;
+        categoryName: string;
+        maxActivePerEmployee: number | null;
+        kitQty: number;
+      }
+    >();
+    for (const item of issueModalKit.items) {
+      if (item.itemType !== "HARDWARE_MODEL" || !item.categoryId) continue;
+      const existing = byCat.get(item.categoryId);
+      if (existing) {
+        existing.kitQty += item.quantity;
+      } else {
+        byCat.set(item.categoryId, {
+          categoryId: item.categoryId,
+          categoryName: item.categoryName ?? `Category #${item.categoryId}`,
+          maxActivePerEmployee: item.maxActivePerEmployee ?? null,
+          kitQty: item.quantity,
+        });
+      }
+    }
+    return Array.from(byCat.values()).map((entry) => {
+      const usage = summary.categoryUsage.find(
+        (u) => u.categoryId === entry.categoryId,
+      );
+      const openCount = usage?.totalOpenCount ?? 0;
+      const limit = entry.maxActivePerEmployee;
+      const excess = limit !== null ? Math.max(0, openCount + entry.kitQty - limit) : 0;
+      const matchingApproved = summary.approvedExceptions.filter(
+        (ex) => ex.assetCategoryId === entry.categoryId,
+      );
+      const selectedCount = matchingApproved.filter((ex) =>
+        selectedExceptionIds.includes(ex.id),
+      ).length;
+      return {
+        ...entry,
+        openCount,
+        limit,
+        excess,
+        matchingApproved,
+        selectedCount,
+        covered: excess === 0 || selectedCount >= excess,
+      };
+    });
+  }, [
+    issueCustodianSummaryQuery.data,
+    issueEmpSubject,
+    issueModalKit,
+    selectedExceptionIds,
+  ]);
+
+  const hasUncoveredKitLimit = kitCategoryChecks.some((c) => !c.covered);
+
   const handleCreateKit = async (e: FormEvent) => {
     e.preventDefault();
     if (!canManage) return;
@@ -247,6 +329,9 @@ export function OnboardingKitsWorkspace({
     setIssueEmpSubject("");
     setAllowPartial(false);
     setIssueNotes("");
+    setSelectedExceptionIds([]);
+    setExceptionCategoryTarget(null);
+    setKitExceptionReason("");
     setLoadingAvail(true);
     try {
       const res = await itamOpsServiceClient.checkKitAvailability(kit.id);
@@ -262,12 +347,64 @@ export function OnboardingKitsWorkspace({
     }
   };
 
+  const handleRequestKitException = async () => {
+    if (
+      !exceptionCategoryTarget ||
+      !issueDeptId ||
+      !issueEmpSubject ||
+      !kitExceptionReason.trim()
+    ) {
+      return;
+    }
+    setRequestingKitException(true);
+    try {
+      const res = await assetServiceClient.createAssignmentException({
+        custodianSubjectId: issueEmpSubject,
+        departmentId: Number(issueDeptId),
+        assetCategoryId: exceptionCategoryTarget.categoryId,
+        reason: kitExceptionReason.trim(),
+      });
+      notify({
+        tone: "success",
+        title: `Exception requested (${res.data.exceptionReference})`,
+        description: `Sent to Authorized Manager for ${exceptionCategoryTarget.categoryName}.`,
+      });
+      setExceptionCategoryTarget(null);
+      setKitExceptionReason("");
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: ["dashboard", "assignment-exceptions"],
+        }),
+        queryClient.invalidateQueries({
+          queryKey: ["dashboard", "custodian-summary", issueEmpSubject],
+        }),
+      ]);
+    } catch (err) {
+      notify({
+        tone: "destructive",
+        title: "Exception request failed",
+        description: resolveErrorMessage(err),
+      });
+    } finally {
+      setRequestingKitException(false);
+    }
+  };
+
   const handleConfirmIssue = async () => {
     if (!issueModalKit || !issueDeptId || !issueEmpSubject) {
       notify({
         tone: "destructive",
         title: "Missing assignment details",
         description: "Select a department and active custodian.",
+      });
+      return;
+    }
+    if (hasUncoveredKitLimit) {
+      notify({
+        tone: "destructive",
+        title: "Assignment limit exceeded",
+        description:
+          "Select approved exceptions for the exceeded categories or request approval first.",
       });
       return;
     }
@@ -290,6 +427,8 @@ export function OnboardingKitsWorkspace({
           selectedAssets,
           allowPartial,
           notes: issueNotes.trim() || undefined,
+          exceptionRequestIds:
+            selectedExceptionIds.length > 0 ? selectedExceptionIds : undefined,
         },
       );
       notify({
@@ -303,6 +442,10 @@ export function OnboardingKitsWorkspace({
           queryKey: ["itam-ops", "onboarding-kit-issues"],
         }),
         queryClient.invalidateQueries({ queryKey: ["itam-ops", "inventory-items"] }),
+        queryClient.invalidateQueries({
+          queryKey: ["dashboard", "custodian-summary"],
+        }),
+        queryClient.invalidateQueries({ queryKey: ["dashboard", "assignments"] }),
       ]);
     } catch (err) {
       notify({
@@ -377,7 +520,7 @@ export function OnboardingKitsWorkspace({
       header: "Kit Issued",
       cell: (row) => (
         <div>
-          <p className="font-mono text-xs font-semibold text-[#04264A]">
+          <p className="text-xs font-medium text-[#04264A] tabular-nums">
             {row.issueReference}
           </p>
           <p className="font-semibold text-[#252B35]">
@@ -865,6 +1008,7 @@ export function OnboardingKitsWorkspace({
                   onValueChange={(v) => {
                     setIssueDeptId(v ?? "");
                     setIssueEmpSubject("");
+                    setSelectedExceptionIds([]);
                   }}
                 >
                   <SelectTrigger className="w-full min-w-0">
@@ -883,7 +1027,10 @@ export function OnboardingKitsWorkspace({
               <FormField label="Custodian" required className="min-w-0">
                 <Select
                   value={issueEmpSubject}
-                  onValueChange={(v) => setIssueEmpSubject(v ?? "")}
+                  onValueChange={(v) => {
+                    setIssueEmpSubject(v ?? "");
+                    setSelectedExceptionIds([]);
+                  }}
                 >
                   <SelectTrigger className="w-full min-w-0">
                     <SelectValue placeholder="Select custodian" />
@@ -986,6 +1133,121 @@ export function OnboardingKitsWorkspace({
               </div>
             ) : null}
 
+            {kitCategoryChecks.some((c) => c.excess > 0) ? (
+              <div className="space-y-2.5 rounded-2xl border border-destructive/40 bg-destructive/5 p-3.5 text-xs">
+                <div className="flex items-start gap-2 text-destructive">
+                  <AlertTriangle
+                    className="mt-0.5 size-4 shrink-0"
+                    aria-hidden="true"
+                  />
+                  <div>
+                    <p className="font-semibold">Assignment limit policy</p>
+                    <p className="text-foreground/80">
+                      This kit exceeds the employee&apos;s category limit. Select
+                      approved exception(s) or request manager approval.
+                    </p>
+                  </div>
+                </div>
+                {kitCategoryChecks
+                  .filter((c) => c.excess > 0)
+                  .map((check) => (
+                    <div
+                      key={check.categoryId}
+                      className="space-y-2 rounded-xl border border-destructive/25 bg-background p-2.5"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-semibold text-foreground">
+                          {check.categoryName}
+                        </span>
+                        <span className="text-destructive">
+                          Open {check.openCount} + Kit {check.kitQty} / Max{" "}
+                          {check.limit} (need {check.excess} exception)
+                        </span>
+                      </div>
+                      {check.matchingApproved.length > 0 ? (
+                        <div className="space-y-1">
+                          {check.matchingApproved.map((ex) => {
+                            const checked = selectedExceptionIds.includes(ex.id);
+                            return (
+                              <label
+                                key={ex.id}
+                                className="flex items-center gap-2 text-xs"
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={(e) =>
+                                    setSelectedExceptionIds((prev) =>
+                                      e.target.checked
+                                        ? [...prev, ex.id]
+                                        : prev.filter((id) => id !== ex.id),
+                                    )
+                                  }
+                                />
+                                <span>
+                                  {ex.exceptionReference} —{" "}
+                                  {ex.assetTag ?? "Any asset in category"}
+                                </span>
+                              </label>
+                            );
+                          })}
+                        </div>
+                      ) : null}
+                      <Button
+                        type="button"
+                        size="xs"
+                        variant="outline"
+                        onClick={() =>
+                          setExceptionCategoryTarget({
+                            categoryId: check.categoryId,
+                            categoryName: check.categoryName,
+                          })
+                        }
+                      >
+                        <ShieldPlus className="size-3.5" aria-hidden="true" />
+                        <span>Request Exception</span>
+                      </Button>
+                    </div>
+                  ))}
+                {exceptionCategoryTarget ? (
+                  <div className="space-y-2 rounded-xl border bg-background p-2.5">
+                    <p className="font-medium text-foreground">
+                      Request exception for {exceptionCategoryTarget.categoryName}
+                    </p>
+                    <Input
+                      value={kitExceptionReason}
+                      onChange={(e) => setKitExceptionReason(e.target.value)}
+                      placeholder="Explain operational need..."
+                      className="h-8 text-xs"
+                    />
+                    <div className="flex justify-end gap-2">
+                      <Button
+                        type="button"
+                        size="xs"
+                        variant="ghost"
+                        onClick={() => {
+                          setExceptionCategoryTarget(null);
+                          setKitExceptionReason("");
+                        }}
+                      >
+                        Cancel
+                      </Button>
+                      <Button
+                        type="button"
+                        size="xs"
+                        disabled={
+                          requestingKitException || !kitExceptionReason.trim()
+                        }
+                        onClick={() => void handleRequestKitException()}
+                      >
+                        {requestingKitException ? "Sending..." : "Submit"}
+                      </Button>
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+
             <FormField label="Notes" className="min-w-0">
               <Input
                 value={issueNotes}
@@ -1006,7 +1268,7 @@ export function OnboardingKitsWorkspace({
             </Button>
             <Button
               className="w-full sm:w-auto"
-              disabled={submitting || loadingAvail}
+              disabled={submitting || loadingAvail || hasUncoveredKitLimit}
               onClick={() => void handleConfirmIssue()}
             >
               <CheckCircle2 className="mr-1.5 size-4" />

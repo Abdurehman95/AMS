@@ -2,8 +2,8 @@
 
 import { useMemo, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { useQueryClient } from "@tanstack/react-query";
-import { ClipboardList, UserMinus } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { AlertTriangle, ClipboardList, ShieldPlus, UserMinus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -11,6 +11,13 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -44,6 +51,7 @@ import { WorkflowStepper } from "@/shared/components/workflow/workflow-stepper";
 import {
   useAssetsQuery,
   useAssignmentsQuery,
+  useCategoriesQuery,
   useCustodiansQuery,
   useDepartmentCustodiansQuery,
   useDepartmentsQuery,
@@ -64,6 +72,10 @@ export function AssignmentsWorkspace() {
   const [selectedAssetId, setSelectedAssetId] = useState("");
   const [selectedDepartmentId, setSelectedDepartmentId] = useState("");
   const [custodianSubjectId, setCustodianSubjectId] = useState("");
+  const [selectedExceptionId, setSelectedExceptionId] = useState("");
+  const [exceptionDialogOpen, setExceptionDialogOpen] = useState(false);
+  const [exceptionReason, setExceptionReason] = useState("");
+  const [requestingException, setRequestingException] = useState(false);
   const [creating, setCreating] = useState(false);
   const [endReasonById, setEndReasonById] = useState<Record<number, string>>({});
   const [endingId, setEndingId] = useState<number | null>(null);
@@ -106,6 +118,17 @@ export function AssignmentsWorkspace() {
     Boolean(selectedDeptNumber),
   );
   const allCustodiansQuery = useCustodiansQuery({ page: 0, size: 100 });
+  const categoriesQuery = useCategoriesQuery({ active: true, page: 0, size: 100 });
+  const custodianSummaryQuery = useQuery({
+    queryKey: ["dashboard", "custodian-summary", custodianSubjectId],
+    enabled: Boolean(custodianSubjectId),
+    queryFn: async () => {
+      const res = await assetServiceClient.getCustodianAssignmentSummary(
+        custodianSubjectId,
+      );
+      return res.data;
+    },
+  });
 
   const custodianBySubject = useMemo(
     () =>
@@ -158,17 +181,122 @@ export function AssignmentsWorkspace() {
     () => deptCustodians.find((c) => c.keycloakUserId === custodianSubjectId) ?? null,
     [custodianSubjectId, deptCustodians],
   );
+  const selectedCategoryObj = useMemo(
+    () =>
+      selectedAssetObj
+        ? (categoriesQuery.data?.content ?? []).find(
+            (c) => c.id === selectedAssetObj.categoryId,
+          ) ?? null
+        : null,
+    [categoriesQuery.data, selectedAssetObj],
+  );
+  const selectedCategoryLimit = selectedCategoryObj?.maxActivePerEmployee ?? null;
+  const custodianSummary = custodianSummaryQuery.data ?? null;
+  const selectedCategoryUsage = useMemo(
+    () =>
+      selectedAssetObj && custodianSummary
+        ? custodianSummary.categoryUsage.find(
+            (u) => u.categoryId === selectedAssetObj.categoryId,
+          ) ?? null
+        : null,
+    [custodianSummary, selectedAssetObj],
+  );
+  const currentCategoryOpenCount = selectedCategoryUsage?.totalOpenCount ?? 0;
+  const isLimitReached =
+    selectedCategoryLimit !== null &&
+    currentCategoryOpenCount >= selectedCategoryLimit;
+  const matchingApprovedExceptions = useMemo(() => {
+    if (!custodianSummary || !selectedAssetObj) return [];
+    return custodianSummary.approvedExceptions.filter(
+      (ex) =>
+        ex.assetCategoryId === selectedAssetObj.categoryId &&
+        (ex.assetId === null || ex.assetId === selectedAssetObj.id),
+    );
+  }, [custodianSummary, selectedAssetObj]);
+
+  const groupedCustodianAssets = useMemo(() => {
+    const assets = custodianSummary?.assignedAssets ?? [];
+    const desktops = assets.filter(
+      (a) =>
+        a.categoryCode.toUpperCase().includes("DESKTOP") ||
+        a.categoryName.toUpperCase().includes("DESKTOP"),
+    );
+    const laptops = assets.filter(
+      (a) =>
+        a.categoryCode.toUpperCase().includes("LAPTOP") ||
+        a.categoryName.toUpperCase().includes("LAPTOP"),
+    );
+    const other = assets.filter(
+      (a) => !desktops.includes(a) && !laptops.includes(a),
+    );
+    return { desktops, laptops, other };
+  }, [custodianSummary]);
 
   const handleDepartmentChange = (deptId: string) => {
     setSelectedDepartmentId(deptId);
     // Always reset custodian when department changes to prevent cross-department mismatch
     setCustodianSubjectId("");
+    setSelectedExceptionId("");
+  };
+
+  const handleRequestException = async () => {
+    if (
+      !selectedAssetObj ||
+      !selectedDepartmentId ||
+      !custodianSubjectId ||
+      !exceptionReason.trim()
+    ) {
+      setErrorMsg("Enter a business reason for the exception request.");
+      return;
+    }
+    setRequestingException(true);
+    setErrorMsg(null);
+    try {
+      const res = await assetServiceClient.createAssignmentException({
+        custodianSubjectId: custodianSubjectId.trim(),
+        departmentId: Number(selectedDepartmentId),
+        assetCategoryId: selectedAssetObj.categoryId,
+        assetId: selectedAssetObj.id,
+        reason: exceptionReason.trim(),
+      });
+      notify({
+        tone: "success",
+        title: `Exception requested (${res.data.exceptionReference})`,
+        description: `Sent to Authorized Manager for ${selectedAssetObj.categoryName} limit override.`,
+      });
+      setExceptionReason("");
+      setExceptionDialogOpen(false);
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: ["dashboard", "assignment-exceptions"],
+        }),
+        queryClient.invalidateQueries({
+          queryKey: ["dashboard", "custodian-summary", custodianSubjectId],
+        }),
+      ]);
+    } catch (err) {
+      const msg = formatQueryError(err);
+      setErrorMsg(msg);
+      notify({
+        tone: "destructive",
+        title: "Exception request failed",
+        description: msg,
+      });
+    } finally {
+      setRequestingException(false);
+    }
   };
 
   const handleCreate = async (event: FormEvent) => {
     event.preventDefault();
     if (!selectedAssetId || !selectedDepartmentId || !custodianSubjectId.trim()) {
       setErrorMsg("Select an eligible asset, an active department, and a custodian from that department.");
+      return;
+    }
+    if (isLimitReached && !selectedExceptionId) {
+      setErrorMsg(
+        `This employee already has ${currentCategoryOpenCount} active/pending ${selectedAssetObj?.categoryName.toLowerCase() ?? "asset"} assignment(s). The default maximum allowed is ${selectedCategoryLimit} per employee. Select an approved exception or request one.`,
+      );
       return;
     }
     setErrorMsg(null);
@@ -178,10 +306,14 @@ export function AssignmentsWorkspace() {
         assetId: Number(selectedAssetId),
         departmentId: Number(selectedDepartmentId),
         custodianSubjectId: custodianSubjectId.trim(),
+        exceptionRequestId: selectedExceptionId
+          ? Number(selectedExceptionId)
+          : undefined,
       });
       setLatestAssignment(res.data);
       setSelectedAssetId("");
       setCustodianSubjectId("");
+      setSelectedExceptionId("");
       notify({
         tone: "success",
         title: "Assignment created (PENDING_CONFIRMATION)",
@@ -193,6 +325,7 @@ export function AssignmentsWorkspace() {
         queryClient.invalidateQueries({ queryKey: ["dashboard", "asset"] }),
         queryClient.invalidateQueries({ queryKey: ["dashboard", "department"] }),
         queryClient.invalidateQueries({ queryKey: ["dashboard", "custodians"] }),
+        queryClient.invalidateQueries({ queryKey: ["dashboard", "custodian-summary"] }),
       ]);
     } catch (err) {
       const msg = formatQueryError(err);
@@ -247,7 +380,7 @@ export function AssignmentsWorkspace() {
       header: "Asset",
       cell: (row) => (
         <div>
-          <p className="font-mono text-xs font-semibold">{row.assetTag}</p>
+          <p className="text-xs font-medium tabular-nums">{row.assetTag}</p>
           <p className="text-xs text-muted-foreground">{row.assetName}</p>
         </div>
       ),
@@ -457,7 +590,12 @@ export function AssignmentsWorkspace() {
               <FormField htmlFor="assign-asset" label="Eligible Asset" required>
                 <Select
                   value={selectedAssetId}
-                  onValueChange={(v) => v && setSelectedAssetId(v)}
+                  onValueChange={(v) => {
+                    if (v) {
+                      setSelectedAssetId(v);
+                      setSelectedExceptionId("");
+                    }
+                  }}
                   disabled={assignableAssets.length === 0}
                 >
                   <SelectTrigger id="assign-asset">
@@ -605,6 +743,146 @@ export function AssignmentsWorkspace() {
                   />
                 ) : null}
 
+                {selectedAssetObj ? (
+                  <div className="rounded-lg border bg-muted/40 p-3 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-medium text-foreground">
+                        Category: {selectedAssetObj.categoryName} (
+                        {selectedAssetObj.categoryCode})
+                      </span>
+                      <span className="font-semibold text-primary">
+                        Policy:{" "}
+                        {selectedCategoryLimit !== null
+                          ? `Max ${selectedCategoryLimit} per employee`
+                          : "Multiple allowed"}
+                      </span>
+                    </div>
+                  </div>
+                ) : null}
+
+                {selectedCustodianObj && custodianSummary ? (
+                  <div className="rounded-lg border bg-muted/30 p-3.5 text-xs space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="font-semibold text-foreground">
+                        {selectedCustodianObj.fullName} (
+                        {selectedCustodianObj.employeeCode})
+                      </p>
+                      <span className="text-muted-foreground">
+                        Total open assignments: {custodianSummary.totalOpenCount}
+                      </span>
+                    </div>
+                    <div className="grid gap-2 sm:grid-cols-3">
+                      <div className="rounded-md border bg-background p-2">
+                        <p className="text-muted-foreground">Desktops</p>
+                        <p className="font-semibold text-foreground">
+                          {groupedCustodianAssets.desktops.length}
+                        </p>
+                        {groupedCustodianAssets.desktops.length > 0 ? (
+                          <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
+                            {groupedCustodianAssets.desktops
+                              .map((a) => a.assetTag)
+                              .join(", ")}
+                          </p>
+                        ) : null}
+                      </div>
+                      <div className="rounded-md border bg-background p-2">
+                        <p className="text-muted-foreground">Laptops</p>
+                        <p className="font-semibold text-foreground">
+                          {groupedCustodianAssets.laptops.length}
+                        </p>
+                        {groupedCustodianAssets.laptops.length > 0 ? (
+                          <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
+                            {groupedCustodianAssets.laptops
+                              .map((a) => a.assetTag)
+                              .join(", ")}
+                          </p>
+                        ) : null}
+                      </div>
+                      <div className="rounded-md border bg-background p-2">
+                        <p className="text-muted-foreground">Other Equipment</p>
+                        <p className="font-semibold text-foreground">
+                          {groupedCustodianAssets.other.length}
+                        </p>
+                        {groupedCustodianAssets.other.length > 0 ? (
+                          <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
+                            {groupedCustodianAssets.other
+                              .map((a) => a.assetTag)
+                              .join(", ")}
+                          </p>
+                        ) : null}
+                      </div>
+                    </div>
+                    {custodianSummary.categoryUsage.length > 0 ? (
+                      <div className="flex flex-wrap gap-1.5 pt-0.5">
+                        {custodianSummary.categoryUsage.map((u) => (
+                          <span
+                            key={u.categoryId}
+                            className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
+                              u.limitReached
+                                ? "border-destructive/40 bg-destructive/10 text-destructive"
+                                : "border-border bg-background text-muted-foreground"
+                            }`}
+                          >
+                            {u.categoryName}: {u.totalOpenCount} /{" "}
+                            {u.maxActivePerEmployee ?? "Multiple"}
+                          </span>
+                        ))}
+                      </div>
+                    ) : null}
+                  </div>
+                ) : null}
+
+                {isLimitReached && selectedAssetObj ? (
+                  <div className="space-y-3 rounded-lg border border-destructive/40 bg-destructive/5 p-3.5 text-xs">
+                    <div className="flex items-start gap-2 text-destructive">
+                      <AlertTriangle
+                        className="mt-0.5 size-4 shrink-0"
+                        aria-hidden="true"
+                      />
+                      <div className="space-y-1">
+                        <p className="font-semibold">Assignment limit reached</p>
+                        <p className="text-foreground/80">
+                          You already have {currentCategoryOpenCount} active/pending{" "}
+                          {selectedAssetObj.categoryName.toLowerCase()} assignment(s).
+                          The default maximum allowed is {selectedCategoryLimit}{" "}
+                          {selectedAssetObj.categoryName.toLowerCase()} per employee.
+                          An authorized exception is required to assign another{" "}
+                          {selectedAssetObj.categoryName.toLowerCase()}.
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {matchingApprovedExceptions.length > 0 ? (
+                        <Select
+                          value={selectedExceptionId}
+                          onValueChange={(v) => setSelectedExceptionId(v ?? "")}
+                        >
+                          <SelectTrigger className="h-8 w-full bg-background text-xs sm:w-72">
+                            <SelectValue placeholder="Select approved exception..." />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {matchingApprovedExceptions.map((ex) => (
+                              <SelectItem key={ex.id} value={String(ex.id)}>
+                                {ex.exceptionReference} — {ex.assetCategoryName}
+                                {ex.assetTag ? ` (${ex.assetTag})` : " (Any)"}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      ) : null}
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setExceptionDialogOpen(true)}
+                      >
+                        <ShieldPlus className="size-3.5" aria-hidden="true" />
+                        <span>Request Exception</span>
+                      </Button>
+                    </div>
+                  </div>
+                ) : null}
+
                 {selectedAssetObj && selectedDepartmentObj && selectedCustodianObj ? (
                   <div className="rounded-lg border bg-[#F3F5F8] p-3 text-xs space-y-1.5">
                     <p className="font-semibold text-[#252B35]">
@@ -641,10 +919,11 @@ export function AssignmentsWorkspace() {
                     creating ||
                     assignableAssets.length === 0 ||
                     !selectedDepartmentId ||
-                    !custodianSubjectId
+                    !custodianSubjectId ||
+                    (isLimitReached && !selectedExceptionId)
                   }
                 >
-                  {creating ? "Creating Assignment..." : "Issue Assignment"}
+                  {creating ? "Creating..." : "Issue Assignment"}
                 </Button>
               </div>
             </form>
@@ -702,6 +981,53 @@ export function AssignmentsWorkspace() {
           />
         </CardContent>
       </Card>
+
+      <Dialog
+        open={exceptionDialogOpen}
+        onOpenChange={(open) => !open && setExceptionDialogOpen(false)}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Request Exception</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 text-xs">
+            <p className="text-muted-foreground">
+              Request Authorized Manager approval to assign{" "}
+              <span className="font-semibold text-foreground">
+                {selectedAssetObj?.assetTag} ({selectedAssetObj?.categoryName})
+              </span>{" "}
+              to{" "}
+              <span className="font-semibold text-foreground">
+                {selectedCustodianObj?.fullName}
+              </span>
+              .
+            </p>
+            <FormField label="Exception Reason" required>
+              <Input
+                value={exceptionReason}
+                onChange={(e) => setExceptionReason(e.target.value)}
+                placeholder="Explain operational need..."
+              />
+            </FormField>
+          </div>
+          <DialogFooter className="gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setExceptionDialogOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              disabled={requestingException || !exceptionReason.trim()}
+              onClick={() => void handleRequestException()}
+            >
+              {requestingException ? "Submitting..." : "Submit Request"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

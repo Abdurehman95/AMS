@@ -15,8 +15,13 @@ import type {
 } from "@/entities/asset";
 import type {
   AssetAssignment,
+  AssignmentExceptionStatus,
+  AssignmentLimitException,
   AssignmentStatus,
+  CreateAssignmentExceptionPayload,
   CreateAssignmentPayload,
+  CustodianAssignmentSummary,
+  DecideAssignmentExceptionPayload,
   EndAssignmentPayload,
 } from "@/entities/assignment/model/assignment.types";
 import type {
@@ -555,6 +560,52 @@ export const assetServiceClient = {
       `/api/v1/assignments/${assignmentId}/end`,
       payload,
     );
+    return response.data;
+  },
+
+  async getCustodianAssignmentSummary(custodianSubjectId?: string) {
+    const response = await apiClient.get<
+      ApiResponse<CustodianAssignmentSummary>
+    >("/api/v1/assignments/custodian-summary", {
+      params: custodianSubjectId ? { custodianSubjectId } : undefined,
+    });
+    return response.data;
+  },
+
+  async createAssignmentException(payload: CreateAssignmentExceptionPayload) {
+    const response = await apiClient.post<
+      ApiResponse<AssignmentLimitException>
+    >("/api/v1/assignments/exceptions", payload);
+    return response.data;
+  },
+
+  async listAssignmentExceptions(
+    params?: PaginationParams & {
+      status?: AssignmentExceptionStatus;
+      custodianSubjectId?: string;
+      categoryId?: number;
+    },
+  ) {
+    const response = await apiClient.get<
+      ApiResponse<PageResponse<AssignmentLimitException>>
+    >("/api/v1/assignments/exceptions", { params });
+    return response.data;
+  },
+
+  async listPendingAssignmentExceptions(params?: PaginationParams) {
+    const response = await apiClient.get<
+      ApiResponse<PageResponse<AssignmentLimitException>>
+    >("/api/v1/assignments/exceptions/pending", { params });
+    return response.data;
+  },
+
+  async decideAssignmentException(
+    id: number,
+    payload: DecideAssignmentExceptionPayload,
+  ) {
+    const response = await apiClient.post<
+      ApiResponse<AssignmentLimitException>
+    >(`/api/v1/assignments/exceptions/${id}/decision`, payload);
     return response.data;
   },
 
