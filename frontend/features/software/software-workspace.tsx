@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, type FormEvent } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -34,6 +34,8 @@ import type {
   AssetReturn,
   InstallationComplianceStatus,
   LicenseAllocation,
+  LicenseReservationStatus,
+  LicenseSeatReservation,
   LicensingModel,
   RenewalRequestStatus,
   SoftwareInstallation,
@@ -158,6 +160,32 @@ export function SoftwareWorkspace({ mode }: SoftwareWorkspaceProps) {
   const installsPag = usePagination(10);
   const renewalsPag = usePagination(10);
   const returnsPag = usePagination(10);
+  const reservationsPag = usePagination(10);
+  const [reservationStatusFilter, setReservationStatusFilter] = useState<
+    "ALL" | LicenseReservationStatus
+  >("ALL");
+  const [releasingReservationId, setReleasingReservationId] = useState<number | null>(null);
+
+  const reservationsQuery = useQuery({
+    queryKey: [
+      "software",
+      "reservations",
+      reservationStatusFilter,
+      reservationsPag.page,
+      reservationsPag.size,
+    ],
+    queryFn: async () =>
+      (
+        await softwareServiceClient.listReservations({
+          status:
+            reservationStatusFilter === "ALL"
+              ? undefined
+              : reservationStatusFilter,
+          page: reservationsPag.page,
+          size: reservationsPag.size,
+        })
+      ).data,
+  });
 
   const [productSearch, setProductSearch] = useState("");
   const [licenseSearch, setLicenseSearch] = useState("");
@@ -322,7 +350,7 @@ export function SoftwareWorkspace({ mode }: SoftwareWorkspaceProps) {
         id: "sw-seats",
         title: "Seat Utilization",
         value: `${summary?.totalAllocatedSeats ?? 0} / ${summary?.totalPurchasedSeats ?? 0}`,
-        description: `${summary?.totalAvailableSeats ?? 0} seats available`,
+        description: `${summary?.totalReservedSeats ?? 0} reserved · ${summary?.totalAvailableSeats ?? 0} available · ${summary?.expiredReservations ?? 0} expired`,
         icon: <CheckCircle2 className="size-4" aria-hidden="true" />,
         accent: "primary",
       },
@@ -621,7 +649,7 @@ export function SoftwareWorkspace({ mode }: SoftwareWorkspaceProps) {
     {
       key: "code",
       header: "Code",
-      cell: (r) => <span className="font-mono text-xs font-semibold">{r.productCode}</span>,
+      cell: (r) => <span className="text-xs font-medium tabular-nums">{r.productCode}</span>,
     },
     {
       key: "name",
@@ -665,7 +693,7 @@ export function SoftwareWorkspace({ mode }: SoftwareWorkspaceProps) {
       header: "License",
       cell: (r) => (
         <div>
-          <p className="font-mono text-xs font-semibold">{r.licenseCode}</p>
+          <p className="text-xs font-medium tabular-nums">{r.licenseCode}</p>
           <p className="text-xs font-medium">{r.licenseName}</p>
           <p className="text-[11px] text-muted-foreground">
             {r.productName} · {r.licenseType} ({r.licensingModel})
@@ -675,11 +703,11 @@ export function SoftwareWorkspace({ mode }: SoftwareWorkspaceProps) {
     },
     {
       key: "seats",
-      header: "Seats (Used / Total)",
+      header: "Seats (Alloc / Res / Total)",
       cell: (r) => (
         <div>
-          <p className="font-mono text-xs font-semibold">
-            {r.allocatedQuantity} / {r.purchasedQuantity}
+          <p className="text-xs font-medium tabular-nums">
+            {r.allocatedQuantity} / {r.reservedQuantity ?? 0} / {r.purchasedQuantity}
           </p>
           <p className="text-[11px] text-muted-foreground">
             {r.availableQuantity} available
@@ -731,7 +759,7 @@ export function SoftwareWorkspace({ mode }: SoftwareWorkspaceProps) {
       header: "License & Product",
       cell: (r) => (
         <div>
-          <p className="font-mono text-xs font-semibold">{r.licenseCode}</p>
+          <p className="text-xs font-medium tabular-nums">{r.licenseCode}</p>
           <p className="text-xs">{r.productName}</p>
         </div>
       ),
@@ -806,7 +834,7 @@ export function SoftwareWorkspace({ mode }: SoftwareWorkspaceProps) {
       header: "Hardware Device",
       cell: (r) => (
         <div>
-          <p className="font-mono text-xs font-semibold">{r.assetTag}</p>
+          <p className="text-xs font-medium tabular-nums">{r.assetTag}</p>
           <p className="text-xs text-muted-foreground">
             {r.assetName} {r.assetHostname ? `(${r.assetHostname})` : ""}
           </p>
@@ -868,7 +896,7 @@ export function SoftwareWorkspace({ mode }: SoftwareWorkspaceProps) {
       header: "Renewal Request",
       cell: (r) => (
         <div>
-          <p className="font-mono text-xs font-semibold">{r.renewalCode}</p>
+          <p className="text-xs font-medium tabular-nums">{r.renewalCode}</p>
           <p className="text-xs">{r.licenseCode} — {r.licenseName}</p>
         </div>
       ),
@@ -933,7 +961,7 @@ export function SoftwareWorkspace({ mode }: SoftwareWorkspaceProps) {
       header: "Asset & Department",
       cell: (r) => (
         <div>
-          <p className="font-mono text-xs font-semibold">{r.assetTag}</p>
+          <p className="text-xs font-medium tabular-nums">{r.assetTag}</p>
           <p className="text-xs">
             {r.assetName} · {r.departmentCode}
           </p>
@@ -1043,6 +1071,7 @@ export function SoftwareWorkspace({ mode }: SoftwareWorkspaceProps) {
           <TabsTrigger value="licenses">Licenses & Expirations</TabsTrigger>
           <TabsTrigger value="products">Software Products</TabsTrigger>
           <TabsTrigger value="allocations">Seat Allocations</TabsTrigger>
+          <TabsTrigger value="reservations">Reservations</TabsTrigger>
           {!isOfficer ? (
             <TabsTrigger value="installations">Installations</TabsTrigger>
           ) : null}
@@ -1803,6 +1832,195 @@ export function SoftwareWorkspace({ mode }: SoftwareWorkspaceProps) {
                 onPageChange={returnsPag.setPage}
                 onPageSizeChange={returnsPag.setSize}
                 itemLabel="returns"
+              />
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="reservations" className="space-y-4">
+          <Card>
+            <CardHeader className="gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <CardTitle className="text-base">
+                License Seat Reservations ({reservationsQuery.data?.totalElements ?? 0})
+              </CardTitle>
+              <div className="flex flex-wrap items-center gap-2">
+                <Select
+                  value={reservationStatusFilter}
+                  onValueChange={(v) => {
+                    if (v) {
+                      setReservationStatusFilter(v as "ALL" | LicenseReservationStatus);
+                      reservationsPag.setPage(0);
+                    }
+                  }}
+                >
+                  <SelectTrigger className="w-44">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="ALL">All Statuses</SelectItem>
+                    <SelectItem value="RESERVED">RESERVED</SelectItem>
+                    <SelectItem value="ALLOCATED">ALLOCATED</SelectItem>
+                    <SelectItem value="RELEASED">RELEASED</SelectItem>
+                    <SelectItem value="EXPIRED">EXPIRED</SelectItem>
+                  </SelectContent>
+                </Select>
+                {canManageLicenses ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={async () => {
+                      setErrorMsg(null);
+                      try {
+                        const res = await softwareServiceClient.expireStaleReservations();
+                        notify({
+                          tone: "info",
+                          title: "Expiration sweep complete",
+                          description: `Released ${res.data.expiredCount} expired reservation(s).`,
+                        });
+                        await Promise.all([
+                          invalidateAllSoftware(),
+                          queryClient.invalidateQueries({ queryKey: ["software", "reservations"] }),
+                        ]);
+                      } catch (err) {
+                        setErrorMsg(resolveErrorMessage(err));
+                      }
+                    }}
+                  >
+                    <RefreshCw className="size-3.5" aria-hidden="true" />
+                    <span>Expire Stale</span>
+                  </Button>
+                ) : null}
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <DataTable<LicenseSeatReservation>
+                columns={[
+                  {
+                    key: "code",
+                    header: "Reservation",
+                    cell: (r) => (
+                      <div>
+                        <p className="text-xs font-medium tabular-nums">{r.reservationCode}</p>
+                        <p className="text-[11px] text-muted-foreground">
+                          {r.requestNumber ?? "Direct reservation"}
+                        </p>
+                      </div>
+                    ),
+                  },
+                  {
+                    key: "entitlement",
+                    header: "Product & License",
+                    cell: (r) => (
+                      <div className="text-xs">
+                        <p className="font-medium">{r.productName}</p>
+                        <p className="font-mono text-muted-foreground">{r.licenseCode}</p>
+                      </div>
+                    ),
+                  },
+                  {
+                    key: "target",
+                    header: "Target",
+                    cell: (r) => (
+                      <span className="text-xs">
+                        {r.allocationTargetType === "EMPLOYEE"
+                          ? r.employeeName ?? r.employeeCode ?? "—"
+                          : r.assetTag ?? "—"}
+                      </span>
+                    ),
+                  },
+                  {
+                    key: "expiry",
+                    header: "Expires",
+                    cell: (r) => (
+                      <div className="text-xs">
+                        <p>{formatTimestamp(r.expiresAt)}</p>
+                        {r.protectedDuringInstall ? (
+                          <StatusBadge label="INSTALLING" tone="info" />
+                        ) : null}
+                      </div>
+                    ),
+                  },
+                  {
+                    key: "status",
+                    header: "Status",
+                    cell: (r) => (
+                      <StatusBadge
+                        label={r.status}
+                        tone={
+                          r.status === "ALLOCATED"
+                            ? "success"
+                            : r.status === "RESERVED"
+                              ? "info"
+                              : r.status === "EXPIRED"
+                                ? "danger"
+                                : "neutral"
+                        }
+                      />
+                    ),
+                  },
+                  {
+                    key: "actions",
+                    header: "Action",
+                    cell: (r) =>
+                      canAllocate && r.status === "RESERVED" && !r.protectedDuringInstall ? (
+                        <Button
+                          type="button"
+                          size="xs"
+                          variant="outline"
+                          disabled={releasingReservationId === r.id}
+                          onClick={async () => {
+                            setErrorMsg(null);
+                            setReleasingReservationId(r.id);
+                            try {
+                              await softwareServiceClient.releaseReservation(
+                                r.id,
+                                "Released by Asset Officer from Software Management",
+                              );
+                              notify({
+                                tone: "success",
+                                title: `Released ${r.reservationCode}`,
+                                description: `Seat returned to available capacity on ${r.licenseCode}.`,
+                              });
+                              await Promise.all([
+                                invalidateAllSoftware(),
+                                queryClient.invalidateQueries({ queryKey: ["software", "reservations"] }),
+                              ]);
+                            } catch (err) {
+                              setErrorMsg(resolveErrorMessage(err));
+                            } finally {
+                              setReleasingReservationId(null);
+                            }
+                          }}
+                        >
+                          <span>Release</span>
+                        </Button>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">
+                          {r.releaseReason ?? (r.convertedAt ? formatTimestamp(r.convertedAt) : "—")}
+                        </span>
+                      ),
+                  },
+                ]}
+                data={reservationsQuery.data?.content ?? []}
+                rowKey={(r) => String(r.id)}
+                isLoading={reservationsQuery.isLoading}
+                errorMessage={
+                  reservationsQuery.isError
+                    ? formatQueryError(reservationsQuery.error)
+                    : null
+                }
+                emptyTitle="No license reservations"
+                emptyDescription="Reservations created when approving software requests appear here with expiry tracking."
+              />
+              <Pagination
+                page={reservationsPag.page}
+                pageSize={reservationsPag.size}
+                totalPages={reservationsQuery.data?.totalPages ?? 0}
+                totalElements={reservationsQuery.data?.totalElements ?? 0}
+                onPageChange={reservationsPag.setPage}
+                onPageSizeChange={reservationsPag.setSize}
+                itemLabel="reservations"
               />
             </CardContent>
           </Card>

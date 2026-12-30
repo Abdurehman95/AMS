@@ -12,6 +12,8 @@ import type {
   InstallationStatus,
   LicenseAllocation,
   LicenseAllocationStatus,
+  LicenseReservationStatus,
+  LicenseSeatReservation,
   RenewalRequestStatus,
   SoftwareInstallation,
   SoftwareLicense,
@@ -160,6 +162,36 @@ export const softwareServiceClient = {
       `/api/v1/license-allocations/${id}/deallocate`,
       { reason },
     );
+    return response.data;
+  },
+
+  // License Seat Reservations
+  async listReservations(
+    params?: PaginationParams & {
+      softwareLicenseId?: number;
+      softwareProductId?: number;
+      softwareRequestId?: number;
+      status?: LicenseReservationStatus;
+    },
+  ) {
+    const response = await apiClient.get<
+      ApiResponse<PageResponse<LicenseSeatReservation>>
+    >("/api/v1/license-reservations", { params });
+    return response.data;
+  },
+
+  async releaseReservation(id: number, reason: string) {
+    const response = await apiClient.post<ApiResponse<LicenseSeatReservation>>(
+      `/api/v1/license-reservations/${id}/release`,
+      { reason },
+    );
+    return response.data;
+  },
+
+  async expireStaleReservations() {
+    const response = await apiClient.post<
+      ApiResponse<{ expiredCount: number; checkedAt: string }>
+    >("/api/v1/license-reservations/expire-stale");
     return response.data;
   },
 

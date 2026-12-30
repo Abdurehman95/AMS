@@ -136,16 +136,53 @@ export function AssetOfficerSoftwareRequestsWorkspace() {
     }
   };
 
+  const handleReserveSeat = async () => {
+    if (!selected) return;
+    setErrorMsg(null);
+    setBusy(true);
+    try {
+      const res = await softwareRequestClient.reserveLicense(selected.id, {
+        softwareLicenseId: licenseId ? Number(licenseId) : undefined,
+        allocationTargetType: targetType,
+        notes: reviewRemarks.trim() || undefined,
+      });
+      setSelected(res.data);
+      notify({
+        tone: "success",
+        title: `Seat reserved (${res.data.reservationCode ?? ""})`,
+        description: `Reserved on ${res.data.reservedLicenseCode ?? "eligible license"}.`,
+      });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["software-requests"] }),
+        queryClient.invalidateQueries({ queryKey: ["dashboard", "software"] }),
+        queryClient.invalidateQueries({ queryKey: ["software", "reservations"] }),
+      ]);
+    } catch (err) {
+      setErrorMsg(resolveErrorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleAllocate = async () => {
-    if (!selected || !licenseId) {
+    if (!selected || (!licenseId && !selected.reservedLicenseCode)) {
       setErrorMsg("Select a valid license entitlement to allocate.");
       return;
     }
     setErrorMsg(null);
     setBusy(true);
     try {
+      const reservedMatch = (licensesQuery.data?.content ?? []).find(
+        (l) => l.licenseCode === selected.reservedLicenseCode,
+      );
+      const effectiveLicenseId = licenseId ? Number(licenseId) : reservedMatch?.id;
+      if (!effectiveLicenseId) {
+        setErrorMsg("Select a valid license entitlement to allocate.");
+        setBusy(false);
+        return;
+      }
       const res = await softwareRequestClient.allocateLicense(selected.id, {
-        softwareLicenseId: Number(licenseId),
+        softwareLicenseId: effectiveLicenseId,
         allocationTargetType: targetType,
         activationRequired,
         notes: allocNotes.trim() || undefined,
@@ -175,7 +212,7 @@ export function AssetOfficerSoftwareRequestsWorkspace() {
       header: "Request",
       cell: (r) => (
         <div>
-          <p className="font-mono text-xs font-semibold text-[#04264A]">
+          <p className="text-xs font-medium text-[#04264A] tabular-nums">
             {r.requestNumber}
           </p>
           <p className="text-xs text-muted-foreground">
@@ -198,10 +235,24 @@ export function AssetOfficerSoftwareRequestsWorkspace() {
     },
     {
       key: "status",
-      header: "Stage",
+      header: "Stage & Seat",
       cell: (r) => (
         <div className="space-y-1">
           <SoftwareRequestStatusBadge status={r.status} />
+          {r.reservationCode ? (
+            <StatusBadge
+              label={`${r.reservationCode}: ${r.reservationStatus ?? "RESERVED"}`}
+              tone={
+                r.reservationStatus === "ALLOCATED"
+                  ? "success"
+                  : r.reservationStatus === "RESERVED"
+                    ? "info"
+                    : r.reservationStatus === "EXPIRED"
+                      ? "danger"
+                      : "neutral"
+              }
+            />
+          ) : null}
           {r.installationTaskStatus ? (
             <StatusBadge label={`Task: ${r.installationTaskStatus}`} tone="neutral" />
           ) : null}
@@ -327,7 +378,7 @@ export function AssetOfficerSoftwareRequestsWorkspace() {
                 </div>
                 <div className="rounded-lg border p-2.5">
                   <p className="text-muted-foreground">Target Hardware</p>
-                  <p className="font-mono font-semibold">
+                  <p className="font-medium tabular-nums">
                     {selected.assetTag} — {selected.assetName}
                   </p>
                 </div>
@@ -337,12 +388,43 @@ export function AssetOfficerSoftwareRequestsWorkspace() {
                 </div>
               </div>
 
+              {selected.reservationCode ? (
+                <div className="rounded-xl border border-sky-200 bg-sky-50/70 p-3 dark:border-sky-900 dark:bg-sky-950/30">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="font-semibold text-[#04264A] dark:text-sky-200">
+                      License Seat Reservation: {selected.reservationCode}
+                    </p>
+                    <StatusBadge
+                      label={selected.reservationStatus ?? "RESERVED"}
+                      tone={
+                        selected.reservationStatus === "ALLOCATED"
+                          ? "success"
+                          : selected.reservationStatus === "RESERVED"
+                            ? "info"
+                            : selected.reservationStatus === "EXPIRED"
+                              ? "danger"
+                              : "neutral"
+                      }
+                    />
+                  </div>
+                  <p className="mt-1 text-muted-foreground">
+                    Entitlement: {selected.reservedLicenseCode ?? "—"}
+                    {selected.reservationExpiresAt
+                      ? ` · Expires: ${formatTimestamp(selected.reservationExpiresAt)}`
+                      : ""}
+                    {selected.reservationProtectedDuringInstall
+                      ? " · Protected during active installation"
+                      : ""}
+                  </p>
+                </div>
+              ) : null}
+
               {canAct &&
               (selected.status === "SUBMITTED" ||
                 selected.status === "PENDING_LICENSE_AVAILABILITY") ? (
                 <div className="space-y-3 rounded-xl border bg-muted/30 p-3.5">
                   <p className="font-semibold">
-                    Review &amp; Preliminary License Check (no seat allocated yet)
+                    Review &amp; Reserve License Seat
                   </p>
                   <Textarea
                     rows={2}
@@ -366,9 +448,32 @@ export function AssetOfficerSoftwareRequestsWorkspace() {
                       onClick={() => void handleReview(true)}
                     >
                       <CheckCircle2 className="size-4" aria-hidden="true" />
-                      <span>Approve</span>
+                      <span>Approve &amp; Reserve</span>
                     </Button>
                   </div>
+                </div>
+              ) : null}
+
+              {canAct &&
+              selected.licenseRequired &&
+              selected.status === "APPROVED_FOR_INSTALLATION" &&
+              selected.reservationStatus !== "RESERVED" ? (
+                <div className="space-y-2 rounded-xl border border-amber-300/60 bg-amber-50/70 p-3.5 dark:border-amber-800 dark:bg-amber-950/30">
+                  <p className="font-semibold">
+                    Seat Reservation Required Before Installation
+                  </p>
+                  <p className="text-muted-foreground">
+                    Previous reservation is missing, released, or expired. Reserve an eligible seat before the technician can start.
+                  </p>
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={busy}
+                    onClick={() => void handleReserveSeat()}
+                  >
+                    <KeyRound className="size-4" aria-hidden="true" />
+                    <span>{busy ? "Reserving..." : "Reserve Seat"}</span>
+                  </Button>
                 </div>
               ) : null}
 

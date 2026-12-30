@@ -74,6 +74,12 @@ export interface SoftwareRequest {
   installationNotes: string | null;
   installationFailureReason: string | null;
   softwareInstallationId: number | null;
+  licenseReservationId?: number | null;
+  reservationCode?: string | null;
+  reservationStatus?: string | null;
+  reservationExpiresAt?: string | null;
+  reservedLicenseCode?: string | null;
+  reservationProtectedDuringInstall?: boolean;
   licenseAllocationId: number | null;
   allocatedLicenseCode: string | null;
   activationRequired: boolean;
@@ -123,6 +129,14 @@ export interface CreateSoftwareRequestPayload {
 export interface ReviewSoftwareRequestPayload {
   approved: boolean;
   remarks?: string;
+  softwareLicenseId?: number;
+  allocationTargetType?: AllocationTargetType;
+}
+
+export interface ReserveRequestLicensePayload {
+  softwareLicenseId?: number;
+  allocationTargetType?: AllocationTargetType;
+  notes?: string;
 }
 
 export interface AssignSoftwareTaskPayload {

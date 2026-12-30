@@ -112,7 +112,7 @@ export function ManagerRenewalsWorkspace() {
       header: "Renewal Request",
       cell: (r) => (
         <div>
-          <p className="font-mono text-xs font-semibold">{r.renewalCode}</p>
+          <p className="text-xs font-medium tabular-nums">{r.renewalCode}</p>
           <p className="text-xs font-medium">
             {r.licenseCode} — {r.licenseName}
           </p>

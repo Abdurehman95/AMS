@@ -23,6 +23,12 @@ export type AllocationTargetType = "EMPLOYEE" | "DEVICE";
 
 export type LicenseAllocationStatus = "ACTIVE" | "DEALLOCATED";
 
+export type LicenseReservationStatus =
+  | "RESERVED"
+  | "ALLOCATED"
+  | "RELEASED"
+  | "EXPIRED";
+
 export type InstallationStatus = "INSTALLED" | "REMOVED";
 
 export type InstallationComplianceStatus =
@@ -83,6 +89,7 @@ export interface SoftwareLicense {
   licensingModel: LicensingModel;
   purchasedQuantity: number;
   allocatedQuantity: number;
+  reservedQuantity?: number;
   availableQuantity: number;
   purchaseDate: string | null;
   expirationDate: string | null;
@@ -155,7 +162,43 @@ export interface LicenseAllocation {
   deallocationReason: string | null;
   status: LicenseAllocationStatus;
   notes: string | null;
+  reservationId?: number | null;
+  reservationCode?: string | null;
   createdAt: string;
+}
+
+export interface LicenseSeatReservation {
+  id: number;
+  reservationCode: string;
+  softwareRequestId: number | null;
+  requestNumber: string | null;
+  softwareProductId: number;
+  productCode: string;
+  productName: string;
+  softwareLicenseId: number;
+  licenseCode: string;
+  licenseName: string;
+  allocationTargetType: AllocationTargetType;
+  employeeId: number | null;
+  employeeCode: string | null;
+  employeeName: string | null;
+  assetId: number | null;
+  assetTag: string | null;
+  assetName: string | null;
+  departmentId: number | null;
+  departmentCode: string | null;
+  status: LicenseReservationStatus;
+  protectedDuringInstall: boolean;
+  reservedBySubjectId: string;
+  reservedAt: string;
+  expiresAt: string;
+  releasedAt: string | null;
+  expiredAt: string | null;
+  convertedAt: string | null;
+  licenseAllocationId: number | null;
+  releaseReason: string | null;
+  notes: string | null;
+  version: number;
 }
 
 export interface CreateLicenseAllocationPayload {
@@ -253,8 +296,11 @@ export interface SoftwareSummary {
   perpetualLicenses: number;
   totalPurchasedSeats: number;
   totalAllocatedSeats: number;
+  totalReservedSeats?: number;
   totalAvailableSeats: number;
   activeAllocations: number;
+  activeReservations?: number;
+  expiredReservations?: number;
   activeInstallations: number;
   reviewRequiredInstallations: number;
   nonCompliantInstallations?: number;

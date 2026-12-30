@@ -6,6 +6,7 @@ import type {
   PreliminaryLicenseCheck,
   RecordActivationPayload,
   RecordSoftwareTaskResultPayload,
+  ReserveRequestLicensePayload,
   ReviewSoftwareRequestPayload,
   SoftwareRequest,
   SoftwareRequestHistory,
@@ -68,6 +69,14 @@ export const softwareRequestClient = {
     const res = await apiClient.post<ApiResponse<SoftwareRequest>>(
       `/api/v1/software-requests/${id}/review`,
       payload,
+    );
+    return res.data;
+  },
+
+  async reserveLicense(id: number, payload?: ReserveRequestLicensePayload) {
+    const res = await apiClient.post<ApiResponse<SoftwareRequest>>(
+      `/api/v1/software-requests/${id}/reserve-license`,
+      payload ?? {},
     );
     return res.data;
   },

@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import type { SoftwareRequest } from "@/entities/software/model/software-request.types";
+import { useAuth } from "@/features/authentication/hooks/use-auth";
 import {
   formatQueryError,
   formatTimestamp,
@@ -46,6 +47,7 @@ import {
 import { useToast } from "@/shared/providers/ToastProvider";
 
 export function CustodianSoftwareRequestsWorkspace() {
+  const { user } = useAuth();
   const queryClient = useQueryClient();
   const { notify } = useToast();
   const pag = usePagination(10);
@@ -73,10 +75,15 @@ export function CustodianSoftwareRequestsWorkspace() {
     size: 50,
   });
   const requestsQuery = useQuery({
-    queryKey: ["software-requests", "custodian", pag.page, pag.size],
+    queryKey: ["software-requests", "custodian", user?.id ?? "", pag.page, pag.size],
     queryFn: async () =>
-      (await softwareRequestClient.search({ page: pag.page, size: pag.size }))
-        .data,
+      (
+        await softwareRequestClient.search({
+          requesterSubjectId: user?.id || undefined,
+          page: pag.page,
+          size: pag.size,
+        })
+      ).data,
   });
   const historyQuery = useQuery({
     queryKey: ["software-requests", "history", selected?.id ?? 0],
@@ -177,7 +184,7 @@ export function CustodianSoftwareRequestsWorkspace() {
       header: "Request",
       cell: (r) => (
         <div>
-          <p className="font-mono text-xs font-semibold text-[#04264A]">
+          <p className="text-xs font-medium text-[#04264A] tabular-nums">
             {r.requestNumber}
           </p>
           <p className="text-xs text-muted-foreground">
@@ -226,7 +233,12 @@ export function CustodianSoftwareRequestsWorkspace() {
         <Button
           type="button"
           size="xs"
-          variant={r.status === "AWAITING_EMPLOYEE_CONFIRMATION" ? "default" : "outline"}
+          variant={
+            r.status === "AWAITING_EMPLOYEE_CONFIRMATION" &&
+            (!user?.id || r.requesterSubjectId === user.id)
+              ? "default"
+              : "outline"
+          }
           onClick={() => {
             setSelected(r);
             setConfirmComments("");
@@ -235,7 +247,8 @@ export function CustodianSoftwareRequestsWorkspace() {
         >
           <Eye className="size-3.5" aria-hidden="true" />
           <span>
-            {r.status === "AWAITING_EMPLOYEE_CONFIRMATION"
+            {r.status === "AWAITING_EMPLOYEE_CONFIRMATION" &&
+            (!user?.id || r.requesterSubjectId === user.id)
               ? "Confirm"
               : "Details"}
           </span>
@@ -381,7 +394,7 @@ export function CustodianSoftwareRequestsWorkspace() {
               <div className="grid gap-2.5 sm:grid-cols-2">
                 <div className="rounded-lg border p-2.5">
                   <p className="text-muted-foreground">Device</p>
-                  <p className="font-mono font-semibold">
+                  <p className="font-medium tabular-nums">
                     {selected.assetTag} — {selected.assetName}
                   </p>
                 </div>
@@ -409,7 +422,8 @@ export function CustodianSoftwareRequestsWorkspace() {
                 />
               ) : null}
 
-              {selected.status === "AWAITING_EMPLOYEE_CONFIRMATION" ? (
+              {selected.status === "AWAITING_EMPLOYEE_CONFIRMATION" &&
+              (!user?.id || selected.requesterSubjectId === user.id) ? (
                 <div className="space-y-3 rounded-xl border bg-muted/30 p-3.5">
                   <FormField htmlFor="swr-confirm-msg" label="Confirmation Notes (Optional)">
                     <Textarea

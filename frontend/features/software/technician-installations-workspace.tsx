@@ -293,7 +293,7 @@ export function TechnicianInstallationsWorkspace() {
       header: "Request",
       cell: (r) => (
         <div>
-          <p className="font-mono text-xs font-semibold text-[#04264A]">
+          <p className="text-xs font-medium text-[#04264A] tabular-nums">
             {r.requestNumber}
           </p>
           <p className="text-xs text-muted-foreground">{r.assetTag}</p>
@@ -315,10 +315,28 @@ export function TechnicianInstallationsWorkspace() {
     },
     {
       key: "status",
-      header: "Status",
+      header: "Status & Reservation",
       cell: (r) => (
         <div className="flex flex-wrap gap-1">
           <SoftwareRequestStatusBadge status={r.status} />
+          {r.licenseRequired ? (
+            <StatusBadge
+              label={
+                r.reservationCode
+                  ? `${r.reservationCode} (${r.reservationStatus ?? "RESERVED"})`
+                  : "NO RESERVATION"
+              }
+              tone={
+                r.reservationStatus === "ALLOCATED"
+                  ? "success"
+                  : r.reservationStatus === "RESERVED"
+                    ? "info"
+                    : "danger"
+              }
+            />
+          ) : (
+            <StatusBadge label="UNLICENSED" tone="neutral" />
+          )}
           {r.installationTaskStatus ? (
             <StatusBadge
               label={r.installationTaskStatus.replaceAll("_", " ")}
@@ -340,7 +358,15 @@ export function TechnicianInstallationsWorkspace() {
               type="button"
               size="xs"
               variant="outline"
-              disabled={taskBusy}
+              disabled={
+                taskBusy ||
+                (r.licenseRequired && r.reservationStatus !== "RESERVED")
+              }
+              title={
+                r.licenseRequired && r.reservationStatus !== "RESERVED"
+                  ? "Valid license seat reservation required before starting installation"
+                  : "Start installation"
+              }
               onClick={() => void handleStartTask(r)}
             >
               <Play className="size-3" aria-hidden="true" />
@@ -393,7 +419,7 @@ export function TechnicianInstallationsWorkspace() {
       header: "Hardware Asset",
       cell: (r) => (
         <div>
-          <p className="font-mono text-xs font-semibold">{r.assetTag}</p>
+          <p className="text-xs font-medium tabular-nums">{r.assetTag}</p>
           <p className="text-xs text-muted-foreground">{r.assetName}</p>
         </div>
       ),
