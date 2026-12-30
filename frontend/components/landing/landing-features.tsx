@@ -153,11 +153,11 @@ export function LandingFeatures() {
   return (
     <section
       id="features"
-      className="bg-[#F4F8FD] py-16 sm:py-20 lg:py-24"
+      className="bg-[#F4F8FD] py-16 transition-colors duration-200 dark:bg-[#0F172A] sm:py-20 lg:py-24"
     >
       <div className="mx-auto max-w-[1200px] px-5 sm:px-6 lg:px-8">
         <ScrollReveal className="mx-auto max-w-2xl text-center">
-          <h2 className="text-[28px] leading-[1.18] font-bold tracking-[-0.025em] text-[#04264A] sm:text-[36px] lg:text-[42px]">
+          <h2 className="text-[28px] leading-[1.18] font-bold tracking-[-0.025em] text-[#04264A] dark:text-white sm:text-[36px] lg:text-[42px]">
             Everything You Need to Manage Your IT Assets
           </h2>
         </ScrollReveal>
@@ -173,21 +173,21 @@ export function LandingFeatures() {
                 key={feature.title}
                 delayMs={(index % 3) * 80}
                 className={cn(
-                  "group relative flex cursor-default flex-col items-center px-7 py-10 text-center transition-all duration-300 ease-out hover:z-10 hover:bg-white hover:shadow-[0_18px_40px_-20px_rgba(7,86,165,0.24)] motion-reduce:transition-none sm:px-10 sm:py-12",
+                  "group relative flex cursor-default flex-col items-center px-7 py-10 text-center transition-all duration-300 ease-out hover:z-10 hover:bg-white hover:shadow-[0_18px_40px_-20px_rgba(7,86,165,0.24)] motion-reduce:transition-none dark:hover:bg-slate-800/80 dark:hover:shadow-[0_18px_40px_-20px_rgba(2,6,23,0.65)] sm:px-10 sm:py-12",
                   // Mobile divider
-                  index < FEATURES.length - 1 && "border-b border-[#D8E3F0]",
+                  index < FEATURES.length - 1 && "border-b border-[#D8E3F0] dark:border-slate-800",
                   // Tablet 2-col dividers
                   isTopRowTablet
-                    ? "md:border-b md:border-[#D8E3F0]"
+                    ? "md:border-b md:border-[#D8E3F0] dark:md:border-slate-800"
                     : "md:border-b-0",
-                  index % 2 === 0 && "md:border-r md:border-[#D8E3F0]",
+                  index % 2 === 0 && "md:border-r md:border-[#D8E3F0] dark:md:border-slate-800",
                   index % 2 === 1 && "md:border-r-0",
                   // Desktop 3-col dividers (matching ManageEngine AssetExplorer cross-hair grid)
                   isTopRowDesktop
-                    ? "lg:border-b lg:border-[#D8E3F0]"
+                    ? "lg:border-b lg:border-[#D8E3F0] dark:lg:border-slate-800"
                     : "lg:border-b-0",
                   !isLeftColDesktop
-                    ? "lg:border-l lg:border-[#D8E3F0]"
+                    ? "lg:border-l lg:border-[#D8E3F0] dark:lg:border-slate-800"
                     : "lg:border-l-0",
                   "lg:border-r-0",
                 )}
@@ -196,7 +196,7 @@ export function LandingFeatures() {
                 {!isTopRowDesktop && !isLeftColDesktop ? (
                   <span
                     aria-hidden="true"
-                    className="pointer-events-none absolute -top-[4px] -left-[4px] hidden size-2 rounded-full bg-[#DCE6F5] lg:block"
+                    className="pointer-events-none absolute -top-[4px] -left-[4px] hidden size-2 rounded-full bg-[#DCE6F5] dark:bg-slate-700 lg:block"
                   />
                 ) : null}
 
@@ -204,13 +204,13 @@ export function LandingFeatures() {
                 {!isTopRowDesktop && isLeftColDesktop ? (
                   <span
                     aria-hidden="true"
-                    className="pointer-events-none absolute -top-[4px] left-0 hidden size-2 rounded-full bg-[#DCE6F5] lg:block"
+                    className="pointer-events-none absolute -top-[4px] left-0 hidden size-2 rounded-full bg-[#DCE6F5] dark:bg-slate-700 lg:block"
                   />
                 ) : null}
                 {!isTopRowDesktop && index === 5 ? (
                   <span
                     aria-hidden="true"
-                    className="pointer-events-none absolute -top-[4px] right-0 hidden size-2 rounded-full bg-[#DCE6F5] lg:block"
+                    className="pointer-events-none absolute -top-[4px] right-0 hidden size-2 rounded-full bg-[#DCE6F5] dark:bg-slate-700 lg:block"
                   />
                 ) : null}
 
@@ -218,7 +218,7 @@ export function LandingFeatures() {
                 {isTopRowDesktop && !isLeftColDesktop ? (
                   <span
                     aria-hidden="true"
-                    className="pointer-events-none absolute top-0 -left-[4px] hidden size-2 rounded-full bg-[#DCE6F5] lg:block"
+                    className="pointer-events-none absolute top-0 -left-[4px] hidden size-2 rounded-full bg-[#DCE6F5] dark:bg-slate-700 lg:block"
                   />
                 ) : null}
 
@@ -232,11 +232,11 @@ export function LandingFeatures() {
                   {feature.icon}
                 </div>
 
-                <h3 className="text-[18px] leading-snug font-bold tracking-[-0.015em] text-[#04264A] transition-colors duration-200 group-hover:text-[#0756A5]">
+                <h3 className="text-[18px] leading-snug font-bold tracking-[-0.015em] text-[#04264A] transition-colors duration-200 group-hover:text-[#0756A5] dark:text-white dark:group-hover:text-sky-400">
                   {feature.title}
                 </h3>
 
-                <p className="mt-2.5 max-w-[30ch] text-[14.5px] leading-relaxed text-[#4E5867] transition-colors duration-200 group-hover:text-[#252B35]">
+                <p className="mt-2.5 max-w-[30ch] text-[14.5px] leading-relaxed text-[#4E5867] transition-colors duration-200 group-hover:text-[#252B35] dark:text-slate-300 dark:group-hover:text-slate-100">
                   {feature.description}
                 </p>
               </ScrollReveal>

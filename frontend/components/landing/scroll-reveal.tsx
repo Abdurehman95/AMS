@@ -83,13 +83,15 @@ interface ScrollRevealProps {
   className?: string;
   delayMs?: number;
   variant?: RevealVariant;
+  threshold?: number;
+  rootMargin?: string;
 }
 
 const HIDDEN_CLASSES: Record<RevealVariant, string> = {
-  up: "opacity-0 translate-y-8",
-  left: "opacity-0 -translate-x-8",
-  right: "opacity-0 translate-x-8",
-  scale: "opacity-0 translate-y-5 scale-[0.97]",
+  up: "opacity-0 translate-y-6",
+  left: "opacity-0 -translate-x-6",
+  right: "opacity-0 translate-x-6",
+  scale: "opacity-0 translate-y-4 scale-[0.97]",
 };
 
 export function ScrollReveal({
@@ -97,15 +99,20 @@ export function ScrollReveal({
   className,
   delayMs = 0,
   variant = "up",
+  threshold,
+  rootMargin,
 }: ScrollRevealProps) {
-  const { ref, isVisible } = useScrollReveal<HTMLDivElement>();
+  const { ref, isVisible } = useScrollReveal<HTMLDivElement>({
+    threshold,
+    rootMargin,
+  });
 
   return (
     <div
       ref={ref}
       style={{ transitionDelay: `${delayMs}ms` }}
       className={cn(
-        "transition-all duration-700 ease-out will-change-[transform,opacity] motion-reduce:translate-x-0 motion-reduce:translate-y-0 motion-reduce:scale-100 motion-reduce:opacity-100 motion-reduce:transition-none",
+        "transition-[transform,opacity] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[transform,opacity] motion-reduce:translate-x-0 motion-reduce:translate-y-0 motion-reduce:scale-100 motion-reduce:opacity-100 motion-reduce:transition-none",
         isVisible
           ? "translate-x-0 translate-y-0 scale-100 opacity-100"
           : HIDDEN_CLASSES[variant],

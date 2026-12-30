@@ -40,7 +40,7 @@ export function LandingHowItWorks() {
     <section
       ref={ref}
       id="how-it-works"
-      className="bg-white py-16 sm:py-20 lg:py-24"
+      className="bg-white py-16 transition-colors duration-200 dark:bg-[#0B1220] sm:py-20 lg:py-24"
     >
       <div className="mx-auto max-w-[1200px] px-5 sm:px-6 lg:px-8">
         <div
@@ -51,10 +51,10 @@ export function LandingHowItWorks() {
               : "translate-y-6 opacity-0",
           )}
         >
-          <h2 className="text-[28px] leading-tight font-bold tracking-[-0.025em] text-[#04264A] sm:text-[36px] lg:text-[40px]">
+          <h2 className="text-[28px] leading-tight font-bold tracking-[-0.025em] text-[#04264A] dark:text-white sm:text-[36px] lg:text-[40px]">
             A Clearer Approach to IT Asset Management
           </h2>
-          <p className="text-[15.5px] leading-relaxed text-[#4E5867]">
+          <p className="text-[15.5px] leading-relaxed text-[#4E5867] dark:text-slate-300">
             From receiving and registration to maintenance and reporting,
             Assetra brings essential asset management operations together.
           </p>
@@ -64,7 +64,7 @@ export function LandingHowItWorks() {
           {/* Base track line behind circles on desktop */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute top-7 right-[12.5%] left-[12.5%] hidden h-[3px] rounded-full bg-[#DCE9F7] lg:block"
+            className="pointer-events-none absolute top-7 right-[12.5%] left-[12.5%] hidden h-[3px] rounded-full bg-[#DCE9F7] dark:bg-slate-800 lg:block"
           />
 
           {/* Animated left-to-right progress line on desktop */}
@@ -88,7 +88,7 @@ export function LandingHowItWorks() {
                   <div
                     style={{ transitionDelay: `${stepDelay}ms` }}
                     className={cn(
-                      "relative z-10 flex size-14 items-center justify-center rounded-full border-[3px] border-white bg-gradient-to-br from-[#2B82DA] to-[#04264A] text-[20px] font-bold text-white shadow-[0_8px_22px_-6px_rgba(4,38,74,0.42)] ring-2 ring-[#2B82DA]/55 transition-all duration-500 ease-out group-hover:scale-110 group-hover:ring-[#F58220]/70 motion-reduce:scale-100 motion-reduce:opacity-100 motion-reduce:transition-none",
+                      "relative z-10 flex size-14 items-center justify-center rounded-full border-[3px] border-white bg-gradient-to-br from-[#2B82DA] to-[#04264A] text-[20px] font-bold text-white shadow-[0_8px_22px_-6px_rgba(4,38,74,0.42)] ring-2 ring-[#2B82DA]/55 transition-all duration-500 ease-out group-hover:scale-110 group-hover:ring-[#F58220]/70 motion-reduce:scale-100 motion-reduce:opacity-100 motion-reduce:transition-none dark:border-[#0B1220]",
                       isVisible
                         ? "scale-100 opacity-100"
                         : "scale-50 opacity-0",
@@ -107,10 +107,10 @@ export function LandingHowItWorks() {
                         : "translate-y-5 opacity-0",
                     )}
                   >
-                    <h3 className="text-[18px] leading-snug font-bold tracking-[-0.015em] text-[#04264A] transition-colors duration-200 group-hover:text-[#1D74C8]">
+                    <h3 className="text-[18px] leading-snug font-bold tracking-[-0.015em] text-[#04264A] transition-colors duration-200 group-hover:text-[#1D74C8] dark:text-white dark:group-hover:text-sky-400">
                       {item.title}
                     </h3>
-                    <p className="mt-2.5 text-[14.5px] leading-relaxed text-[#4E5867]">
+                    <p className="mt-2.5 text-[14.5px] leading-relaxed text-[#4E5867] dark:text-slate-300">
                       {item.description}
                     </p>
                   </div>

@@ -194,15 +194,20 @@ export function LandingStatistics() {
       ref={sectionRef}
       id="statistics"
       aria-label="Live platform statistics"
-      style={{
-        backgroundColor: "#CFE5FF",
-        backgroundImage: GEOMETRIC_PATTERN_SVG,
-        backgroundRepeat: "repeat-x",
-        backgroundPosition: "center",
-        backgroundSize: "auto 100%",
-      }}
-      className="relative w-full overflow-hidden py-16 sm:py-20 lg:py-24"
+      className="relative w-full overflow-hidden bg-[#CFE5FF] py-16 transition-colors duration-200 dark:bg-[#0D1A2D] sm:py-20 lg:py-24"
     >
+      {/* Light-mode geometric pattern */}
+      <div
+        aria-hidden="true"
+        style={{
+          backgroundImage: GEOMETRIC_PATTERN_SVG,
+          backgroundRepeat: "repeat-x",
+          backgroundPosition: "center",
+          backgroundSize: "auto 100%",
+        }}
+        className="pointer-events-none absolute inset-0 dark:opacity-15"
+      />
+
       <div className="relative mx-auto max-w-[1160px] px-5 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 gap-10 text-center md:grid-cols-3 md:gap-8">
           {items.map((item, index) => (
@@ -214,22 +219,22 @@ export function LandingStatistics() {
               {state.status === "loading" ? (
                 <div
                   aria-label={`Loading ${item.label}`}
-                  className="h-[52px] w-28 animate-pulse rounded-xl bg-[#04264A]/12 sm:h-[60px] lg:h-[66px]"
+                  className="h-[52px] w-28 animate-pulse rounded-xl bg-[#04264A]/12 dark:bg-white/15 sm:h-[60px] lg:h-[66px]"
                 />
               ) : item.value !== null ? (
-                <p className="text-[48px] leading-none font-bold tracking-[-0.03em] text-[#04264A] tabular-nums sm:text-[56px] lg:text-[64px]">
+                <p className="text-[48px] leading-none font-bold tracking-[-0.03em] text-[#04264A] tabular-nums dark:text-white sm:text-[56px] lg:text-[64px]">
                   <AnimatedStatNumber target={item.value} active={isVisible} />
                 </p>
               ) : (
                 <p
                   aria-label={`${item.label} currently unavailable`}
-                  className="text-[48px] leading-none font-bold tracking-[-0.03em] text-[#04264A]/65 tabular-nums sm:text-[56px] lg:text-[64px]"
+                  className="text-[48px] leading-none font-bold tracking-[-0.03em] text-[#04264A]/65 tabular-nums dark:text-white/65 sm:text-[56px] lg:text-[64px]"
                 >
                   —
                 </p>
               )}
 
-              <p className="mt-3 text-[16px] leading-snug font-semibold text-[#04264A] sm:text-[18px]">
+              <p className="mt-3 text-[16px] leading-snug font-semibold text-[#04264A] dark:text-sky-100 sm:text-[18px]">
                 {item.label}
               </p>
             </ScrollReveal>

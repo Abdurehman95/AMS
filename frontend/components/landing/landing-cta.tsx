@@ -4,7 +4,7 @@ import { ScrollReveal } from "@/components/landing/scroll-reveal";
 
 export function LandingCta() {
   return (
-    <section aria-labelledby="final-cta-heading" className="bg-white py-16 sm:py-20">
+    <section aria-labelledby="final-cta-heading" className="bg-white py-16 transition-colors duration-200 dark:bg-[#0B1220] sm:py-20">
       <div className="mx-auto max-w-[1200px] px-5 sm:px-6 lg:px-8">
         <ScrollReveal variant="scale">
           <div className="relative overflow-hidden rounded-[28px] bg-gradient-to-br from-[#04213F] via-[#06325F] to-[#04264A] px-6 py-14 text-center text-white shadow-[0_24px_60px_-24px_rgba(4,38,74,0.55)] sm:px-12 sm:py-16">
