@@ -37,6 +37,7 @@ import type {
 import { useAuth } from "@/features/authentication/hooks/use-auth";
 import { hasUserPermission } from "@/features/authentication/utils/roles";
 import { resolveErrorMessage } from "@/features/dashboards/shared/format-error";
+import { ApiClientError, createCorrelationId } from "@/services/api-client";
 import { itamOpsServiceClient } from "@/services/itam-ops-service";
 import {
   DataTable,
@@ -77,6 +78,8 @@ export function InventoryAlertsWorkspace({
   const [txQuantity, setTxQuantity] = useState("1");
   const [txCustodian, setTxCustodian] = useState("");
   const [txNotes, setTxNotes] = useState("");
+  const [txIdempotencyKey, setTxIdempotencyKey] = useState("");
+  const [txError, setTxError] = useState<string | null>(null);
 
   const [thresholdTarget, setThresholdTarget] = useState<InventoryItem | null>(
     null,
@@ -218,21 +221,29 @@ export function InventoryAlertsWorkspace({
   const handleRecordTx = async () => {
     if (!txTarget) return;
     const qty = Number(txQuantity);
-    if (!Number.isFinite(qty) || qty <= 0) {
+    if (!Number.isInteger(qty) || qty <= 0) {
+      const msg = "Quantity must be a positive whole number.";
+      setTxError(msg);
       notify({
         tone: "destructive",
         title: "Invalid quantity",
-        description: "Quantity must be greater than zero.",
+        description: msg,
       });
       return;
     }
+    const idempotencyKey = txIdempotencyKey || createCorrelationId();
+    if (!txIdempotencyKey) {
+      setTxIdempotencyKey(idempotencyKey);
+    }
     setSubmitting(true);
+    setTxError(null);
     try {
       await itamOpsServiceClient.recordInventoryTransaction(txTarget.id, {
         transactionType: txType,
         quantity: qty,
         custodianSubjectId: txCustodian.trim() || undefined,
         notes: txNotes.trim() || undefined,
+        idempotencyKey,
       });
       notify({
         tone: "success",
@@ -243,13 +254,20 @@ export function InventoryAlertsWorkspace({
       setTxQuantity("1");
       setTxCustodian("");
       setTxNotes("");
+      setTxIdempotencyKey("");
+      setTxError(null);
       await invalidateInventory();
     } catch (err) {
+      const message = resolveErrorMessage(err);
+      setTxError(message);
       notify({
         tone: "destructive",
-        title: "Transaction failed",
-        description: resolveErrorMessage(err),
+        title: "Transaction rejected",
+        description: message,
       });
+      if (err instanceof ApiClientError && err.status === 409) {
+        await invalidateInventory();
+      }
     } finally {
       setSubmitting(false);
     }
@@ -357,6 +375,8 @@ export function InventoryAlertsWorkspace({
                       setTxTarget(row);
                       setTxType("RECEIVE");
                       setTxQuantity("1");
+                      setTxIdempotencyKey(createCorrelationId());
+                      setTxError(null);
                     }}
                   >
                     <PackagePlus className="mr-1 size-3.5" />
@@ -709,18 +729,34 @@ export function InventoryAlertsWorkspace({
 
       <Dialog
         open={Boolean(txTarget)}
-        onOpenChange={(open) => !open && setTxTarget(null)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setTxTarget(null);
+            setTxError(null);
+            setTxIdempotencyKey("");
+          }
+        }}
       >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Record Stock Transaction</DialogTitle>
             <DialogDescription>
               {txTarget
-                ? `${txTarget.name} (${txTarget.sku}) · Current available: ${txTarget.availableQuantity}`
+                ? `${txTarget.name} (${txTarget.sku}) · Current available: ${
+                    (itemsQuery.data?.content ?? []).find((i) => i.id === txTarget.id)
+                      ?.availableQuantity ?? txTarget.availableQuantity
+                  }`
                 : ""}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
+            {txError ? (
+              <FeedbackBanner
+                tone="destructive"
+                title="Stock transaction rejected"
+                description={txError}
+              />
+            ) : null}
             <FormField label="Transaction Type" required>
               <Select
                 value={txType}

@@ -117,7 +117,7 @@ export function SparePartsManager() {
       key: "code",
       header: "Part Code",
       cell: (row) => (
-        <span className="font-mono text-xs font-semibold">{row.partCode}</span>
+        <span className="text-xs font-medium tabular-nums">{row.partCode}</span>
       ),
     },
     {

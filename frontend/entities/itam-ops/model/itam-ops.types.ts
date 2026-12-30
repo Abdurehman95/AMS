@@ -157,6 +157,7 @@ export interface InventoryTransactionPayload {
   referenceId?: string;
   custodianSubjectId?: string;
   notes?: string;
+  idempotencyKey?: string;
 }
 
 export interface InventoryTransaction {
@@ -166,7 +167,9 @@ export interface InventoryTransaction {
   itemName: string;
   transactionType: InventoryTransactionType;
   quantityDelta: number;
+  previousAvailable: number | null;
   resultingAvailable: number;
+  idempotencyKey: string | null;
   referenceType: string | null;
   referenceId: string | null;
   custodianSubjectId: string | null;
@@ -213,6 +216,9 @@ export interface KitItemResponse {
   inventoryItemName: string | null;
   quantity: number;
   notes: string | null;
+  categoryId?: number | null;
+  categoryName?: string | null;
+  maxActivePerEmployee?: number | null;
 }
 
 export interface OnboardingKit {
@@ -272,6 +278,7 @@ export interface IssueOnboardingKitPayload {
   selectedAssets?: Array<{ hardwareModelId: number; assetId: number }>;
   allowPartial?: boolean;
   notes?: string;
+  exceptionRequestIds?: number[];
 }
 
 export interface KitIssueLine {

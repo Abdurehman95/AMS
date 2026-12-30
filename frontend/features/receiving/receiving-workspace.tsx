@@ -301,7 +301,7 @@ export function ReceivingWorkspace() {
       key: "ref",
       header: "Reference",
       cell: (row) => (
-        <span className="font-mono text-xs font-semibold">
+        <span className="text-xs font-medium tabular-nums">
           {row.receivingReference}
         </span>
       ),
