@@ -4,12 +4,10 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Collection;
-import java.util.Collections;
-import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -33,13 +31,8 @@ public class RemotePermissionAuthorizationService {
     private final RestClient restClient;
     private final String assetServiceUrl;
     private final boolean allowDefaultFallback;
-    private final Map<List<String>, CachedPermissions> cache = Collections.synchronizedMap(
-            new LinkedHashMap<>(64, 0.75f, true) {
-                @Override
-                protected boolean removeEldestEntry(Map.Entry<List<String>, CachedPermissions> eldest) {
-                    return size() > MAX_CACHE_ENTRIES;
-                }
-            });
+    private final ConcurrentHashMap<List<String>, CachedPermissions> cache = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<List<String>, Object> refreshLocks = new ConcurrentHashMap<>();
 
     public RemotePermissionAuthorizationService(RestClient.Builder restClientBuilder, String assetServiceUrl) {
         this(restClientBuilder, assetServiceUrl, false);
@@ -113,28 +106,47 @@ public class RemotePermissionAuthorizationService {
             return direct;
         }
 
+        // Single-flight coalescing per sorted role set avoids lookup stampedes on expiry/cold start
+        // while keeping the exact 3s RBAC freshness SLA and lock-free reads.
+        Object lock = refreshLocks.computeIfAbsent(cacheKey, ignored -> new Object());
         try {
-            String encodedRoles = cacheKey.stream()
-                    .map(r -> "roles=" + URLEncoder.encode(r, StandardCharsets.UTF_8))
-                    .collect(Collectors.joining("&"));
-            RemoteEffectiveAccessResponse response = restClient.get()
-                    .uri(assetServiceUrl + "/internal/v1/roles/effective-access?" + encodedRoles)
-                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
-                    .retrieve()
-                    .body(RemoteEffectiveAccessResponse.class);
-            if (response != null && response.permissions() != null) {
-                Set<String> resolved = Set.copyOf(response.permissions());
-                cache.put(cacheKey, new CachedPermissions(resolved, now.plusSeconds(CACHE_TTL_SECONDS)));
-                direct.addAll(resolved);
-                return direct;
+            synchronized (lock) {
+                CachedPermissions rechecked = cache.get(cacheKey);
+                Instant refreshedNow = Instant.now();
+                if (rechecked != null && refreshedNow.isBefore(rechecked.expiresAt())) {
+                    direct.addAll(rechecked.permissions());
+                    return direct;
+                }
+                String encodedRoles = cacheKey.stream()
+                        .map(r -> "roles=" + URLEncoder.encode(r, StandardCharsets.UTF_8))
+                        .collect(Collectors.joining("&"));
+                RemoteEffectiveAccessResponse response = restClient.get()
+                        .uri(assetServiceUrl + "/internal/v1/roles/effective-access?" + encodedRoles)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .retrieve()
+                        .body(RemoteEffectiveAccessResponse.class);
+                if (response != null && response.permissions() != null) {
+                    Set<String> resolved = Set.copyOf(response.permissions());
+                    if (cache.size() >= MAX_CACHE_ENTRIES) {
+                        cache.entrySet().removeIf(entry -> refreshedNow.isAfter(entry.getValue().expiresAt()));
+                        if (cache.size() >= MAX_CACHE_ENTRIES) {
+                            cache.clear();
+                        }
+                    }
+                    cache.put(cacheKey, new CachedPermissions(resolved, refreshedNow.plusSeconds(CACHE_TTL_SECONDS)));
+                    direct.addAll(resolved);
+                    return direct;
+                }
+                log.warn("RBAC lookup returned empty payload from asset-service; failing closed.");
             }
-            log.warn("RBAC lookup returned empty payload from asset-service; failing closed.");
         } catch (Exception ex) {
             log.warn("RBAC lookup failed against asset-service ({}); failClosed={}.",
                     ex.getClass().getSimpleName(), !allowDefaultFallback);
             if (allowDefaultFallback) {
                 direct.addAll(DefaultRolePermissions.permissionsForRoles(roleNames));
             }
+        } finally {
+            refreshLocks.remove(cacheKey, lock);
         }
 
         return direct;
