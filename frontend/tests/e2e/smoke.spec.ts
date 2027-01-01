@@ -705,7 +705,12 @@ test.describe("P3 landing, 7 role dashboards, navigation & responsive E2E", () =
     for (const vp of VIEWPORTS) {
       await page.setViewportSize({ width: vp.width, height: vp.height });
       await page.goto("/assets");
-      await expect(page.locator("h1")).toBeVisible();
+      await expect(
+        page.getByRole("heading", {
+          level: 1,
+          name: "Fixed Asset Management Workspace",
+        }),
+      ).toBeVisible();
 
       const hasOverflow = await page.evaluate(
         () => document.documentElement.scrollWidth > window.innerWidth,
