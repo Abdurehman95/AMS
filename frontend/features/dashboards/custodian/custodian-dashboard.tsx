@@ -213,7 +213,7 @@ export function CustodianDashboard({
   );
 
   const pendingConfirmations = useMemo(
-    () => myPendingQuery.data ?? [],
+    () => (myPendingQuery.data ?? []).filter((a) => !a.transferRequestId),
     [myPendingQuery.data],
   );
   const pendingAssignmentAssetIds = useMemo(
@@ -361,9 +361,15 @@ export function CustodianDashboard({
                     <div className="flex flex-wrap items-center gap-2">
                       <StatusBadge
                         label={tr.status.replaceAll("_", " ")}
-                        tone={tr.status === "PROCESSED" ? "warning" : "info"}
+                        tone={
+                          tr.status === "AWAITING_RECEIPT" ||
+                          tr.status === "PROCESSED"
+                            ? "warning"
+                            : "info"
+                        }
                       />
-                      {tr.status === "PROCESSED" &&
+                      {(tr.status === "AWAITING_RECEIPT" ||
+                        tr.status === "PROCESSED") &&
                       tr.toCustodianSubjectId === custodianSubjectId ? (
                         <ConfirmationDialog
                           title={`Confirm transfer receipt for ${tr.assetTag}?`}
