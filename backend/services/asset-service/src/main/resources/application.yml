@@ -85,6 +85,7 @@ asseterp:
       expire-poll-ms: ${SOFTWARE_RESERVATION_EXPIRE_POLL_MS:60000}
   integration:
     reporting-service-url: ${REPORTING_SERVICE_URL:http://localhost:8083}
+    maintenance-service-url: ${MAINTENANCE_SERVICE_URL:http://localhost:8082}
   audit:
     internal-token: ${INTERNAL_AUDIT_TOKEN:}
     outbox:

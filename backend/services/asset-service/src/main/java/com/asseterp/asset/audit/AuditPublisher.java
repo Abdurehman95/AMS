@@ -52,7 +52,7 @@ public class AuditPublisher {
                 entityId,
                 extractFirstString(safeDetails, "businessReference", "assetTag", "transferReference",
                         "disposalReference", "issueReference", "exceptionReference", "requestNumber",
-                        "licenseCode", "productCode", "employeeCode", "taskReference", "offboardingReference", "code"),
+                        "licenseCode", "productCode", "employeeCode", "taskReference", "code"),
                 action,
                 extractFirstString(safeDetails, "employeeId", "employeeCode"),
                 AuditResult.normalize(extractFirstString(safeDetails, "result")),
@@ -253,8 +253,7 @@ public class AuditPublisher {
             case "ASSET_TRANSFER", "DISPOSAL_REQUEST", "SOFTWARE_RENEWAL", "ASSIGNMENT_LIMIT_EXCEPTION" ->
                 action != null && (action.contains("APPROVE") || action.contains("REJECT"))
                     ? ActivityScope.APPROVAL : ActivityScope.ASSET;
-            case "DEPARTMENT", "EMPLOYEE", "ROLE", "USER_ACCOUNT", "USER_ROLE_ASSIGNMENT",
-                 "OFFBOARDING_DEACTIVATION_TASK" -> ActivityScope.ADMIN;
+            case "DEPARTMENT", "EMPLOYEE", "ROLE", "USER_ACCOUNT", "USER_ROLE_ASSIGNMENT" -> ActivityScope.ADMIN;
             default -> ActivityScope.ASSET;
         };
     }

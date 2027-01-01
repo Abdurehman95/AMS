@@ -34,8 +34,9 @@ public class IdentifierConfig {
 
     public static final String PREFIX_SOFTWARE_REQUEST = "SWR";
     public static final String SEQ_SOFTWARE_REQUEST = "seq_software_request_ref";
-    public static final String PREFIX_DEACTIVATION_TASK = "DTK";
-    public static final String SEQ_DEACTIVATION_TASK = "seq_offboarding_deactivation_task_ref";
+
+    public static final String PREFIX_ASSET_RETURN = "RET";
+    public static final String SEQ_ASSET_RETURN = "seq_asset_return_ref";
 
     public static final String PREFIX_ASSIGNMENT_EXCEPTION = "EXC";
     public static final String SEQ_ASSIGNMENT_EXCEPTION = "seq_assignment_exception_ref";

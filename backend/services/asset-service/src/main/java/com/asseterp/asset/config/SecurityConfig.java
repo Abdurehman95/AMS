@@ -183,8 +183,10 @@ public class SecurityConfig {
 
     @Bean
     RestClient.Builder restClientBuilder() {
-        var factory = new org.springframework.http.client.SimpleClientHttpRequestFactory();
-        factory.setConnectTimeout(java.time.Duration.ofSeconds(3));
+        java.net.http.HttpClient httpClient = java.net.http.HttpClient.newBuilder()
+                .connectTimeout(java.time.Duration.ofSeconds(3))
+                .build();
+        var factory = new org.springframework.http.client.JdkClientHttpRequestFactory(httpClient);
         factory.setReadTimeout(java.time.Duration.ofSeconds(5));
         return RestClient.builder().requestFactory(factory);
     }
