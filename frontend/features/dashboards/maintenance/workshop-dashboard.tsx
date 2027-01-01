@@ -122,14 +122,22 @@ export function WorkshopDashboard({
   const ordersPagination = usePagination(10);
   const partsPagination = usePagination(10);
 
+  const hasRequestFilter =
+    scope !== "ALL" ||
+    statusFilter !== "ALL" ||
+    priorityFilter !== "ALL" ||
+    ordersPagination.page > 0;
   const allRequestsQuery = useMaintenanceRequestsQuery({ page: 0, size: 100 });
-  const filteredRequestsQuery = useMaintenanceRequestsQuery({
-    status: statusFilter === "ALL" ? undefined : statusFilter,
-    priority: priorityFilter === "ALL" ? undefined : priorityFilter,
-    technician: scope === "MINE" ? technicianSubjectId : undefined,
-    page: ordersPagination.page,
-    size: ordersPagination.size,
-  });
+  const filteredRequestsQuery = useMaintenanceRequestsQuery(
+    {
+      status: statusFilter === "ALL" ? undefined : statusFilter,
+      priority: priorityFilter === "ALL" ? undefined : priorityFilter,
+      technician: scope === "MINE" ? technicianSubjectId : undefined,
+      page: ordersPagination.page,
+      size: ordersPagination.size,
+    },
+    hasRequestFilter,
+  );
   const sparePartsQuery = useSparePartsQuery({
     page: partsPagination.page,
     size: partsPagination.size,
@@ -236,10 +244,26 @@ export function WorkshopDashboard({
         <WorkOrdersTableWidget
           title="Internal Workshop Orders & Requests"
           description="Filter maintenance requests by status, priority, or assignment."
-          requests={filteredRequestsQuery.data?.content ?? []}
-          loading={filteredRequestsQuery.isLoading}
-          error={formatQueryError(filteredRequestsQuery.error)}
-          onRetry={() => void filteredRequestsQuery.refetch()}
+          requests={
+            hasRequestFilter
+              ? (filteredRequestsQuery.data?.content ?? [])
+              : allRequests.slice(0, ordersPagination.size)
+          }
+          loading={
+            hasRequestFilter
+              ? filteredRequestsQuery.isLoading
+              : allRequestsQuery.isLoading
+          }
+          error={formatQueryError(
+            hasRequestFilter
+              ? filteredRequestsQuery.error
+              : allRequestsQuery.error,
+          )}
+          onRetry={() =>
+            void (hasRequestFilter
+              ? filteredRequestsQuery.refetch()
+              : allRequestsQuery.refetch())
+          }
           toolbar={
             <FilterToolbar>
               <Tabs
@@ -300,12 +324,27 @@ export function WorkshopDashboard({
         <Pagination
           page={ordersPagination.page}
           pageSize={ordersPagination.size}
-          totalPages={filteredRequestsQuery.data?.totalPages ?? 0}
-          totalElements={filteredRequestsQuery.data?.totalElements ?? 0}
+          totalPages={
+            hasRequestFilter
+              ? (filteredRequestsQuery.data?.totalPages ?? 0)
+              : Math.ceil(
+                  (allRequestsQuery.data?.totalElements ?? 0) /
+                    Math.max(1, ordersPagination.size),
+                )
+          }
+          totalElements={
+            hasRequestFilter
+              ? (filteredRequestsQuery.data?.totalElements ?? 0)
+              : (allRequestsQuery.data?.totalElements ?? 0)
+          }
           onPageChange={ordersPagination.setPage}
           onPageSizeChange={ordersPagination.setSize}
           itemLabel="work orders"
-          isLoading={filteredRequestsQuery.isFetching}
+          isLoading={
+            hasRequestFilter
+              ? filteredRequestsQuery.isFetching
+              : allRequestsQuery.isFetching
+          }
         />
       </div>
 

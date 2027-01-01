@@ -129,7 +129,7 @@ export function AdminDashboard({ currentDateLabel }: AdminDashboardProps) {
   const softwareSummaryQuery = useSoftwareSummaryQuery();
 
   const keycloakUsersQuery = useQuery({
-    queryKey: ["admin", "dashboard", "keycloak-users"],
+    queryKey: ["admin", "keycloak", "users"],
     queryFn: () => fetchKeycloakDirectoryUsers(),
     retry: false,
     staleTime: 60_000,

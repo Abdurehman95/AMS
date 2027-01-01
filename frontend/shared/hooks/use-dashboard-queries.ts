@@ -140,6 +140,7 @@ export function useDepartmentsQuery(params?: ReferenceListParams, enabled = true
     queryKey: dashboardQueryKeys.departments(params),
     queryFn: async () =>
       (await assetServiceClient.listDepartments(params)).data,
+    staleTime: 5 * 60_000,
     enabled,
   });
 }
@@ -156,6 +157,7 @@ export function useCategoriesQuery(params?: ReferenceListParams, enabled = true)
   return useQuery({
     queryKey: dashboardQueryKeys.categories(params),
     queryFn: async () => (await assetServiceClient.listCategories(params)).data,
+    staleTime: 5 * 60_000,
     enabled,
   });
 }

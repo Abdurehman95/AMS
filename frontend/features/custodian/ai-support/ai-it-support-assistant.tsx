@@ -48,9 +48,10 @@ type WindowMode = "closed" | "minimized" | "open";
 
 export function AiItSupportAssistant() {
   const { user } = useAuth();
+  const [mode, setMode] = useState<WindowMode>("closed");
   const assetsQuery = useAssetsQuery(
     { custodianSubjectId: user?.id, page: 0, size: 50 },
-    Boolean(user?.id),
+    Boolean(user?.id) && mode !== "closed",
   );
 
   const assetOptions: readonly SupportAssetOption[] = useMemo(
@@ -65,7 +66,6 @@ export function AiItSupportAssistant() {
     [assetsQuery.data],
   );
 
-  const [mode, setMode] = useState<WindowMode>("closed");
   const [selectedAssetId, setSelectedAssetId] = useState<string>("");
   const [changingAsset, setChangingAsset] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>(() => [

@@ -143,13 +143,17 @@ export function AssetOfficerDashboard() {
   const [statusFilter, setStatusFilter] = useState<"ALL" | AssetStatus>("ALL");
   const [searchQuery, setSearchQuery] = useState("");
 
+  const hasAssetFilter = statusFilter !== "ALL" || Boolean(searchQuery.trim());
   const allAssetsQuery = useAssetsQuery({ page: 0, size: 100 });
-  const filteredAssetsQuery = useAssetsQuery({
-    status: statusFilter === "ALL" ? undefined : statusFilter,
-    name: searchQuery.trim() || undefined,
-    page: 0,
-    size: 20,
-  });
+  const filteredAssetsQuery = useAssetsQuery(
+    {
+      status: statusFilter === "ALL" ? undefined : statusFilter,
+      name: searchQuery.trim() || undefined,
+      page: 0,
+      size: 20,
+    },
+    hasAssetFilter,
+  );
   const assignmentsQuery = useAssignmentsQuery({ page: 0, size: 6 });
   const transfersQuery = useTransfersQuery({ page: 0, size: 6 });
   const disposalsQuery = useDisposalRequestsQuery({ page: 0, size: 6 });
@@ -264,10 +268,24 @@ export function AssetOfficerDashboard() {
       />
 
       <RecentAssetsTableWidget
-        assets={filteredAssetsQuery.data?.content ?? []}
-        loading={filteredAssetsQuery.isLoading}
-        error={formatQueryError(filteredAssetsQuery.error)}
-        onRetry={() => void filteredAssetsQuery.refetch()}
+        assets={
+          hasAssetFilter
+            ? (filteredAssetsQuery.data?.content ?? [])
+            : allAssets.slice(0, 20)
+        }
+        loading={
+          hasAssetFilter
+            ? filteredAssetsQuery.isLoading
+            : allAssetsQuery.isLoading
+        }
+        error={formatQueryError(
+          hasAssetFilter ? filteredAssetsQuery.error : allAssetsQuery.error,
+        )}
+        onRetry={() =>
+          void (hasAssetFilter
+            ? filteredAssetsQuery.refetch()
+            : allAssetsQuery.refetch())
+        }
         toolbar={
           <FilterToolbar>
             <div className="w-full sm:max-w-xs">
