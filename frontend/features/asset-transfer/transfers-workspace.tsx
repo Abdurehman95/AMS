@@ -3,7 +3,14 @@
 import { useMemo, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, ArrowLeftRight, PlayCircle, XCircle } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowLeftRight,
+  Check,
+  PlayCircle,
+  X,
+  XCircle,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -46,7 +53,6 @@ import {
   usePagination,
 } from "@/shared/components/pagination";
 import { WorkflowStatusBadge } from "@/shared/components/workflow/status-helpers";
-import { WorkflowStepper } from "@/shared/components/workflow/workflow-stepper";
 import {
   useAssetsQuery,
   useAssignmentsQuery,
@@ -377,104 +383,200 @@ export function TransfersWorkspace() {
         />
       ) : null}
 
-      {inspectedTransfer ? (
-        <div className="space-y-3">
-          <WorkflowStepper
-            title={`Transfer ${inspectedTransfer.transferReference} · ${inspectedTransfer.assetTag}`}
-            reference={`${inspectedTransfer.fromDepartmentCode} → ${inspectedTransfer.toDepartmentCode}`}
-            currentStatusLabel={inspectedTransfer.status}
-            nextStepSummary={
-              inspectedTransfer.status === "PENDING_APPROVAL"
-                ? "Authorized Manager must approve or reject in Manager Approvals."
-                : inspectedTransfer.status === "APPROVED"
-                  ? "Asset Officer processes to prepare a pending assignment (previous assignment stays ACTIVE)."
-                  : isAwaitingReceipt(inspectedTransfer.status)
-                    ? `Destination Custodian (${inspectedTransfer.toCustodianSubjectId}) confirms physical receipt of ${inspectedTransfer.transferReference}.`
-                    : inspectedTransfer.status === "REJECTED"
-                      ? `Rejected: ${inspectedTransfer.decisionNotes ?? "No reason recorded"}`
-                      : inspectedTransfer.status === "CANCELLED"
-                        ? `Cancelled: ${inspectedTransfer.cancellationReason ?? "No reason recorded"}`
-                        : "Transfer completed and new custody confirmed."
-            }
-            steps={[
-              {
-                key: "submit",
-                label: "Transfer Submitted",
-                actor: "ASSET_OFFICER / CUSTODIAN",
-                state: "completed",
-                timestamp: inspectedTransfer.requestedAt,
-              },
-              {
-                key: "approve",
-                label: "Manager Approval",
-                actor: "AUTHORIZED_MANAGER",
-                state:
-                  inspectedTransfer.status === "PENDING_APPROVAL"
-                    ? "current"
-                    : inspectedTransfer.status === "REJECTED"
-                      ? "rejected"
-                      : "completed",
-                timestamp: inspectedTransfer.decidedAt,
-                detail: inspectedTransfer.decisionNotes,
-              },
-              {
-                key: "process",
-                label: "Officer Processing",
-                actor: "ASSET_OFFICER",
-                state:
-                  inspectedTransfer.status === "APPROVED"
-                    ? "current"
-                    : isAwaitingReceipt(inspectedTransfer.status) ||
-                        inspectedTransfer.status === "RECEIVED"
-                      ? "completed"
-                      : inspectedTransfer.status === "CANCELLED"
-                        ? "rejected"
-                        : "upcoming",
-                timestamp: inspectedTransfer.processedAt,
-              },
-              {
-                key: "receive",
-                label: "Custodian Receipt",
-                actor: "DEPARTMENT_CUSTODIAN",
-                state: isAwaitingReceipt(inspectedTransfer.status)
-                  ? "current"
-                  : inspectedTransfer.status === "RECEIVED"
-                    ? "completed"
-                    : inspectedTransfer.status === "CANCELLED"
-                      ? "rejected"
-                      : "upcoming",
-                timestamp: inspectedTransfer.receivedAt,
-                detail: inspectedTransfer.confirmedLocationName ?? undefined,
-              },
-            ]}
-          />
-          {(historyQuery.data?.length ?? 0) > 0 ? (
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-sm">Transfer Audit History</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-2 text-xs">
-                {historyQuery.data!.map((h) => (
-                  <div
-                    key={h.id}
-                    className="flex flex-wrap justify-between gap-2 border-b pb-1.5 last:border-b-0 last:pb-0"
-                  >
-                    <div>
-                      <p className="font-medium">{h.action.replaceAll("_", " ")}</p>
-                      {h.remarks ? (
-                        <p className="text-muted-foreground">{h.remarks}</p>
+      {(() => {
+        type StepVisualState = "completed" | "current" | "upcoming" | "rejected";
+        const t = inspectedTransfer;
+        const steps: Array<{
+          num: number;
+          key: string;
+          label: string;
+          state: StepVisualState;
+          timestamp?: string | null;
+        }> = [
+          {
+            num: 1,
+            key: "submit",
+            label: "Transfer Submitted",
+            state: t ? "completed" : "current",
+            timestamp: t?.requestedAt,
+          },
+          {
+            num: 2,
+            key: "approve",
+            label: "Manager Approval",
+            state: !t
+              ? "upcoming"
+              : t.status === "PENDING_APPROVAL"
+                ? "current"
+                : t.status === "REJECTED"
+                  ? "rejected"
+                  : t.status === "CANCELLED" && !t.decidedAt
+                    ? "rejected"
+                    : "completed",
+            timestamp: t?.decidedAt,
+          },
+          {
+            num: 3,
+            key: "process",
+            label: "Officer Processing",
+            state: !t
+              ? "upcoming"
+              : t.status === "APPROVED"
+                ? "current"
+                : isAwaitingReceipt(t.status) || t.status === "RECEIVED"
+                  ? "completed"
+                  : t.status === "CANCELLED" && Boolean(t.decidedAt) && !t.processedAt
+                    ? "rejected"
+                    : "upcoming",
+            timestamp: t?.processedAt,
+          },
+          {
+            num: 4,
+            key: "receive",
+            label: "Custodian Receipt",
+            state: !t
+              ? "upcoming"
+              : isAwaitingReceipt(t.status)
+                ? "current"
+                : t.status === "RECEIVED"
+                  ? "completed"
+                  : t.status === "CANCELLED" && Boolean(t.processedAt)
+                    ? "rejected"
+                    : "upcoming",
+            timestamp: t?.receivedAt,
+          },
+        ];
+
+        return (
+          <div className="space-y-3">
+            <div className="overflow-x-auto py-2">
+              <div className="flex min-w-[520px] items-start justify-between">
+                {steps.map((step, idx) => {
+                  const isLast = idx === steps.length - 1;
+                  const lineCompleted = step.state === "completed";
+                  return (
+                    <div
+                      key={step.key}
+                      className="relative flex flex-1 flex-col items-center"
+                    >
+                      {!isLast ? (
+                        <div
+                          className={`absolute top-4 left-1/2 h-[2px] w-full ${
+                            lineCompleted
+                              ? "bg-[#12417A]"
+                              : "bg-[#CBD3DF] dark:bg-border"
+                          }`}
+                          aria-hidden="true"
+                        />
                       ) : null}
+                      <div
+                        className={`relative z-10 flex size-8 items-center justify-center rounded-full text-xs font-semibold transition-colors ${
+                          step.state === "completed"
+                            ? "bg-[#12417A] text-white"
+                            : step.state === "current"
+                              ? "bg-[#04264A] text-white ring-4 ring-[#04264A]/10"
+                              : step.state === "rejected"
+                                ? "bg-destructive text-white"
+                                : "bg-[#6C7C93] text-white/95 dark:bg-muted dark:text-muted-foreground"
+                        }`}
+                      >
+                        {step.state === "completed" ? (
+                          <Check className="size-4" aria-hidden="true" />
+                        ) : step.state === "rejected" ? (
+                          <X className="size-4" aria-hidden="true" />
+                        ) : (
+                          step.num
+                        )}
+                      </div>
+                      <span
+                        className={`mt-2 px-1 text-center text-xs leading-tight ${
+                          step.state === "current"
+                            ? "font-semibold text-[#04264A] dark:text-foreground"
+                            : step.state === "rejected"
+                              ? "font-semibold text-destructive"
+                              : "font-medium text-[#252B35] dark:text-muted-foreground"
+                        }`}
+                      >
+                        {step.label}
+                      </span>
                     </div>
-                    <span className="font-mono text-[11px] text-muted-foreground">
-                      {new Date(h.occurredAt).toLocaleString()}
-                    </span>
+                  );
+                })}
+              </div>
+            </div>
+
+            {t ? (
+              <Card className="border-[#DCE2EA] dark:border-border">
+                <CardContent className="flex flex-wrap items-start justify-between gap-3 p-4 text-xs">
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono font-semibold text-[#04264A] dark:text-foreground">
+                        {t.transferReference} · {t.assetTag}
+                      </span>
+                      <span className="text-muted-foreground">
+                        {t.fromDepartmentCode} → {t.toDepartmentCode}
+                      </span>
+                      <WorkflowStatusBadge status={t.status} />
+                    </div>
+                    <p className="text-muted-foreground">
+                      <span className="font-semibold text-foreground">
+                        Next step:
+                      </span>{" "}
+                      {t.status === "PENDING_APPROVAL"
+                        ? "Authorized Manager must approve or reject in Manager Approvals."
+                        : t.status === "APPROVED"
+                          ? "Asset Officer processes to prepare a pending assignment (previous assignment stays ACTIVE)."
+                          : isAwaitingReceipt(t.status)
+                            ? `Destination Custodian (${t.toCustodianSubjectId}) confirms physical receipt of ${t.transferReference}.`
+                            : t.status === "REJECTED"
+                              ? `Rejected: ${t.decisionNotes ?? "No reason recorded"}`
+                              : t.status === "CANCELLED"
+                                ? `Cancelled: ${t.cancellationReason ?? "No reason recorded"}`
+                                : "Transfer completed and new custody confirmed."}
+                    </p>
                   </div>
-                ))}
-              </CardContent>
-            </Card>
-          ) : null}
-        </div>
-      ) : null}
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="outline"
+                    onClick={() => setInspectedTransfer(null)}
+                  >
+                    Clear Selection
+                  </Button>
+                </CardContent>
+              </Card>
+            ) : null}
+
+            {t && (historyQuery.data?.length ?? 0) > 0 ? (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-sm">Transfer Audit History</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-2 text-xs">
+                  {historyQuery.data!.map((h) => (
+                    <div
+                      key={h.id}
+                      className="flex flex-wrap justify-between gap-2 border-b pb-1.5 last:border-b-0 last:pb-0"
+                    >
+                      <div>
+                        <p className="font-medium">
+                          {h.action.replaceAll("_", " ")}
+                        </p>
+                        {h.remarks ? (
+                          <p className="text-muted-foreground">{h.remarks}</p>
+                        ) : null}
+                      </div>
+                      <span className="font-mono text-[11px] text-muted-foreground">
+                        {new Date(h.occurredAt).toLocaleString()}
+                      </span>
+                    </div>
+                  ))}
+                </CardContent>
+              </Card>
+            ) : null}
+          </div>
+        );
+      })()}
 
       {canSubmit ? (
         <Card>
