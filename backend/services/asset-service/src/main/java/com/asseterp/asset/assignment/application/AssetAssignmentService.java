@@ -16,6 +16,7 @@ import com.asseterp.asset.department.application.DepartmentService;
 import com.asseterp.asset.department.domain.Department;
 import com.asseterp.asset.employee.application.CustodianEligibilityValidator;
 import com.asseterp.asset.software.application.SoftwareComplianceService;
+import com.asseterp.asset.transfer.application.AssetTransferService;
 import com.asseterp.asset.user.application.UserAccountSyncService;
 import com.asseterp.asset.user.domain.UserAccount;
 import com.asseterp.common.error.ForbiddenOperationException;
@@ -53,6 +54,7 @@ public class AssetAssignmentService {
     private final AuditPublisher auditPublisher;
     private SoftwareComplianceService complianceService;
     private AssignmentPolicyService policyService;
+    private AssetTransferService transferService;
 
     @Autowired(required = false)
     public void setComplianceService(SoftwareComplianceService complianceService) {
@@ -62,6 +64,11 @@ public class AssetAssignmentService {
     @Autowired(required = false)
     public void setPolicyService(AssignmentPolicyService policyService) {
         this.policyService = policyService;
+    }
+
+    @Autowired(required = false)
+    public void setTransferService(AssetTransferService transferService) {
+        this.transferService = transferService;
     }
 
     public AssetAssignmentService(
@@ -157,6 +164,20 @@ public class AssetAssignmentService {
             throw new ResourceConflictException(
                     "ASSIGNMENT_NOT_PENDING",
                     "Only PENDING_CONFIRMATION assignments can be confirmed.");
+        }
+
+        // Transfer-linked destination assignments must finalize through AssetTransferService
+        // so the previous ACTIVE assignment is ended atomically before activating custody.
+        if (assignment.getTransferRequestId() != null) {
+            if (transferService == null) {
+                throw new ResourceConflictException(
+                        "TRANSFER_CONFIRMATION_REQUIRED",
+                        "Confirm this custody handover through the incoming transfer receipt workflow.");
+            }
+            transferService.confirmReceipt(assignment.getTransferRequestId(), authentication);
+            AssetAssignment refreshed = assignmentRepository.findWithDetailsById(assignmentId)
+                    .orElse(assignment);
+            return AssetAssignmentResponse.from(refreshed);
         }
 
         Asset asset = assignment.getAsset();
