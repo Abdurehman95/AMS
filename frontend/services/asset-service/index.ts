@@ -67,7 +67,11 @@ import type {
   TransferDecisionPayload,
   TransferStatus,
 } from "@/entities/transfer/model/transfer.types";
-import { apiClient, downloadGatewayDocument } from "@/services/api-client";
+import {
+  apiClient,
+  downloadGatewayDocument,
+  fetchGatewayDocumentBlob,
+} from "@/services/api-client";
 import type {
   ApiResponse,
   PageResponse,
@@ -207,6 +211,12 @@ export const assetServiceClient = {
     await downloadGatewayDocument(
       `/api/v1/assets/${assetId}/documents/${documentId}`,
       fileName,
+    );
+  },
+
+  async getAssetDocumentBlob(assetId: number, documentId: number) {
+    return fetchGatewayDocumentBlob(
+      `/api/v1/assets/${assetId}/documents/${documentId}`,
     );
   },
 

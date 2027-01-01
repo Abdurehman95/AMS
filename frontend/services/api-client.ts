@@ -209,16 +209,24 @@ export function createServerApiClient(accessToken: string): AxiosInstance {
 }
 
 /**
+ * Fetches a binary file through the authenticated same-origin BFF gateway proxy.
+ */
+export async function fetchGatewayDocumentBlob(apiPath: string): Promise<Blob> {
+  const response = await apiClient.get<Blob>(apiPath, {
+    responseType: "blob",
+  });
+  return response.data;
+}
+
+/**
  * Downloads a binary file through the authenticated same-origin BFF gateway proxy.
  */
 export async function downloadGatewayDocument(
   apiPath: string,
   fallbackFileName: string,
 ): Promise<void> {
-  const response = await apiClient.get<Blob>(apiPath, {
-    responseType: "blob",
-  });
-  const blobUrl = URL.createObjectURL(response.data);
+  const blob = await fetchGatewayDocumentBlob(apiPath);
+  const blobUrl = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
   anchor.href = blobUrl;
   anchor.download = fallbackFileName;
