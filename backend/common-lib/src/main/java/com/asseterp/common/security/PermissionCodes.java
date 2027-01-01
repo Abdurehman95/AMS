@@ -76,9 +76,6 @@ public final class PermissionCodes {
     public static final String KIT_READ = "KIT_READ";
     public static final String KIT_MANAGE = "KIT_MANAGE";
     public static final String KIT_ISSUE = "KIT_ISSUE";
-    public static final String OFFBOARDING_READ = "OFFBOARDING_READ";
-    public static final String OFFBOARDING_MANAGE = "OFFBOARDING_MANAGE";
-    public static final String OFFBOARDING_EXCEPTION_APPROVE = "OFFBOARDING_EXCEPTION_APPROVE";
     public static final String ACTIVITY_READ = "ACTIVITY_READ";
 
     private PermissionCodes() {

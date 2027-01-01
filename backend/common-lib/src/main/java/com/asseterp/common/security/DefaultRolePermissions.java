@@ -65,7 +65,6 @@ public final class DefaultRolePermissions {
                     PermissionCodes.INVENTORY_THRESHOLD_MANAGE,
                     PermissionCodes.INVENTORY_ALERT_READ,
                     PermissionCodes.KIT_READ,
-                    PermissionCodes.OFFBOARDING_READ,
                     PermissionCodes.ACTIVITY_READ
             ),
             CommonRoles.STORE_OFFICER, Set.of(
@@ -121,8 +120,6 @@ public final class DefaultRolePermissions {
                     PermissionCodes.KIT_READ,
                     PermissionCodes.KIT_MANAGE,
                     PermissionCodes.KIT_ISSUE,
-                    PermissionCodes.OFFBOARDING_READ,
-                    PermissionCodes.OFFBOARDING_MANAGE,
                     PermissionCodes.ACTIVITY_READ
             ),
             CommonRoles.DEPARTMENT_CUSTODIAN, Set.of(
@@ -137,7 +134,6 @@ public final class DefaultRolePermissions {
                     PermissionCodes.SOFTWARE_READ,
                     PermissionCodes.LOCATION_READ,
                     PermissionCodes.KIT_READ,
-                    PermissionCodes.OFFBOARDING_READ,
                     PermissionCodes.ACTIVITY_READ
             ),
             CommonRoles.WORKSHOP_TECHNICIAN, Set.of(
@@ -177,8 +173,6 @@ public final class DefaultRolePermissions {
                     PermissionCodes.INVENTORY_READ,
                     PermissionCodes.INVENTORY_ALERT_READ,
                     PermissionCodes.KIT_READ,
-                    PermissionCodes.OFFBOARDING_READ,
-                    PermissionCodes.OFFBOARDING_EXCEPTION_APPROVE,
                     PermissionCodes.ACTIVITY_READ
             ),
             CommonRoles.AUDITOR, Set.of(
@@ -201,7 +195,6 @@ public final class DefaultRolePermissions {
                     PermissionCodes.INVENTORY_READ,
                     PermissionCodes.INVENTORY_ALERT_READ,
                     PermissionCodes.KIT_READ,
-                    PermissionCodes.OFFBOARDING_READ,
                     PermissionCodes.ACTIVITY_READ
             )
     );
