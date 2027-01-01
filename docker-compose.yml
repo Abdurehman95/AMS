@@ -105,6 +105,7 @@ services:
       EUREKA_URL: http://discovery-server:8761/eureka/
       PROMETHEUS_SCRAPE_TOKEN: ${PROMETHEUS_SCRAPE_TOKEN:-}
       REPORTING_SERVICE_URL: http://reporting-service:8083
+      MAINTENANCE_SERVICE_URL: http://maintenance-service:8082
       INTERNAL_AUDIT_TOKEN: ${INTERNAL_AUDIT_TOKEN:-}
       ASSET_DOCUMENT_STORAGE_ROOT: /var/lib/asset-erp/documents
     ports:
