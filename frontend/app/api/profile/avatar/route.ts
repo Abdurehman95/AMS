@@ -168,12 +168,15 @@ export async function GET(request: NextRequest) {
       ? rawContentType
       : "application/octet-stream";
 
+    const hasVersion = Boolean(request.nextUrl.searchParams.get("v"));
     const response = new NextResponse(bytes, {
       status: 200,
       headers: {
         "Content-Type": safeContentType,
         "X-Content-Type-Options": "nosniff",
-        "Cache-Control": "private, no-store, max-age=0",
+        "Cache-Control": hasVersion
+          ? "private, max-age=300"
+          : "private, max-age=60",
       },
     });
     if (latestJwt) {

@@ -2,13 +2,14 @@
 
 import { useEffect, useRef } from "react";
 
-const KEEP_ALIVE_INTERVAL_MS = 15_000;
+const KEEP_ALIVE_INTERVAL_MS = 30_000;
 const ACTIVITY_WINDOW_MS = 60_000;
 
 /**
- * Refreshes the encrypted BFF session every 15 seconds while the user is
- * actively using the dashboard. Pauses when the tab is hidden or idle so
- * abandoned sessions still expire per Keycloak policy.
+ * Refreshes the encrypted BFF session every 30 seconds while the user is
+ * actively using the dashboard (still well within the 60s expiry-refresh window).
+ * Pauses when the tab is hidden or idle so abandoned sessions still expire per
+ * Keycloak policy.
  */
 export function SessionKeepAlive() {
   const lastActivityRef = useRef<number>(0);

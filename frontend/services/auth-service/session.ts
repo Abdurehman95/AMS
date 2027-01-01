@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { redirect } from "next/navigation";
 import { encode, getToken, type JWT } from "next-auth/jwt";
 import { connection, type NextRequest, type NextResponse } from "next/server";
@@ -16,7 +17,7 @@ import {
 } from "@/services/auth-service/token-refresh";
 import type { ApplicationRole } from "@/shared/constants/roles";
 
-export async function getServerSession(): Promise<AppSession | null> {
+export const getServerSession = cache(async (): Promise<AppSession | null> => {
   await connection();
   const session = await auth();
   if (!session || !session.user?.id || session.error === "RefreshAccessTokenError") {
@@ -36,7 +37,7 @@ export async function getServerSession(): Promise<AppSession | null> {
     expires: session.expires,
     error: session.error,
   };
-}
+});
 
 /**
  * Enforces an authenticated session inside Server Components / Layouts.

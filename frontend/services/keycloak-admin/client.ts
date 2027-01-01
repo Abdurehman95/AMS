@@ -76,6 +76,18 @@ function resolveAdminCredentials(): { username: string; password: string } {
   return { username, password };
 }
 
+let cachedAdminToken: {
+  token: string;
+  keycloakUrl: string;
+  realm: string;
+  expiresAtMs: number;
+} | null = null;
+let inflightAdminTokenPromise: Promise<{
+  token: string;
+  keycloakUrl: string;
+  realm: string;
+}> | null = null;
+
 async function fetchAdminToken(): Promise<{
   token: string;
   keycloakUrl: string;
@@ -83,56 +95,89 @@ async function fetchAdminToken(): Promise<{
 }> {
   assertServerOnly();
   const env = getServerAuthEnv();
-  const creds = resolveAdminCredentials();
+  const now = Date.now();
+  if (
+    cachedAdminToken &&
+    cachedAdminToken.keycloakUrl === env.keycloakUrl &&
+    cachedAdminToken.realm === env.keycloakRealm &&
+    now < cachedAdminToken.expiresAtMs
+  ) {
+    return {
+      token: cachedAdminToken.token,
+      keycloakUrl: cachedAdminToken.keycloakUrl,
+      realm: cachedAdminToken.realm,
+    };
+  }
+  if (inflightAdminTokenPromise) {
+    return inflightAdminTokenPromise;
+  }
 
-  const body = new URLSearchParams({
-    client_id: "admin-cli",
-    grant_type: "password",
-    username: creds.username,
-    password: creds.password,
+  inflightAdminTokenPromise = (async () => {
+    const creds = resolveAdminCredentials();
+    const body = new URLSearchParams({
+      client_id: "admin-cli",
+      grant_type: "password",
+      username: creds.username,
+      password: creds.password,
+    });
+
+    let res: Response;
+    try {
+      res = await fetch(
+        `${env.keycloakUrl}/realms/master/protocol/openid-connect/token`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          body: body.toString(),
+          cache: "no-store",
+        },
+      );
+    } catch {
+      throw new KeycloakAdminError(
+        503,
+        "KEYCLOAK_UNREACHABLE",
+        "Unable to reach Keycloak Admin token endpoint.",
+      );
+    }
+
+    if (!res.ok) {
+      throw new KeycloakAdminError(
+        502,
+        "KEYCLOAK_ADMIN_AUTH_FAILED",
+        `Keycloak admin authentication failed with HTTP ${res.status}. Check KEYCLOAK_ADMIN / KEYCLOAK_ADMIN_PASSWORD.`,
+      );
+    }
+
+    const json = (await res.json()) as {
+      access_token?: string;
+      expires_in?: number;
+    };
+    if (!json.access_token) {
+      throw new KeycloakAdminError(
+        502,
+        "KEYCLOAK_ADMIN_AUTH_FAILED",
+        "Keycloak admin token response did not contain an access token.",
+      );
+    }
+
+    const ttlMs = Math.max(5_000, ((json.expires_in ?? 60) - 20) * 1000);
+    cachedAdminToken = {
+      token: json.access_token,
+      keycloakUrl: env.keycloakUrl,
+      realm: env.keycloakRealm,
+      expiresAtMs: Date.now() + ttlMs,
+    };
+
+    return {
+      token: json.access_token,
+      keycloakUrl: env.keycloakUrl,
+      realm: env.keycloakRealm,
+    };
+  })().finally(() => {
+    inflightAdminTokenPromise = null;
   });
 
-  let res: Response;
-  try {
-    res = await fetch(
-      `${env.keycloakUrl}/realms/master/protocol/openid-connect/token`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: body.toString(),
-        cache: "no-store",
-      },
-    );
-  } catch {
-    throw new KeycloakAdminError(
-      503,
-      "KEYCLOAK_UNREACHABLE",
-      "Unable to reach Keycloak Admin token endpoint.",
-    );
-  }
-
-  if (!res.ok) {
-    throw new KeycloakAdminError(
-      502,
-      "KEYCLOAK_ADMIN_AUTH_FAILED",
-      `Keycloak admin authentication failed with HTTP ${res.status}. Check KEYCLOAK_ADMIN / KEYCLOAK_ADMIN_PASSWORD.`,
-    );
-  }
-
-  const json = (await res.json()) as { access_token?: string };
-  if (!json.access_token) {
-    throw new KeycloakAdminError(
-      502,
-      "KEYCLOAK_ADMIN_AUTH_FAILED",
-      "Keycloak admin token response did not contain an access token.",
-    );
-  }
-
-  return {
-    token: json.access_token,
-    keycloakUrl: env.keycloakUrl,
-    realm: env.keycloakRealm,
-  };
+  return inflightAdminTokenPromise;
 }
 
 async function kcJson<T>(
@@ -240,11 +285,24 @@ export async function listKeycloakActorUsers(
     (u) => !u.username.startsWith("service-account-"),
   );
 
-  return Promise.all(
-    actorUsers.map((rawUser) =>
-      loadSingleUser(keycloakUrl, realm, token, rawUser),
-    ),
+  // Bound concurrent role-mapping lookups so large user lists do not stampede Keycloak.
+  const results: KeycloakActorUser[] = new Array(actorUsers.length);
+  const concurrency = Math.min(8, Math.max(1, actorUsers.length));
+  let cursor = 0;
+  await Promise.all(
+    Array.from({ length: concurrency }, async () => {
+      while (cursor < actorUsers.length) {
+        const index = cursor++;
+        results[index] = await loadSingleUser(
+          keycloakUrl,
+          realm,
+          token,
+          actorUsers[index],
+        );
+      }
+    }),
   );
+  return results;
 }
 
 export async function updateKeycloakUserRoles(

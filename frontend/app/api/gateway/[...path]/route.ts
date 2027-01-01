@@ -136,8 +136,7 @@ async function toProxyResponse(upstream: Response): Promise<NextResponse> {
   responseHeaders.set("X-Content-Type-Options", "nosniff");
   responseHeaders.set("Cache-Control", "private, no-store, max-age=0");
 
-  const body =
-    upstream.status === 204 ? null : await upstream.arrayBuffer();
+  const body = upstream.status === 204 ? null : upstream.body;
 
   return new NextResponse(body, {
     status: upstream.status,

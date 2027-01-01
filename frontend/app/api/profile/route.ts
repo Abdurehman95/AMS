@@ -358,16 +358,17 @@ async function buildProfileWithUpstreamStatus(
   const env = getServerAuthEnv();
   const callerSub = token.sub ?? "";
 
-  const [userInfo, kcAccountResult, selfBackend, fallbackEmployee, backendAccess] =
+  const [userInfo, kcAccountResult, selfBackend, backendAccess] =
     await Promise.all([
       fetchKeycloakUserInfo(env.keycloakIssuerUrl, token.accessToken),
       fetchKeycloakAccount(env.keycloakUrl, env.keycloakRealm, token.accessToken),
       fetchSelfBackendProfile(env.apiBaseUrl, token.accessToken),
-      fetchLinkedEmployee(env.apiBaseUrl, callerSub, token.accessToken),
       fetchMyBackendAccess(env.apiBaseUrl, token.accessToken),
     ]);
 
-  const employee = selfBackend?.employee ?? fallbackEmployee;
+  const employee =
+    selfBackend?.employee ??
+    (await fetchLinkedEmployee(env.apiBaseUrl, callerSub, token.accessToken));
   const roles = (
     Array.isArray(token.roles) ? token.roles : []
   ) as ApplicationRole[];
