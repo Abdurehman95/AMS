@@ -7,9 +7,11 @@ import {
   ArrowRight,
   CheckCircle2,
   FileCheck2,
+  ImagePlus,
   Plus,
   PlusCircle,
   Trash2,
+  X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -89,6 +91,17 @@ interface DeviceDraft {
   otherSpecs: string;
   description: string;
   notes: string;
+  imageFile: File | null;
+  imagePreviewUrl: string | null;
+}
+
+const ALLOWED_IMAGE_TYPES = new Set(["image/png", "image/jpeg"]);
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+
+function revokePreviewUrl(url: string | null) {
+  if (url && typeof URL !== "undefined" && typeof URL.revokeObjectURL === "function") {
+    URL.revokeObjectURL(url);
+  }
 }
 
 const CONDITIONS: readonly AssetCondition[] = [
@@ -263,6 +276,8 @@ export function RegistrationWorkspace() {
       otherSpecs: "",
       description: item.description ?? "",
       notes: "",
+      imageFile: null,
+      imagePreviewUrl: null,
     };
   };
 
@@ -274,7 +289,10 @@ export function RegistrationWorkspace() {
       setHardwareModelId("");
       setCategoryId(activeCategories[0] ? String(activeCategories[0].id) : "");
     }
-    setDeviceDrafts([createDeviceDraft(item, registered === 0)]);
+    setDeviceDrafts((prev) => {
+      prev.forEach((d) => revokePreviewUrl(d.imagePreviewUrl));
+      return [createDeviceDraft(item, registered === 0)];
+    });
     requestAnimationFrame(() => {
       registrationFormRef.current?.scrollIntoView?.({
         behavior: "smooth",
@@ -326,8 +344,45 @@ export function RegistrationWorkspace() {
   };
 
   const handleRemoveDeviceEntry = (key: string) => {
+    setDeviceDrafts((prev) => {
+      if (prev.length <= 1) return prev;
+      const target = prev.find((d) => d.key === key);
+      if (target) revokePreviewUrl(target.imagePreviewUrl);
+      return prev.filter((d) => d.key !== key);
+    });
+  };
+
+  const handleSelectDeviceImage = (key: string, file: File | null) => {
+    if (!file) return;
+    if (!ALLOWED_IMAGE_TYPES.has(file.type.toLowerCase())) {
+      setErrorMsg("Asset image must be a PNG or JPEG file.");
+      return;
+    }
+    if (file.size > MAX_IMAGE_BYTES) {
+      setErrorMsg("Asset image must be 10 MB or smaller.");
+      return;
+    }
+    setErrorMsg(null);
+    const previewUrl =
+      typeof URL !== "undefined" && typeof URL.createObjectURL === "function"
+        ? URL.createObjectURL(file)
+        : null;
     setDeviceDrafts((prev) =>
-      prev.length > 1 ? prev.filter((d) => d.key !== key) : prev,
+      prev.map((d) => {
+        if (d.key !== key) return d;
+        revokePreviewUrl(d.imagePreviewUrl);
+        return { ...d, imageFile: file, imagePreviewUrl: previewUrl };
+      }),
+    );
+  };
+
+  const handleClearDeviceImage = (key: string) => {
+    setDeviceDrafts((prev) =>
+      prev.map((d) => {
+        if (d.key !== key) return d;
+        revokePreviewUrl(d.imagePreviewUrl);
+        return { ...d, imageFile: null, imagePreviewUrl: null };
+      }),
     );
   };
 
@@ -397,6 +452,9 @@ export function RegistrationWorkspace() {
         otherSpecs: composeOtherSpecs(specProfile, d.extraFields, d.otherSpecs),
       }));
 
+      const pendingImages = deviceDrafts.map((d) => d.imageFile);
+      const pendingPreviews = deviceDrafts.map((d) => d.imagePreviewUrl);
+
       const res = await assetServiceClient.registerAssetBatch({
         receivedItemId: selectedItem.id,
         hardwareModelId: Number(hardwareModelId),
@@ -406,11 +464,39 @@ export function RegistrationWorkspace() {
 
       const registeredList = res.data;
       const tags = registeredList.map((a) => a.assetTag).join(", ");
+      const uploadTasks: Promise<unknown>[] = [];
+      const failedUploadTags: string[] = [];
+
+      registeredList.forEach((asset, idx) => {
+        const img = pendingImages[idx];
+        if (img) {
+          uploadTasks.push(
+            assetServiceClient
+              .uploadAssetDocument(asset.id, "ASSET_IMAGE", img)
+              .catch(() => {
+                failedUploadTags.push(asset.assetTag);
+              }),
+          );
+        }
+      });
+      if (uploadTasks.length > 0) {
+        await Promise.allSettled(uploadTasks);
+      }
+      pendingPreviews.forEach((url) => revokePreviewUrl(url));
+
       const prevRegistered = getRegisteredCount(selectedItem);
       const nextRegistered = prevRegistered + registeredList.length;
       const remainingAfter = Math.max(0, selectedItem.quantity - nextRegistered);
 
       setCreatedAssets(registeredList);
+
+      if (failedUploadTags.length > 0) {
+        notify({
+          tone: "warning",
+          title: "Asset registered, image upload failed",
+          description: `Could not upload image for ${failedUploadTags.join(", ")}. You can upload it from the asset detail page.`,
+        });
+      }
 
       if (remainingAfter > 0) {
         const updatedItem: ReceivedItem = {
@@ -421,20 +507,24 @@ export function RegistrationWorkspace() {
         };
         setSelectedItem(updatedItem);
         setDeviceDrafts([createDeviceDraft(updatedItem, false)]);
-        notify({
-          tone: "success",
-          title: `${registeredList.length} device(s) registered (${nextRegistered}/${selectedItem.quantity})`,
-          description: `Generated tag(s): ${tags}. ${remainingAfter} unit(s) remaining on "${selectedItem.itemName}".`,
-        });
+        if (failedUploadTags.length === 0) {
+          notify({
+            tone: "success",
+            title: `${registeredList.length} device(s) registered (${nextRegistered}/${selectedItem.quantity})`,
+            description: `Generated tag(s): ${tags}. ${remainingAfter} unit(s) remaining on "${selectedItem.itemName}".`,
+          });
+        }
       } else {
         setSelectedItem(null);
         setHardwareModelId("");
         setDeviceDrafts([]);
-        notify({
-          tone: "success",
-          title: "All verified units registered",
-          description: `Generated tag(s): ${tags}. All ${selectedItem.quantity} unit(s) from "${selectedItem.itemName}" are now in the Asset Register.`,
-        });
+        if (failedUploadTags.length === 0) {
+          notify({
+            tone: "success",
+            title: "All verified units registered",
+            description: `Generated tag(s): ${tags}. All ${selectedItem.quantity} unit(s) from "${selectedItem.itemName}" are now in the Asset Register.`,
+          });
+        }
       }
       await queryClient.invalidateQueries({
         queryKey: ["dashboard", "received-items"],
@@ -1278,6 +1368,70 @@ export function RegistrationWorkspace() {
                             />
                           </FormField>
                         </div>
+                        <FormField
+                          htmlFor={`${draft.key}-image`}
+                          label="Asset Image (Optional — PNG or JPEG, max 10 MB)"
+                        >
+                          <div className="flex flex-wrap items-center gap-3 rounded-lg border border-dashed border-input bg-muted/20 p-3">
+                            {draft.imagePreviewUrl ? (
+                              <img
+                                src={draft.imagePreviewUrl}
+                                alt={`Preview for ${draft.name || `Device ${index + 1}`}`}
+                                className="h-20 w-24 rounded-md border bg-white object-cover"
+                              />
+                            ) : null}
+                            <div className="flex flex-wrap items-center gap-2">
+                              <label
+                                htmlFor={`${draft.key}-image`}
+                                className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border bg-background px-3 py-1.5 text-xs font-medium hover:bg-accent"
+                              >
+                                <ImagePlus className="size-3.5" aria-hidden="true" />
+                                <span>
+                                  {draft.imageFile ? "Change Image" : "Add Image"}
+                                </span>
+                              </label>
+                              <input
+                                id={`${draft.key}-image`}
+                                type="file"
+                                accept="image/png,image/jpeg"
+                                className="sr-only"
+                                onChange={(e) => {
+                                  const file = e.target.files?.[0] ?? null;
+                                  handleSelectDeviceImage(draft.key, file);
+                                  e.target.value = "";
+                                }}
+                              />
+                              {draft.imageFile ? (
+                                <>
+                                  <span className="max-w-48 truncate text-xs text-muted-foreground">
+                                    {draft.imageFile.name} (
+                                    {Math.max(
+                                      1,
+                                      Math.round(draft.imageFile.size / 1024),
+                                    )}{" "}
+                                    KB)
+                                  </span>
+                                  <Button
+                                    type="button"
+                                    size="xs"
+                                    variant="ghost"
+                                    onClick={() =>
+                                      handleClearDeviceImage(draft.key)
+                                    }
+                                  >
+                                    <X className="size-3.5" aria-hidden="true" />
+                                    <span>Remove</span>
+                                  </Button>
+                                </>
+                              ) : (
+                                <span className="text-xs text-muted-foreground">
+                                  Shown alongside the description on the Asset
+                                  Detail page.
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </FormField>
                       </div>
                     </div>
                   ))}
@@ -1295,6 +1449,9 @@ export function RegistrationWorkspace() {
                     type="button"
                     variant="outline"
                     onClick={() => {
+                      deviceDrafts.forEach((d) =>
+                        revokePreviewUrl(d.imagePreviewUrl),
+                      );
                       setSelectedItem(null);
                       setDeviceDrafts([]);
                     }}
