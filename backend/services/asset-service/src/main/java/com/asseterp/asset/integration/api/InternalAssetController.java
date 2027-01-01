@@ -282,7 +282,8 @@ public class InternalAssetController {
         if (target == AssetStatus.UNDER_MAINTENANCE) {
             return previous == AssetStatus.REGISTERED
                     || previous == AssetStatus.AVAILABLE
-                    || previous == AssetStatus.ASSIGNED;
+                    || previous == AssetStatus.ASSIGNED
+                    || previous == AssetStatus.UNDER_MAINTENANCE;
         }
         if (previous == AssetStatus.UNDER_MAINTENANCE) {
             return target == AssetStatus.AVAILABLE || target == AssetStatus.ASSIGNED;
