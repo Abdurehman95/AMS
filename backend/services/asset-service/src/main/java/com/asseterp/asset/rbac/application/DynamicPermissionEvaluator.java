@@ -10,11 +10,13 @@ import com.asseterp.asset.rbac.persistence.UserRoleAssignmentRepository;
 import com.asseterp.common.security.CommonRoles;
 import com.asseterp.common.security.DefaultRolePermissions;
 import com.asseterp.common.security.SecuritySubjectUtils;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.stereotype.Service;
@@ -27,14 +29,22 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class DynamicPermissionEvaluator {
 
+    private static final long CACHE_TTL_SECONDS = 3L;
+    private static final int MAX_CACHE_ENTRIES = 512;
+
     private final RoleRepository roleRepository;
     private final UserRoleAssignmentRepository userRoleAssignmentRepository;
+    private final ConcurrentHashMap<List<String>, CachedRoleAccess> roleAccessCache = new ConcurrentHashMap<>();
 
     public DynamicPermissionEvaluator(
             RoleRepository roleRepository,
             UserRoleAssignmentRepository userRoleAssignmentRepository) {
         this.roleRepository = roleRepository;
         this.userRoleAssignmentRepository = userRoleAssignmentRepository;
+    }
+
+    public void invalidateCache() {
+        roleAccessCache.clear();
     }
 
     @Transactional(readOnly = true)
@@ -44,6 +54,10 @@ public class DynamicPermissionEvaluator {
         }
         if (SecuritySubjectUtils.hasRole(authentication, CommonRoles.INTERNAL_SERVICE)) {
             return true;
+        }
+        Set<String> preResolved = extractPreResolvedPermissions(authentication);
+        if (!preResolved.isEmpty() || hasPreResolvedActorAuthorities(authentication)) {
+            return preResolved.contains(permissionCode);
         }
         EffectiveAccessResponse access = resolveAccess(authentication);
         return access.permissions().contains(permissionCode);
@@ -56,6 +70,15 @@ public class DynamicPermissionEvaluator {
         }
         if (SecuritySubjectUtils.hasRole(authentication, CommonRoles.INTERNAL_SERVICE)) {
             return true;
+        }
+        Set<String> preResolved = extractPreResolvedPermissions(authentication);
+        if (!preResolved.isEmpty() || hasPreResolvedActorAuthorities(authentication)) {
+            for (String code : permissionCodes) {
+                if (preResolved.contains(code)) {
+                    return true;
+                }
+            }
+            return false;
         }
         EffectiveAccessResponse access = resolveAccess(authentication);
         for (String code : permissionCodes) {
@@ -70,15 +93,7 @@ public class DynamicPermissionEvaluator {
     public EffectiveAccessResponse resolveAccess(Authentication authentication) {
         String subject = authentication != null ? authentication.getName() : null;
         List<String> tokenRoles = SecuritySubjectUtils.extractRoleNames(authentication);
-        Set<String> directPermAuthorities = new LinkedHashSet<>();
-        if (authentication != null) {
-            for (GrantedAuthority ga : authentication.getAuthorities()) {
-                String auth = ga.getAuthority();
-                if (auth != null && auth.startsWith("PERM_")) {
-                    directPermAuthorities.add(auth.substring("PERM_".length()));
-                }
-            }
-        }
+        Set<String> directPermAuthorities = extractPreResolvedPermissions(authentication);
 
         EffectiveAccessResponse byRoles = resolveForRoleNamesAndSubject(tokenRoles, subject);
         if (!directPermAuthorities.isEmpty()) {
@@ -113,30 +128,31 @@ public class DynamicPermissionEvaluator {
             }
         }
 
-        // Include explicit DB role assignments for the subject only if the user already holds
-        // at least one application role in Keycloak OR if token roles matched nothing yet.
-        // Wait: to guarantee revoked Keycloak roles are NOT re-granted silently, resolve
-        // strictly against the verified token roles when token roles are present.
+        // Deliberately do NOT auto-grant DB roles when JWT contains zero roles
+        // so users with no Keycloak roles remain rejected (defense in depth).
+        if (upperNames.isEmpty()) {
+            return new EffectiveAccessResponse(subjectId, List.of(), List.of(), List.of(), false);
+        }
+
+        List<String> cacheKey = upperNames.stream().sorted().toList();
+        Instant now = Instant.now();
+        CachedRoleAccess cached = roleAccessCache.get(cacheKey);
+        if (cached != null && now.isBefore(cached.expiresAt())) {
+            return new EffectiveAccessResponse(
+                    subjectId, cached.roleNames(), cached.actorCategories(),
+                    cached.permissions(), cached.custodianOnly());
+        }
+
         Set<String> resolvedRoleNames = new LinkedHashSet<>();
         Set<ActorCategory> resolvedActors = new LinkedHashSet<>();
         Set<String> resolvedPermissions = new LinkedHashSet<>();
 
-        if (!upperNames.isEmpty()) {
-            List<Role> matchedRoles = roleRepository.findActiveWithPermissionsByUpperNames(upperNames);
-            for (Role role : matchedRoles) {
-                resolvedRoleNames.add(role.getName());
-                resolvedActors.add(role.getActorCategory());
-                for (Permission perm : role.getPermissions()) {
-                    resolvedPermissions.add(perm.getCode());
-                }
-            }
-        } else if (subjectId != null && !subjectId.isBlank()) {
-            List<UserRoleAssignment> assignments =
-                    userRoleAssignmentRepository.findByKeycloakUserIdOrderByAssignedAtDesc(subjectId);
-            // Deliberately do NOT auto-grant DB roles when JWT contains zero roles
-            // so users with no Keycloak roles remain rejected (defense in depth).
-            if (assignments.isEmpty()) {
-                return new EffectiveAccessResponse(subjectId, List.of(), List.of(), List.of(), false);
+        List<Role> matchedRoles = roleRepository.findActiveWithPermissionsByUpperNames(upperNames);
+        for (Role role : matchedRoles) {
+            resolvedRoleNames.add(role.getName());
+            resolvedActors.add(role.getActorCategory());
+            for (Permission perm : role.getPermissions()) {
+                resolvedPermissions.add(perm.getCode());
             }
         }
 
@@ -145,12 +161,23 @@ public class DynamicPermissionEvaluator {
                 || resolvedPermissions.stream().anyMatch(DefaultRolePermissions.BROAD_READ_PERMISSIONS::contains);
         boolean custodianOnly = hasCustodianActor && !hasBroadPrivilege;
 
-        return new EffectiveAccessResponse(
-                subjectId,
+        CachedRoleAccess entry = new CachedRoleAccess(
                 List.copyOf(resolvedRoleNames),
                 List.copyOf(resolvedActors),
                 List.copyOf(resolvedPermissions),
-                custodianOnly);
+                custodianOnly,
+                now.plusSeconds(CACHE_TTL_SECONDS));
+        if (roleAccessCache.size() >= MAX_CACHE_ENTRIES) {
+            roleAccessCache.entrySet().removeIf(e -> now.isAfter(e.getValue().expiresAt()));
+            if (roleAccessCache.size() >= MAX_CACHE_ENTRIES) {
+                roleAccessCache.clear();
+            }
+        }
+        roleAccessCache.put(cacheKey, entry);
+
+        return new EffectiveAccessResponse(
+                subjectId, entry.roleNames(), entry.actorCategories(),
+                entry.permissions(), entry.custodianOnly());
     }
 
     @Transactional(readOnly = true)
@@ -161,7 +188,59 @@ public class DynamicPermissionEvaluator {
         if (SecuritySubjectUtils.hasRole(authentication, CommonRoles.INTERNAL_SERVICE)) {
             return false;
         }
+        if (hasPreResolvedActorAuthorities(authentication)) {
+            Set<String> actors = new LinkedHashSet<>();
+            Set<String> perms = new LinkedHashSet<>();
+            for (GrantedAuthority ga : authentication.getAuthorities()) {
+                String value = ga.getAuthority();
+                if (value == null) continue;
+                if (value.startsWith("ACTOR_")) {
+                    actors.add(value.substring("ACTOR_".length()));
+                } else if (value.startsWith("PERM_")) {
+                    perms.add(value.substring("PERM_".length()));
+                }
+            }
+            boolean hasCustodianActor = actors.contains(ActorCategory.DEPARTMENT_CUSTODIAN.name());
+            boolean hasBroadPrivilege = actors.stream().anyMatch(a -> !ActorCategory.DEPARTMENT_CUSTODIAN.name().equals(a))
+                    || perms.stream().anyMatch(DefaultRolePermissions.BROAD_READ_PERMISSIONS::contains);
+            return hasCustodianActor && !hasBroadPrivilege;
+        }
         return resolveAccess(authentication).custodianOnly();
+    }
+
+    private static Set<String> extractPreResolvedPermissions(Authentication authentication) {
+        Set<String> direct = new LinkedHashSet<>();
+        if (authentication == null) {
+            return direct;
+        }
+        for (GrantedAuthority ga : authentication.getAuthorities()) {
+            String value = ga.getAuthority();
+            if (value != null && value.startsWith("PERM_")) {
+                direct.add(value.substring("PERM_".length()));
+            }
+        }
+        return direct;
+    }
+
+    private static boolean hasPreResolvedActorAuthorities(Authentication authentication) {
+        if (authentication == null) {
+            return false;
+        }
+        for (GrantedAuthority ga : authentication.getAuthorities()) {
+            String value = ga.getAuthority();
+            if (value != null && value.startsWith("ACTOR_")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private record CachedRoleAccess(
+            List<String> roleNames,
+            List<ActorCategory> actorCategories,
+            List<String> permissions,
+            boolean custodianOnly,
+            Instant expiresAt) {
     }
 }
 

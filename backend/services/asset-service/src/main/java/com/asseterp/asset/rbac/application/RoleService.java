@@ -65,6 +65,12 @@ public class RoleService {
     private final PermissionRepository permissionRepository;
     private final UserRoleAssignmentRepository assignmentRepository;
     private final AuditPublisher auditPublisher;
+    private DynamicPermissionEvaluator dynamicPermissionEvaluator;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setDynamicPermissionEvaluator(DynamicPermissionEvaluator dynamicPermissionEvaluator) {
+        this.dynamicPermissionEvaluator = dynamicPermissionEvaluator;
+    }
 
     public RoleService(
             RoleRepository roleRepository,
@@ -196,6 +202,9 @@ public class RoleService {
                     "roleName", created.getName(),
                     "actorCategory", created.getActorCategory().name(),
                     "permissionCount", created.getPermissions().size()));
+            if (dynamicPermissionEvaluator != null) {
+                dynamicPermissionEvaluator.invalidateCache();
+            }
             return RoleResponse.from(created, 0L);
         } catch (DataIntegrityViolationException ex) {
             throw new ResourceConflictException(
@@ -229,6 +238,9 @@ public class RoleService {
                 "roleName", saved.getName(),
                 "actorCategory", saved.getActorCategory().name(),
                 "permissionCount", saved.getPermissions().size()));
+        if (dynamicPermissionEvaluator != null) {
+            dynamicPermissionEvaluator.invalidateCache();
+        }
 
         return RoleResponse.from(saved, assignedCount);
     }
@@ -255,6 +267,9 @@ public class RoleService {
         roleRepository.flush();
 
         auditPublisher.publish("ROLE", id, "DELETE_ROLE", Map.of("roleName", roleName));
+        if (dynamicPermissionEvaluator != null) {
+            dynamicPermissionEvaluator.invalidateCache();
+        }
     }
 
     private List<Permission> resolveAndValidatePermissions(
