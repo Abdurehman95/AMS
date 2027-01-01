@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -39,6 +39,7 @@ import { HardwareModelPicker } from "@/features/itam-ops/hardware-model-picker";
 import { assetServiceClient } from "@/services/asset-service";
 import { itamOpsServiceClient } from "@/services/itam-ops-service";
 import { maintenanceServiceClient } from "@/services/maintenance-service";
+import { AssetBarcodeLabel } from "@/shared/components/branding/asset-barcode-label";
 import {
   DataTable,
   type DataTableColumn,
@@ -78,6 +79,79 @@ const CONDITIONS: readonly AssetCondition[] = [
   "POOR",
   "DAMAGED",
 ];
+
+function AssetImagePreview({
+  assetId,
+  document,
+  assetName,
+}: {
+  assetId: number;
+  document: AssetDocument;
+  assetName: string;
+}) {
+  const [loaded, setLoaded] = useState<{ docId: number; url: string } | null>(
+    null,
+  );
+  const [failedDocId, setFailedDocId] = useState<number | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    let objectUrl: string | null = null;
+    assetServiceClient
+      .getAssetDocumentBlob(assetId, document.id)
+      .then((blob) => {
+        if (!active) return;
+        objectUrl = URL.createObjectURL(blob);
+        setLoaded({ docId: document.id, url: objectUrl });
+      })
+      .catch(() => {
+        if (!active) return;
+        setFailedDocId(document.id);
+      });
+
+    return () => {
+      active = false;
+      if (objectUrl) {
+        URL.revokeObjectURL(objectUrl);
+      }
+    };
+  }, [assetId, document.id]);
+
+  if (failedDocId === document.id) {
+    return null;
+  }
+
+  const imageUrl = loaded?.docId === document.id ? loaded.url : null;
+  const uploadedLabel = document.uploadedAt
+    ? new Date(document.uploadedAt).toLocaleDateString()
+    : null;
+
+  return (
+    <div className="flex h-full flex-col rounded-xl border bg-muted/15 p-3">
+      <p className="mb-2.5 text-xs font-semibold text-foreground">
+        Device Image (Registered Hardware)
+      </p>
+      <div className="flex min-h-52 flex-1 items-center justify-center overflow-hidden rounded-lg border bg-white">
+        {imageUrl ? (
+          <img
+            src={imageUrl}
+            alt={`${assetName} photo`}
+            className="h-full max-h-72 w-full object-cover"
+          />
+        ) : (
+          <div className="flex h-52 w-full items-center justify-center text-[11px] text-muted-foreground">
+            Loading image...
+          </div>
+        )}
+      </div>
+      <p className="mt-2 truncate text-center text-[11px] text-muted-foreground">
+        {uploadedLabel
+          ? `Registered Asset Photograph — Uploaded ${uploadedLabel}`
+          : document.fileName}
+      </p>
+    </div>
+  );
+}
 
 export function AssetDetailView({
   assetId,
@@ -204,7 +278,7 @@ export function AssetDetailView({
   const [savingCondition, setSavingCondition] = useState(false);
 
   // Document upload state
-  const [documentType, setDocumentType] = useState("INVOICE");
+  const [documentType, setDocumentType] = useState("ASSET_IMAGE");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [uploadingDoc, setUploadingDoc] = useState(false);
   const [downloadingDocId, setDownloadingDocId] = useState<number | null>(null);
@@ -234,6 +308,14 @@ export function AssetDetailView({
   }
 
   const asset = assetQuery.data;
+  const docs = documentsQuery.data ?? [];
+  const assetImageDoc =
+    docs.find((doc) => doc.documentType.toUpperCase() === "ASSET_IMAGE") ??
+    docs.find(
+      (doc) =>
+        doc.documentType.toUpperCase() !== "CHECKIN_PHOTO" &&
+        (doc.contentType === "image/png" || doc.contentType === "image/jpeg"),
+    );
 
   if (metaInitializedFor !== asset.id) {
     setMetaInitializedFor(asset.id);
@@ -516,75 +598,102 @@ export function AssetDetailView({
             </div>
           </div>
         </CardHeader>
-        <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-lg border p-3 text-xs">
-            <p className="text-muted-foreground">Department</p>
-            <p className="mt-1 font-medium">
-              {asset.currentDepartmentCode ?? "Unassigned"}
-            </p>
-          </div>
-          <div className="rounded-lg border p-3 text-xs">
-            <p className="text-muted-foreground">Current Custodian (`sub`)</p>
-            <p className="mt-1 break-all font-mono font-medium">
-              {asset.currentCustodianSubjectId ?? "None"}
-            </p>
-          </div>
-          <div className="rounded-lg border p-3 text-xs">
-            <p className="text-muted-foreground">Location</p>
-            <p className="mt-1 font-medium">{asset.location ?? "Not specified"}</p>
-          </div>
-          <div className="rounded-lg border p-3 text-xs">
-            <p className="text-muted-foreground">Acquisition</p>
-            <p className="mt-1 font-medium">
-              {asset.acquisitionDate ?? "—"}
-              {asset.acquisitionCost !== null
-                ? ` · ${asset.acquisitionCost.toLocaleString()} ${asset.currencyCode ?? ""}`
-                : ""}
-            </p>
-          </div>
-          <div className="rounded-lg border border-[#04264A]/20 bg-[#04264A]/5 p-3 text-xs sm:col-span-2">
-            <p className="font-semibold text-[#04264A]">
-              Hardware Model (Reusable Specification)
-            </p>
-            {asset.hardwareModelId ? (
-              <div className="mt-1 space-y-0.5">
-                <p className="font-semibold text-foreground">
-                  {asset.manufacturer ? `${asset.manufacturer} ` : ""}
-                  {asset.hardwareModelName} ({asset.hardwareModelCode})
-                </p>
-                <p className="text-muted-foreground">
-                  Linked catalog template #{asset.hardwareModelId} ·{" "}
-                  {asset.categoryName}
+        <CardContent className="space-y-4">
+          <div
+            className={
+              assetImageDoc
+                ? "grid gap-4 lg:grid-cols-[minmax(280px,360px)_1fr] lg:items-stretch"
+                : ""
+            }
+          >
+            {assetImageDoc ? (
+              <AssetImagePreview
+                assetId={asset.id}
+                document={assetImageDoc}
+                assetName={asset.name}
+              />
+            ) : null}
+
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="rounded-lg border p-3 text-xs">
+                <p className="text-muted-foreground">Department</p>
+                <p className="mt-1 font-medium">
+                  {asset.currentDepartmentCode ?? "Unassigned"}
                 </p>
               </div>
-            ) : (
-              <p className="mt-1 font-medium text-[#9A4802]">
-                Not linked to a hardware model yet. Link an active model below so
-                Onboarding Kits can count this device.
-              </p>
-            )}
+              <div className="rounded-lg border p-3 text-xs">
+                <p className="text-muted-foreground">
+                  Current Custodian (`sub`)
+                </p>
+                <p className="mt-1 break-all font-mono font-medium">
+                  {asset.currentCustodianSubjectId ?? "None"}
+                </p>
+              </div>
+              <div className="rounded-lg border p-3 text-xs">
+                <p className="text-muted-foreground">Location</p>
+                <p className="mt-1 font-medium">
+                  {asset.location ?? "Not specified"}
+                </p>
+              </div>
+              <div className="rounded-lg border p-3 text-xs">
+                <p className="text-muted-foreground">Acquisition</p>
+                <p className="mt-1 font-medium">
+                  {asset.acquisitionDate ?? "—"}
+                  {asset.acquisitionCost !== null
+                    ? ` · ${asset.acquisitionCost.toLocaleString()} ${asset.currencyCode ?? ""}`
+                    : ""}
+                </p>
+              </div>
+              <div className="rounded-lg border border-[#04264A]/20 bg-[#04264A]/5 p-3 text-xs sm:col-span-2">
+                <p className="font-semibold text-[#04264A]">
+                  Hardware Model (Reusable Specification)
+                </p>
+                {asset.hardwareModelId ? (
+                  <div className="mt-1 space-y-0.5">
+                    <p className="font-semibold text-foreground">
+                      {asset.manufacturer ? `${asset.manufacturer} ` : ""}
+                      {asset.hardwareModelName} ({asset.hardwareModelCode})
+                    </p>
+                    <p className="text-muted-foreground">
+                      Linked catalog template #{asset.hardwareModelId} ·{" "}
+                      {asset.categoryName}
+                    </p>
+                  </div>
+                ) : (
+                  <p className="mt-1 font-medium text-[#9A4802]">
+                    Not linked to a hardware model yet. Link an active model
+                    below so Onboarding Kits can count this device.
+                  </p>
+                )}
+              </div>
+              <div className="rounded-lg border p-3 text-xs sm:col-span-2">
+                <p className="font-semibold text-foreground">
+                  Physical Asset (Individual Device)
+                </p>
+                <p className="mt-1 font-medium">
+                  {[
+                    `Tag ${asset.assetTag}`,
+                    asset.serialNumber
+                      ? `S/N ${asset.serialNumber}`
+                      : "No serial",
+                    asset.model,
+                    asset.manufacturer,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </p>
+              </div>
+              <div className="rounded-lg border p-3 text-xs sm:col-span-2 lg:col-span-4">
+                <p className="text-muted-foreground">Description & Notes</p>
+                <p className="mt-1 whitespace-pre-wrap text-foreground">
+                  {asset.description ||
+                    asset.notes ||
+                    "No description recorded."}
+                </p>
+              </div>
+            </div>
           </div>
-          <div className="rounded-lg border p-3 text-xs sm:col-span-2">
-            <p className="font-semibold text-foreground">
-              Physical Asset (Individual Device)
-            </p>
-            <p className="mt-1 font-medium">
-              {[
-                `Tag ${asset.assetTag}`,
-                asset.serialNumber ? `S/N ${asset.serialNumber}` : "No serial",
-                asset.model,
-                asset.manufacturer,
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            </p>
-          </div>
-          <div className="rounded-lg border p-3 text-xs sm:col-span-2 lg:col-span-4">
-            <p className="text-muted-foreground">Description & Notes</p>
-            <p className="mt-1 text-foreground">
-              {asset.description || asset.notes || "No description recorded."}
-            </p>
-          </div>
+
           {(asset.processor ||
             asset.ramSpec ||
             asset.storageSpec ||
@@ -593,7 +702,7 @@ export function AssetDetailView({
             asset.ipAddress ||
             asset.macAddress ||
             asset.warrantyExpiryDate) ? (
-            <div className="rounded-lg border bg-muted/20 p-3 text-xs sm:col-span-2 lg:col-span-4">
+            <div className="rounded-lg border bg-muted/20 p-3 text-xs">
               <p className="font-semibold uppercase tracking-wide text-muted-foreground">
                 IT Hardware Technical Specifications
               </p>
@@ -633,6 +742,26 @@ export function AssetDetailView({
               </div>
             </div>
           ) : null}
+        </CardContent>
+      </Card>
+
+      {/* Barcode Label Card */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">
+            Asset Identification Barcode (Code 128)
+          </CardTitle>
+          <CardDescription>
+            Standard Code 128 label for camera-based Asset Check-In identification
+            and physical asset tagging.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <AssetBarcodeLabel
+            assetTag={asset.assetTag}
+            assetName={asset.name}
+            serialNumber={asset.serialNumber}
+          />
         </CardContent>
       </Card>
 
@@ -814,14 +943,23 @@ export function AssetDetailView({
               className="grid gap-3 rounded-lg border bg-muted/20 p-4 md:grid-cols-3 md:items-end"
             >
               <FormField htmlFor="doc-type" label="Document Type" required>
-                <Input
-                  id="doc-type"
+                <Select
                   value={documentType}
-                  onChange={(e) => setDocumentType(e.target.value)}
-                  maxLength={40}
-                  placeholder="INVOICE, WARRANTY, HANDOVER"
-                  required
-                />
+                  onValueChange={(value) => setDocumentType(value ?? "ASSET_IMAGE")}
+                >
+                  <SelectTrigger id="doc-type">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="ASSET_IMAGE">
+                      ASSET_IMAGE (Device Photo)
+                    </SelectItem>
+                    <SelectItem value="INVOICE">INVOICE</SelectItem>
+                    <SelectItem value="WARRANTY">WARRANTY</SelectItem>
+                    <SelectItem value="HANDOVER">HANDOVER</SelectItem>
+                    <SelectItem value="OTHER">OTHER</SelectItem>
+                  </SelectContent>
+                </Select>
               </FormField>
               <FormField htmlFor="doc-file" label="Document File" required>
                 <Input
