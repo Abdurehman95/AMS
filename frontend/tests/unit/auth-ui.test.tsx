@@ -167,8 +167,7 @@ describe("Dual Credential & Keycloak Login UI and Authentication", () => {
       expect(screen.getByLabelText("Password").className).toContain(
         "border-red-500",
       );
-      expect(screen.getByText("Invalid username")).toBeInTheDocument();
-      expect(screen.getByText("Invalid password")).toBeInTheDocument();
+      expect(screen.getAllByText("Invalid credentials")).toHaveLength(2);
       expect(screen.getByLabelText("Username")).toHaveAttribute(
         "autocomplete",
         "off",

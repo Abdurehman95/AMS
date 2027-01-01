@@ -57,8 +57,8 @@ const COPY: Record<
     usernamePlaceholder: "Enter your username",
     passwordLabel: "Password",
     passwordPlaceholder: "••••••••",
-    invalidUsername: "Invalid username",
-    invalidPassword: "Invalid password",
+    invalidUsername: "Invalid credentials",
+    invalidPassword: "Invalid credentials",
     loginCta: "Login",
     loggingInCta: "Signing in...",
     keycloakCta: "Sign in with Keycloak",
@@ -77,8 +77,8 @@ const COPY: Record<
     usernamePlaceholder: "የተጠቃሚ ስምዎን ያስገቡ",
     passwordLabel: "የይለፍ ቃል",
     passwordPlaceholder: "••••••••",
-    invalidUsername: "ልክ ያልሆነ የተጠቃሚ ስም",
-    invalidPassword: "ልክ ያልሆነ የይለፍ ቃል",
+    invalidUsername: "የተሳሳቱ የመግቢያ መረጃዎች",
+    invalidPassword: "የተሳሳቱ የመግቢያ መረጃዎች",
     loginCta: "ግባ",
     loggingInCta: "በመግባት ላይ...",
     keycloakCta: "በKeycloak ይግቡ",
@@ -202,7 +202,9 @@ export function LoginCard({
         const text = COPY[locale];
         const rawErrorCode = clientError ?? errorCode;
         const activeError = resolveAuthError(rawErrorCode, locale);
-        const isCredentialError = rawErrorCode === "InvalidCredentials";
+        const isCredentialError =
+          rawErrorCode === "InvalidCredentials" ||
+          rawErrorCode === "CredentialsSignin";
         const isPending = pendingMode !== null;
 
         return (
