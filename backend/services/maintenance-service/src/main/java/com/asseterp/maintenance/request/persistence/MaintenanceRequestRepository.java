@@ -13,11 +13,24 @@ public interface MaintenanceRequestRepository
 
     Optional<MaintenanceRequest> findByRequestReferenceIgnoreCase(String requestReference);
 
+    Optional<MaintenanceRequest> findByAssetReturnId(Long assetReturnId);
+
     boolean existsByRequestReferenceIgnoreCase(String requestReference);
 
     boolean existsByAssetIdAndStatusNotIn(Long assetId, Collection<MaintenanceStatus> statuses);
 
     long countByAssignedTechnicianSubjectIdAndStatusIn(String technicianSubjectId, Collection<MaintenanceStatus> statuses);
+
+    @org.springframework.data.jpa.repository.Query("""
+            SELECT mr.assignedTechnicianSubjectId, COUNT(mr.id)
+            FROM MaintenanceRequest mr
+            WHERE mr.assignedTechnicianSubjectId IN :technicianIds
+              AND mr.status IN :statuses
+            GROUP BY mr.assignedTechnicianSubjectId
+            """)
+    List<Object[]> countWorkloadByTechnicianIdsAndStatusIn(
+            @org.springframework.data.repository.query.Param("technicianIds") Collection<String> technicianIds,
+            @org.springframework.data.repository.query.Param("statuses") Collection<MaintenanceStatus> statuses);
 
     long countByStatusIn(Collection<MaintenanceStatus> statuses);
 

@@ -33,6 +33,8 @@ public record MaintenanceRequestResponse(
         Instant receiptConfirmedAt,
         String receiptConfirmedBySubjectId,
         Long reopenedFromRequestId,
+        Long assetReturnId,
+        String assetReturnReference,
         BigDecimal totalMaterialCost,
         long version,
         Instant createdAt
@@ -65,6 +67,8 @@ public record MaintenanceRequestResponse(
                 req.getReceiptConfirmedAt(),
                 req.getReceiptConfirmedBySubjectId(),
                 req.getReopenedFromRequestId(),
+                req.getAssetReturnId(),
+                req.getAssetReturnReference(),
                 req.getTotalMaterialCost(),
                 req.getVersion(),
                 req.getCreatedAt());

@@ -245,10 +245,21 @@ public class MaintenanceWorkflowService {
     @Transactional(readOnly = true)
     public List<TechnicianAvailabilityResponse> listTechnicians() {
         List<AssetServiceClient.TechnicianAccountResponse> accounts = assetServiceClient.listTechnicians(false);
+        List<String> techIds = accounts.stream()
+                .map(AssetServiceClient.TechnicianAccountResponse::keycloakUserId)
+                .filter(id -> id != null && !id.isBlank())
+                .distinct()
+                .toList();
+        Map<String, Long> workloadByTech = new java.util.HashMap<>();
+        if (!techIds.isEmpty()) {
+            for (Object[] row : requestRepository.countWorkloadByTechnicianIdsAndStatusIn(
+                    techIds, ACTIVE_TECH_WORKLOAD_STATUSES)) {
+                workloadByTech.put((String) row[0], ((Number) row[1]).longValue());
+            }
+        }
         return accounts.stream()
                 .map(acc -> {
-                    long workload = requestRepository.countByAssignedTechnicianSubjectIdAndStatusIn(
-                            acc.keycloakUserId(), ACTIVE_TECH_WORKLOAD_STATUSES);
+                    long workload = workloadByTech.getOrDefault(acc.keycloakUserId(), 0L);
                     boolean active = "ACTIVE".equalsIgnoreCase(acc.status());
                     return new TechnicianAvailabilityResponse(
                             acc.keycloakUserId(),
@@ -670,18 +681,43 @@ public class MaintenanceWorkflowService {
     @Transactional(readOnly = true)
     public PageResponse<MaintenanceApprovalResponse> listPendingApprovals(Pageable pageable) {
         Pageable validated = PageableValidator.validate(pageable, APPROVAL_SORT_FIELDS, APPROVAL_DEFAULT_SORT);
-        return PageResponse.from(approvalRepository
+        var page = approvalRepository
                 .findByApprovalStatusAndMaintenanceRequestMajorMaintenanceTrueOrderByRequestedAtAsc(
-                        ApprovalStatus.PENDING, validated)
-                .map(this::toApprovalResponse));
+                        ApprovalStatus.PENDING, validated);
+        List<Long> reqIds = page.getContent().stream()
+                .map(a -> a.getMaintenanceRequest().getId())
+                .distinct()
+                .toList();
+        Map<Long, MaintenanceDiagnosis> latestDiagByReq = new java.util.HashMap<>();
+        Map<Long, MaintenanceInspection> latestInspByReq = new java.util.HashMap<>();
+        if (!reqIds.isEmpty()) {
+            diagnosisRepository.findLatestByRequestIds(reqIds)
+                    .forEach(d -> latestDiagByReq.put(d.getMaintenanceRequest().getId(), d));
+            inspectionRepository.findLatestByRequestIds(reqIds)
+                    .forEach(i -> latestInspByReq.put(i.getMaintenanceRequest().getId(), i));
+        }
+        return PageResponse.from(page.map(a -> {
+            Long reqId = a.getMaintenanceRequest().getId();
+            return toApprovalResponse(a, latestDiagByReq.get(reqId), latestInspByReq.get(reqId));
+        }));
     }
 
     @Transactional(readOnly = true)
     public List<MaintenanceApprovalResponse> listApprovalsForRequest(Long requestId) {
         requireRequest(requestId);
-        return approvalRepository.findByMaintenanceRequestIdOrderByRequestedAtDesc(requestId)
-                .stream()
-                .map(this::toApprovalResponse)
+        List<MaintenanceApproval> approvals = approvalRepository
+                .findByMaintenanceRequestIdOrderByRequestedAtDesc(requestId);
+        if (approvals.isEmpty()) {
+            return List.of();
+        }
+        MaintenanceDiagnosis latestDiag = diagnosisRepository
+                .findFirstByMaintenanceRequestIdOrderByDiagnosedAtDesc(requestId)
+                .orElse(null);
+        MaintenanceInspection latestInsp = inspectionRepository
+                .findFirstByMaintenanceRequestIdOrderByInspectionDateDesc(requestId)
+                .orElse(null);
+        return approvals.stream()
+                .map(a -> toApprovalResponse(a, latestDiag, latestInsp))
                 .toList();
     }
 
@@ -882,15 +918,23 @@ public class MaintenanceWorkflowService {
         MaintenanceRequest request = requireRequest(requestId);
         String actor = SecuritySubjectUtils.requireSubject(authentication);
 
-        // Verify caller is NOT a technician trying to close on behalf of custodian
-        if (!SecuritySubjectUtils.hasRole(authentication, CommonRoles.DEPARTMENT_CUSTODIAN)
+        boolean isCheckInLinked = request.getAssetReturnId() != null;
+        if (isCheckInLinked) {
+            boolean isOfficer = SecuritySubjectUtils.hasRole(authentication, CommonRoles.ASSET_OFFICER)
+                    || hasAuthority(authentication, "ACTOR_ASSET_OFFICER");
+            if (!isOfficer) {
+                throw new ForbiddenOperationException(
+                        "ASSET_OFFICER_CONFIRMATION_REQUIRED",
+                        "Repaired check-in hardware must be physically verified and confirmed by an Asset Officer.");
+            }
+        } else if (!SecuritySubjectUtils.hasRole(authentication, CommonRoles.DEPARTMENT_CUSTODIAN)
                 && !hasAuthority(authentication, "ACTOR_DEPARTMENT_CUSTODIAN")) {
             throw new ForbiddenOperationException(
                     "CUSTODIAN_CONFIRMATION_REQUIRED",
                     "Only the assigned department custodian can confirm receipt of repaired equipment.");
         }
 
-        // Idempotent closure if the same custodian already confirmed
+        // Idempotent closure if already confirmed by the same actor
         if (request.getStatus() == MaintenanceStatus.CLOSED
                 && actor.equals(request.getReceiptConfirmedBySubjectId())) {
             return MaintenanceRequestResponse.from(request);
@@ -901,16 +945,18 @@ public class MaintenanceWorkflowService {
                     "Only READY_FOR_COLLECTION maintenance requests can be confirmed for receipt (current: " + request.getStatus() + ").");
         }
 
-        String expectedCustodian = request.getCustodianSubjectId();
-        if (expectedCustodian == null || expectedCustodian.isBlank()) {
-            AssetServiceClient.AssetEligibilityResponse eligibility =
-                    assetServiceClient.checkMaintenanceEligibility(request.getAssetId());
-            expectedCustodian = eligibility != null ? eligibility.currentCustodianSubjectId() : null;
-        }
-        if (expectedCustodian == null || !actor.equals(expectedCustodian)) {
-            throw new ForbiddenOperationException(
-                    "CUSTODIAN_MISMATCH",
-                    "Only the original assigned custodian may confirm receipt of this equipment.");
+        if (!isCheckInLinked) {
+            String expectedCustodian = request.getCustodianSubjectId();
+            if (expectedCustodian == null || expectedCustodian.isBlank()) {
+                AssetServiceClient.AssetEligibilityResponse eligibility =
+                        assetServiceClient.checkMaintenanceEligibility(request.getAssetId());
+                expectedCustodian = eligibility != null ? eligibility.currentCustodianSubjectId() : null;
+            }
+            if (expectedCustodian == null || !actor.equals(expectedCustodian)) {
+                throw new ForbiddenOperationException(
+                        "CUSTODIAN_MISMATCH",
+                        "Only the original assigned custodian may confirm receipt of this equipment.");
+            }
         }
 
         request.confirmReceipt(actor);
@@ -918,13 +964,15 @@ public class MaintenanceWorkflowService {
 
         String reason = remarks != null && !remarks.isBlank()
                 ? remarks.trim()
-                : "Repaired equipment receipt confirmed by custodian";
+                : (isCheckInLinked
+                        ? "Repaired check-in asset verified by Asset Officer"
+                        : "Repaired equipment receipt confirmed by custodian");
         // Enqueue durable domain outbox event atomically with maintenance CLOSED confirmation.
         // asset-service processes it idempotently via processed_events so temporary outages never lose sync
         // and duplicate deliveries never repeat the status transition or condition history entry.
         java.util.Map<String, Object> syncPayload = new java.util.LinkedHashMap<>();
         syncPayload.put("assetId", saved.getAssetId());
-        syncPayload.put("targetStatus", "ASSIGNED");
+        syncPayload.put("targetStatus", isCheckInLinked ? "AVAILABLE" : "ASSIGNED");
         if (saved.getResultingAssetCondition() != null) {
             syncPayload.put("newCondition", saved.getResultingAssetCondition());
         }
@@ -1154,14 +1202,22 @@ public class MaintenanceWorkflowService {
     }
 
     private MaintenanceApprovalResponse toApprovalResponse(MaintenanceApproval a) {
+        Long reqId = a.getMaintenanceRequest().getId();
+        MaintenanceDiagnosis latestDiag = diagnosisRepository
+                .findFirstByMaintenanceRequestIdOrderByDiagnosedAtDesc(reqId)
+                .orElse(null);
+        MaintenanceInspection latestInsp = inspectionRepository
+                .findFirstByMaintenanceRequestIdOrderByInspectionDateDesc(reqId)
+                .orElse(null);
+        return toApprovalResponse(a, latestDiag, latestInsp);
+    }
+
+    private MaintenanceApprovalResponse toApprovalResponse(
+            MaintenanceApproval a,
+            MaintenanceDiagnosis latestDiag,
+            MaintenanceInspection latestInsp) {
         MaintenanceRequest req = a.getMaintenanceRequest();
         Long reqId = req.getId();
-        List<MaintenanceDiagnosis> diagnoses =
-                diagnosisRepository.findByMaintenanceRequestIdOrderByDiagnosedAtDesc(reqId);
-        MaintenanceDiagnosis latestDiag = diagnoses != null && !diagnoses.isEmpty() ? diagnoses.get(0) : null;
-        List<MaintenanceInspection> inspections =
-                inspectionRepository.findByMaintenanceRequestIdOrderByInspectionDateDesc(reqId);
-        MaintenanceInspection latestInsp = inspections != null && !inspections.isEmpty() ? inspections.get(0) : null;
 
         return new MaintenanceApprovalResponse(
                 a.getId(),

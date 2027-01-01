@@ -1,5 +1,6 @@
 package com.asseterp.maintenance.config;
 
+import com.asseterp.common.audit.InternalAuditAuth;
 import com.asseterp.common.logging.CorrelationIdFilter;
 import com.asseterp.common.persistence.KeycloakAuditorAware;
 import com.asseterp.common.security.AssetraJwtValidators;
@@ -57,6 +58,41 @@ public class SecurityConfig {
 
     @Bean
     @Order(2)
+    SecurityFilterChain internalEventsSecurityFilterChain(
+            HttpSecurity http,
+            @Value("${asseterp.audit.internal-token:}") String internalToken) throws Exception {
+        RestAuthenticationEntryPoint authEntryPoint = new RestAuthenticationEntryPoint();
+        RestAccessDeniedHandler accessDeniedHandler = new RestAccessDeniedHandler();
+
+        return http
+                .securityMatcher("/internal/v1/events/**")
+                .csrf(AbstractHttpConfigurer::disable)
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(auth -> auth
+                        .anyRequest().access((authenticationSupplier, context) -> {
+                            String provided = context.getRequest().getHeader(InternalAuditAuth.HEADER_NAME);
+                            if (InternalAuditAuth.matchesToken(provided, internalToken)) {
+                                return new AuthorizationDecision(true);
+                            }
+                            var authObj = authenticationSupplier.get();
+                            boolean isInternalService = authObj != null
+                                    && authObj.isAuthenticated()
+                                    && authObj.getAuthorities().stream()
+                                            .anyMatch(ga -> "ROLE_INTERNAL_SERVICE".equals(ga.getAuthority()));
+                            return new AuthorizationDecision(isInternalService);
+                        }))
+                .oauth2ResourceServer(oauth -> oauth
+                        .jwt(jwt -> jwt.jwtAuthenticationConverter(new KeycloakRealmRoleConverter()))
+                        .authenticationEntryPoint(authEntryPoint))
+                .exceptionHandling(ex -> ex
+                        .authenticationEntryPoint(authEntryPoint)
+                        .accessDeniedHandler(accessDeniedHandler))
+                .addFilterAfter(new CorrelationIdFilter(), BearerTokenAuthenticationFilter.class)
+                .build();
+    }
+
+    @Bean
+    @Order(3)
     SecurityFilterChain securityFilterChain(
             HttpSecurity http,
             @Value("${asseterp.security.swagger-public:true}") boolean swaggerPublic) throws Exception {
@@ -117,8 +153,10 @@ public class SecurityConfig {
 
     @Bean
     RestClient.Builder restClientBuilder() {
-        var factory = new org.springframework.http.client.SimpleClientHttpRequestFactory();
-        factory.setConnectTimeout(java.time.Duration.ofSeconds(3));
+        java.net.http.HttpClient httpClient = java.net.http.HttpClient.newBuilder()
+                .connectTimeout(java.time.Duration.ofSeconds(3))
+                .build();
+        var factory = new org.springframework.http.client.JdkClientHttpRequestFactory(httpClient);
         factory.setReadTimeout(java.time.Duration.ofSeconds(5));
         return RestClient.builder().requestFactory(factory);
     }

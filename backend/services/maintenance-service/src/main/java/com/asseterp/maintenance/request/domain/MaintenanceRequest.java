@@ -99,6 +99,12 @@ public class MaintenanceRequest extends AuditableEntity {
     @Column(name = "reopened_from_request_id")
     private Long reopenedFromRequestId;
 
+    @Column(name = "asset_return_id")
+    private Long assetReturnId;
+
+    @Column(name = "asset_return_reference", length = 60)
+    private String assetReturnReference;
+
     @Column(name = "total_material_cost", nullable = false, precision = 19, scale = 2)
     private BigDecimal totalMaterialCost = BigDecimal.ZERO;
 
@@ -154,6 +160,12 @@ public class MaintenanceRequest extends AuditableEntity {
 
     public void linkReopenedFrom(Long previousRequestId) {
         this.reopenedFromRequestId = previousRequestId;
+    }
+
+    public void linkAssetReturn(Long assetReturnId, String assetReturnReference) {
+        this.assetReturnId = assetReturnId;
+        this.assetReturnReference = assetReturnReference != null && !assetReturnReference.isBlank()
+                ? assetReturnReference.trim() : null;
     }
 
     public void markInspected() {
@@ -332,6 +344,14 @@ public class MaintenanceRequest extends AuditableEntity {
 
     public Long getReopenedFromRequestId() {
         return reopenedFromRequestId;
+    }
+
+    public Long getAssetReturnId() {
+        return assetReturnId;
+    }
+
+    public String getAssetReturnReference() {
+        return assetReturnReference;
     }
 
     public BigDecimal getTotalMaterialCost() {

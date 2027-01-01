@@ -300,7 +300,7 @@ public class MaintenanceController {
     }
 
     @PostMapping("/requests/{requestId}/confirm-receipt")
-    @PreAuthorize("@authz.hasPermission(authentication, 'CUSTODY_CONFIRM')")
+    @PreAuthorize("@authz.hasAnyPermission(authentication, 'CUSTODY_CONFIRM','ASSET_RETURN_CONFIRM')")
     public ApiResponse<MaintenanceRequestResponse> confirmReceipt(
             @PathVariable Long requestId,
             @RequestBody(required = false) ConfirmReceiptDto dto,
