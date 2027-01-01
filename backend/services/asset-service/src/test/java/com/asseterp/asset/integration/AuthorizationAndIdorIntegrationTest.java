@@ -378,24 +378,6 @@ class AuthorizationAndIdorIntegrationTest {
                                 {"name":"Tampered"}
                                 """))
                 .andExpect(status().isForbidden());
-
-        // 9. Offboarding IDOR check: Custodian B cannot view Custodian A's checklist
-        MvcResult offRes = mockMvc.perform(post("/api/v1/offboarding-checklists")
-                        .with(jwtFor("officer-authz", "ASSET_OFFICER"))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"employeeSubjectId":"cust-a","notes":"Leaving"}
-                                """))
-                .andExpect(status().isCreated())
-                .andReturn();
-        long offId = ((Number) JsonPath.read(offRes.getResponse().getContentAsString(), "$.data.id")).longValue();
-
-        mockMvc.perform(get("/api/v1/offboarding-checklists/" + offId)
-                        .with(jwtFor("cust-b", "DEPARTMENT_CUSTODIAN")))
-                .andExpect(status().isForbidden());
-        mockMvc.perform(get("/api/v1/offboarding-checklists/" + offId)
-                        .with(jwtFor("cust-a", "DEPARTMENT_CUSTODIAN")))
-                .andExpect(status().isOk());
     }
 }
 

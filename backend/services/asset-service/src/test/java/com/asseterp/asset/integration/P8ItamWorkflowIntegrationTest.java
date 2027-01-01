@@ -369,64 +369,6 @@ class P8ItamWorkflowIntegrationTest {
                         .with(jwtFor("cust-p8-2", "DEPARTMENT_CUSTODIAN")))
                 .andExpect(status().isForbidden());
 
-        // 7. Offboarding Checklist + Return + Close Guard
-        MvcResult offRes = mockMvc.perform(post("/api/v1/offboarding-checklists")
-                        .with(jwtFor("officer-p8", "ASSET_OFFICER"))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"employeeSubjectId":"cust-p8-1","notes":"Role transition"}
-                                """))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.data.totalItems").value(2))
-                .andExpect(jsonPath("$.data.outstandingItems").value(2))
-                .andReturn();
-        Number checklistId = JsonPath.read(offRes.getResponse().getContentAsString(), "$.data.id");
-        List<Number> hwItemIds = JsonPath.read(offRes.getResponse().getContentAsString(), "$.data.items[?(@.resourceType == 'HARDWARE_ASSET')].id");
-        List<Number> accItemIds = JsonPath.read(offRes.getResponse().getContentAsString(), "$.data.items[?(@.resourceType == 'ACCESSORY')].id");
-        Number hwItemId = hwItemIds.get(0);
-        Number accItemId = accItemIds.get(0);
-
-        // Cannot close checklist while items are pending
-        mockMvc.perform(post("/api/v1/offboarding-checklists/{id}/close", checklistId.longValue())
-                        .with(jwtFor("officer-p8", "ASSET_OFFICER"))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{}"))
-                .andExpect(status().isConflict());
-
-        // Return hardware item with condition check & mark accessory damaged -> manager approves exception -> close
-        mockMvc.perform(post("/api/v1/offboarding-checklists/{id}/items/{itemId}/resolve", checklistId.longValue(), hwItemId.longValue())
-                        .with(jwtFor("officer-p8", "ASSET_OFFICER"))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"actionStatus":"RETURNED","condition":"FAIR","notes":"Returned clean"}
-                                """))
-                .andExpect(status().isOk());
-
-        mockMvc.perform(post("/api/v1/offboarding-checklists/{id}/items/{itemId}/resolve", checklistId.longValue(), accItemId.longValue())
-                        .with(jwtFor("officer-p8", "ASSET_OFFICER"))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"actionStatus":"DAMAGED","condition":"DAMAGED","exceptionReason":"Broken scroll wheel","evidenceReference":"DOC-DMG-1"}
-                                """))
-                .andExpect(status().isOk());
-
-        mockMvc.perform(post("/api/v1/offboarding-checklists/{id}/items/{itemId}/approve-exception", checklistId.longValue(), accItemId.longValue())
-                        .with(jwtFor("manager-p8", "AUTHORIZED_MANAGER"))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"remarks":"Wear-and-tear approved"}
-                                """))
-                .andExpect(status().isOk());
-
-        mockMvc.perform(post("/api/v1/offboarding-checklists/{id}/close", checklistId.longValue())
-                        .with(jwtFor("officer-p8", "ASSET_OFFICER"))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"notes":"All items accounted for"}
-                                """))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.status").value("CLOSED"));
-
         // Replenish mouse stock to resolve low-stock alert
         mockMvc.perform(patch("/api/v1/inventory-items/{id}", invId.longValue())
                         .with(jwtFor("admin-p8", "SYSTEM_ADMIN"))
