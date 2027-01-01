@@ -20,6 +20,10 @@ public interface AssetAssignmentRepository extends JpaRepository<AssetAssignment
     @EntityGraph(attributePaths = {"asset", "department"})
     Optional<AssetAssignment> findFirstByAssetIdAndStatusIn(Long assetId, Collection<AssignmentStatus> statuses);
 
+    @EntityGraph(attributePaths = {"asset", "department"})
+    List<AssetAssignment> findByAssetIdInAndStatusIn(
+            Collection<Long> assetIds, Collection<AssignmentStatus> statuses);
+
     boolean existsByAssetIdAndStatusIn(Long assetId, Collection<AssignmentStatus> statuses);
 
     boolean existsByDepartmentId(Long departmentId);

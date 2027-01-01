@@ -24,6 +24,22 @@ public interface LicenseAllocationRepository
 
     long countByStatus(LicenseAllocationStatus status);
 
+    long countByAssetIdAndStatus(Long assetId, LicenseAllocationStatus status);
+
+    @org.springframework.data.jpa.repository.Query("""
+            SELECT la.asset.id, COUNT(la.id)
+            FROM LicenseAllocation la
+            WHERE la.asset.id IN :assetIds
+              AND la.status = :status
+            GROUP BY la.asset.id
+            """)
+    List<Object[]> countGroupedByAssetIdsAndStatus(
+            @org.springframework.data.repository.query.Param("assetIds") java.util.Collection<Long> assetIds,
+            @org.springframework.data.repository.query.Param("status") LicenseAllocationStatus status);
+
+    @EntityGraph(attributePaths = {"softwareLicense", "softwareLicense.softwareProduct", "employee", "asset", "department"})
+    List<LicenseAllocation> findByEmployeeIdAndStatus(Long employeeId, LicenseAllocationStatus status);
+
     @EntityGraph(attributePaths = {"softwareLicense", "softwareLicense.softwareProduct", "employee", "asset", "department"})
     Optional<LicenseAllocation> findWithDetailsById(Long id);
 

@@ -416,12 +416,16 @@ public class AssetService {
                 departmentId, effectiveCustodian, location, acquiredFrom, acquiredTo);
 
         Page<Asset> page = assetRepository.findAll(spec, validated);
-        Page<AssetResponse> mapped = page.map(asset -> {
-            AssetAssignment current = assignmentRepository
-                    .findFirstByAssetIdAndStatusIn(asset.getId(), CURRENT_ASSIGNMENT_STATUSES)
-                    .orElse(null);
-            return AssetResponse.from(asset, current);
-        });
+        List<Long> assetIds = page.getContent().stream().map(Asset::getId).toList();
+        java.util.Map<Long, AssetAssignment> currentByAssetId = new java.util.HashMap<>();
+        if (!assetIds.isEmpty()) {
+            for (AssetAssignment aa : assignmentRepository.findByAssetIdInAndStatusIn(
+                    assetIds, CURRENT_ASSIGNMENT_STATUSES)) {
+                currentByAssetId.putIfAbsent(aa.getAsset().getId(), aa);
+            }
+        }
+        Page<AssetResponse> mapped = page.map(asset ->
+                AssetResponse.from(asset, currentByAssetId.get(asset.getId())));
         return PageResponse.from(mapped);
     }
 
