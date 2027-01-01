@@ -1,7 +1,9 @@
 package com.asseterp.reporting.report.application;
 
+import com.asseterp.common.logging.CorrelationIdHolder;
 import com.asseterp.common.pagination.PageResponse;
 import com.asseterp.common.pagination.PageableValidator;
+import com.asseterp.common.security.SecuritySubjectUtils;
 import com.asseterp.reporting.audit.persistence.AuditLogRepository;
 import com.asseterp.reporting.integration.ReportingIntegrationClient;
 import com.asseterp.reporting.report.api.dto.ReportDtos.AssetLifecycleReportResponse;
@@ -10,6 +12,7 @@ import com.asseterp.reporting.report.api.dto.ReportDtos.ReportRecordResponse;
 import com.asseterp.reporting.report.domain.ReportRecord;
 import com.asseterp.reporting.report.domain.ReportStatus;
 import com.asseterp.reporting.report.persistence.ReportRecordRepository;
+import jakarta.annotation.PreDestroy;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -17,9 +20,14 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import org.springframework.data.domain.PageRequest;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -32,6 +40,16 @@ public class ReportingService {
     private final ReportingIntegrationClient integrationClient;
     private final ReportRecordRepository reportRecordRepository;
     private final AuditLogRepository auditLogRepository;
+    private final ExecutorService summaryExecutor = Executors.newFixedThreadPool(6, runnable -> {
+        Thread thread = new Thread(runnable, "reporting-fanout");
+        thread.setDaemon(true);
+        return thread;
+    });
+
+    @PreDestroy
+    void shutdownExecutor() {
+        summaryExecutor.shutdownNow();
+    }
 
     public ReportingService(
             ReportingIntegrationClient integrationClient,
@@ -42,7 +60,6 @@ public class ReportingService {
         this.auditLogRepository = auditLogRepository;
     }
 
-    @Transactional
     public PageResponse<Map<String, Object>> generateAssetInventoryReport(
             String status, String condition, Long categoryId, Long departmentId,
             LocalDate from, LocalDate to, Pageable pageable, String actor) {
@@ -54,7 +71,6 @@ public class ReportingService {
         return result;
     }
 
-    @Transactional
     public PageResponse<Map<String, Object>> generateAssignmentReport(
             Long departmentId, String status, Pageable pageable, String actor) {
         Pageable validated = PageableValidator.validate(pageable, Set.of("id", "assignedAt"), Sort.by(Sort.Direction.DESC, "id"));
@@ -64,7 +80,6 @@ public class ReportingService {
         return result;
     }
 
-    @Transactional
     public PageResponse<Map<String, Object>> generateTransferReport(
             String status, Pageable pageable, String actor) {
         Pageable validated = PageableValidator.validate(pageable, Set.of("id", "requestedAt"), Sort.by(Sort.Direction.DESC, "id"));
@@ -73,7 +88,6 @@ public class ReportingService {
         return result;
     }
 
-    @Transactional
     public PageResponse<Map<String, Object>> generateConditionReport(
             String condition, Pageable pageable, String actor) {
         Pageable validated = PageableValidator.validate(pageable, Set.of("id", "createdAt"), Sort.by(Sort.Direction.DESC, "id"));
@@ -83,7 +97,6 @@ public class ReportingService {
         return result;
     }
 
-    @Transactional
     public PageResponse<Map<String, Object>> generateMaintenanceReport(
             Long assetId, String status, String priority, Pageable pageable, String actor) {
         Pageable validated = PageableValidator.validate(pageable, Set.of("id", "requestDate"), Sort.by(Sort.Direction.DESC, "id"));
@@ -93,14 +106,12 @@ public class ReportingService {
         return result;
     }
 
-    @Transactional
     public List<Map<String, Object>> getMaintenanceHistoryForAsset(Long assetId, String actor) {
         List<Map<String, Object>> result = integrationClient.fetchMaintenanceHistory(assetId);
         recordReport("ASSET_MAINTENANCE_HISTORY", actor, null, null, "assetId=" + assetId, result.size());
         return result;
     }
 
-    @Transactional
     public PageResponse<Map<String, Object>> generateDisposalReport(
             LocalDate from, LocalDate to, Pageable pageable, String actor) {
         Pageable validated = PageableValidator.validate(pageable, Set.of("id", "disposalDate"), Sort.by(Sort.Direction.DESC, "id"));
@@ -109,7 +120,6 @@ public class ReportingService {
         return result;
     }
 
-    @Transactional
     public PageResponse<Map<String, Object>> generateSoftwareUtilizationReport(
             String status, String licenseType, Pageable pageable, String actor) {
         Pageable validated = PageableValidator.validate(
@@ -121,21 +131,18 @@ public class ReportingService {
         return result;
     }
 
-    @Transactional
     public List<Map<String, Object>> generateSoftwareExpirationsReport(int days, String actor) {
         List<Map<String, Object>> result = integrationClient.fetchSoftwareExpirations(days);
         recordReport("SOFTWARE_EXPIRATIONS", actor, null, null, "days=" + days, result.size());
         return result;
     }
 
-    @Transactional
     public Map<String, Object> getSoftwareSummaryReport(String actor) {
         Map<String, Object> summary = integrationClient.fetchSoftwareSummary();
         recordReport("SOFTWARE_SUMMARY", actor, null, null, "summary", 1L);
         return summary;
     }
 
-    @Transactional
     public AssetLifecycleReportResponse generateLifecycleReport(Long assetId, String actor) {
         Map<String, Object> summary = integrationClient.fetchAssetSummary(assetId);
         List<Map<String, Object>> lifecycle = integrationClient.fetchAssetLifecycle(assetId);
@@ -145,18 +152,55 @@ public class ReportingService {
         return new AssetLifecycleReportResponse(assetId, summary, lifecycle, maintenance);
     }
 
-    @Transactional
     public ManagementSummaryResponse generateManagementSummary(String actor) {
-        Pageable one = PageRequest.of(0, 1);
-        long assets = integrationClient.fetchAssets(null, null, null, null, null, null, one).totalElements();
-        long assignments = integrationClient.fetchAssignments(null, null, one).totalElements();
-        long transfers = integrationClient.fetchTransfers(null, one).totalElements();
-        long maintenance = integrationClient.fetchMaintenance(null, null, null, one).totalElements();
-        long disposals = integrationClient.fetchDisposals(null, null, one).totalElements();
-        long auditEvents = auditLogRepository.count();
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        String token = SecuritySubjectUtils.extractTokenValue(auth);
+        String correlationId = CorrelationIdHolder.getCurrentCorrelationId();
+
+        CompletableFuture<Long> assetsFuture = CompletableFuture.supplyAsync(
+                () -> integrationClient.fetchCountOnly(
+                        "/internal/v1/reporting/assets", "Asset Service", token, correlationId).totalElements(),
+                summaryExecutor);
+        CompletableFuture<Long> assignmentsFuture = CompletableFuture.supplyAsync(
+                () -> integrationClient.fetchCountOnly(
+                        "/internal/v1/reporting/assignments", "Asset Service", token, correlationId).totalElements(),
+                summaryExecutor);
+        CompletableFuture<Long> transfersFuture = CompletableFuture.supplyAsync(
+                () -> integrationClient.fetchCountOnly(
+                        "/internal/v1/reporting/transfers", "Asset Service", token, correlationId).totalElements(),
+                summaryExecutor);
+        CompletableFuture<Long> maintenanceFuture = CompletableFuture.supplyAsync(
+                () -> integrationClient.fetchCountOnly(
+                        "/internal/v1/reporting/maintenance", "Maintenance Service", token, correlationId).totalElements(),
+                summaryExecutor);
+        CompletableFuture<Long> disposalsFuture = CompletableFuture.supplyAsync(
+                () -> integrationClient.fetchCountOnly(
+                        "/internal/v1/reporting/disposals", "Asset Service", token, correlationId).totalElements(),
+                summaryExecutor);
+        CompletableFuture<Long> auditFuture = CompletableFuture.supplyAsync(
+                auditLogRepository::count,
+                summaryExecutor);
+
+        try {
+            CompletableFuture.allOf(
+                    assetsFuture, assignmentsFuture, transfersFuture,
+                    maintenanceFuture, disposalsFuture, auditFuture).join();
+        } catch (CompletionException ex) {
+            if (ex.getCause() instanceof RuntimeException runtime) {
+                throw runtime;
+            }
+            throw ex;
+        }
+
         recordReport("MANAGEMENT_SUMMARY", actor, null, null, "executive-summary", 1L);
         return new ManagementSummaryResponse(
-                assets, assignments, transfers, maintenance, disposals, auditEvents, Instant.now());
+                assetsFuture.join(),
+                assignmentsFuture.join(),
+                transfersFuture.join(),
+                maintenanceFuture.join(),
+                disposalsFuture.join(),
+                auditFuture.join(),
+                Instant.now());
     }
 
     @Transactional(readOnly = true)
@@ -173,7 +217,7 @@ public class ReportingService {
     private void recordReport(
             String reportType, String actor, LocalDate from, LocalDate to, String filterSummary, long count) {
         String ref = "RPT-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase(Locale.ROOT);
-        reportRecordRepository.saveAndFlush(ReportRecord.record(
+        reportRecordRepository.save(ReportRecord.record(
                 ref, reportType, actor, from, to, ReportStatus.GENERATED, filterSummary, count));
     }
 }

@@ -160,11 +160,16 @@ public class ReportingIntegrationClient {
                 "Asset Service");
     }
 
-    private <T> T executeGet(String url, ParameterizedTypeReference<T> typeRef, String serviceLabel) {
+    public <T> T executeGetWithContext(
+            String url,
+            ParameterizedTypeReference<T> typeRef,
+            String serviceLabel,
+            String bearerToken,
+            String correlationId) {
         try {
             return restClient.get()
                     .uri(url)
-                    .headers(this::propagateAuthAndCorrelation)
+                    .headers(headers -> applyAuthAndCorrelation(headers, bearerToken, correlationId))
                     .retrieve()
                     .body(typeRef);
         } catch (org.springframework.web.client.HttpClientErrorException.BadRequest ex) {
@@ -186,6 +191,23 @@ public class ReportingIntegrationClient {
         }
     }
 
+    public PageResponse<Map<String, Object>> fetchCountOnly(
+            String path, String serviceLabel, String bearerToken, String correlationId) {
+        String base = "Maintenance Service".equals(serviceLabel) ? maintenanceServiceUrl : assetServiceUrl;
+        String url = UriComponentsBuilder.fromUriString(base + path)
+                .queryParam("page", 0)
+                .queryParam("size", 1)
+                .toUriString();
+        return executeGetWithContext(url, PAGE_MAP_TYPE, serviceLabel, bearerToken, correlationId);
+    }
+
+    private <T> T executeGet(String url, ParameterizedTypeReference<T> typeRef, String serviceLabel) {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        String token = SecuritySubjectUtils.extractTokenValue(auth);
+        String correlationId = CorrelationIdHolder.getCurrentCorrelationId();
+        return executeGetWithContext(url, typeRef, serviceLabel, token, correlationId);
+    }
+
     private void appendSortParams(UriComponentsBuilder uri, Pageable pageable) {
         if (pageable != null && pageable.getSort().isSorted()) {
             pageable.getSort().forEach(order ->
@@ -193,13 +215,10 @@ public class ReportingIntegrationClient {
         }
     }
 
-    private void propagateAuthAndCorrelation(HttpHeaders headers) {
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        String token = SecuritySubjectUtils.extractTokenValue(auth);
+    private void applyAuthAndCorrelation(HttpHeaders headers, String token, String correlationId) {
         if (token != null && !token.isBlank()) {
             headers.setBearerAuth(token);
         }
-        String correlationId = CorrelationIdHolder.getCurrentCorrelationId();
         if (correlationId != null && !correlationId.isBlank()) {
             headers.set(CorrelationIdHolder.HEADER_NAME, correlationId);
         }
