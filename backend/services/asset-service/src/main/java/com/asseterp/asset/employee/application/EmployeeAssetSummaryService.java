@@ -87,14 +87,12 @@ public class EmployeeAssetSummaryService {
                 .toList();
 
         List<LicenseAllocationResponse> activeLicenses = emp == null ? List.of() : allocationRepository
-                .findByStatus(LicenseAllocationStatus.ACTIVE).stream()
-                .filter(la -> la.getEmployee() != null && la.getEmployee().getId().equals(emp.getId()))
+                .findByEmployeeIdAndStatus(emp.getId(), LicenseAllocationStatus.ACTIVE).stream()
                 .map(LicenseAllocationResponse::from)
                 .toList();
 
         List<LicenseAllocationResponse> releasedLicenses = emp == null ? List.of() : allocationRepository
-                .findByStatus(LicenseAllocationStatus.DEALLOCATED).stream()
-                .filter(la -> la.getEmployee() != null && la.getEmployee().getId().equals(emp.getId()))
+                .findByEmployeeIdAndStatus(emp.getId(), LicenseAllocationStatus.DEALLOCATED).stream()
                 .map(LicenseAllocationResponse::from)
                 .toList();
 

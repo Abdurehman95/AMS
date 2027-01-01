@@ -22,14 +22,14 @@ public class EmployeeAssetSummaryController {
     }
 
     @GetMapping("/me/asset-summary")
-    @PreAuthorize("@authz.hasAnyPermission(authentication, 'ASSET_READ', 'CUSTODY_CONFIRM', 'OFFBOARDING_READ')")
+    @PreAuthorize("@authz.hasAnyPermission(authentication, 'ASSET_READ', 'CUSTODY_CONFIRM')")
     public ApiResponse<EmployeeAssetSummaryResponse> mySummary(Authentication authentication) {
         return ApiResponse.ok(summaryService.getSummary("me", authentication),
                 CorrelationIdHolder.getCurrentCorrelationId());
     }
 
     @GetMapping("/{keycloakUserId}/asset-summary")
-    @PreAuthorize("@authz.hasAnyPermission(authentication, 'ASSET_READ', 'ASSIGNMENT_READ', 'CUSTODY_CONFIRM', 'OFFBOARDING_READ')")
+    @PreAuthorize("@authz.hasAnyPermission(authentication, 'ASSET_READ', 'ASSIGNMENT_READ', 'CUSTODY_CONFIRM')")
     public ApiResponse<EmployeeAssetSummaryResponse> summaryForEmployee(
             @PathVariable String keycloakUserId,
             Authentication authentication) {
