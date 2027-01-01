@@ -168,13 +168,6 @@ export const WORKSPACE_NAVIGATIONS: readonly WorkspaceNavigation[] = [
             icon: Users,
             allowedRoles: ADMIN_ROLES,
           },
-          {
-            id: "admin-offboarding-tasks",
-            label: "Offboarding Tasks",
-            href: "/admin/offboarding-tasks",
-            icon: UserCheck,
-            allowedRoles: ADMIN_ROLES,
-          },
         ],
       },
       {
@@ -361,6 +354,14 @@ export const WORKSPACE_NAVIGATIONS: readonly WorkspaceNavigation[] = [
           allowedRoles: ASSET_ROLES,
         },
         {
+          id: "assets-check-in",
+          label: "Asset Check-In",
+          href: "/assets/check-in",
+          icon: ClipboardCheck,
+          allowedRoles: ASSET_ROLES,
+          requiredPermission: "ASSET_RETURN_CONFIRM",
+        },
+        {
           id: "assets-transfers",
           label: "Transfers",
           href: "/assets/transfers",
@@ -400,7 +401,7 @@ export const WORKSPACE_NAVIGATIONS: readonly WorkspaceNavigation[] = [
         },
         {
           id: "assets-lifecycle-ops",
-          label: "Kits & Offboarding",
+          label: "Kits & Summaries",
           href: "/assets/lifecycle-ops",
           icon: PackageCheck,
           allowedRoles: ASSET_ROLES,
@@ -481,11 +482,11 @@ export const WORKSPACE_NAVIGATIONS: readonly WorkspaceNavigation[] = [
         },
         {
           id: "custodian-summary",
-          label: "Asset Summary & Return Checklist",
+          label: "My Asset Summary",
           href: "/custodian/summary",
           icon: UserCheck,
           allowedRoles: CUSTODIAN_ROLES,
-          requiredPermission: "OFFBOARDING_READ",
+          requiredPermission: "ASSET_READ",
         },
       ]),
     ],
@@ -577,14 +578,6 @@ export const WORKSPACE_NAVIGATIONS: readonly WorkspaceNavigation[] = [
           icon: KeyRound,
           allowedRoles: MANAGER_ROLES,
           requiredPermission: "SOFTWARE_RENEWAL_APPROVE",
-        },
-        {
-          id: "manager-offboarding",
-          label: "Offboarding Exceptions",
-          href: "/manager/offboarding",
-          icon: ClipboardCheck,
-          allowedRoles: MANAGER_ROLES,
-          requiredPermission: "OFFBOARDING_EXCEPTION_APPROVE",
         },
         {
           id: "manager-assignments",

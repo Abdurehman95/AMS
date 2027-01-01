@@ -10,7 +10,7 @@ export default async function CustodianSummaryPage() {
       <PageHeader
         title="My Asset Summary, Kits & Return Checklist"
         badge="DEPARTMENT_CUSTODIAN"
-        description="Consolidated view of your active hardware assignments, software seats, issued accessories, onboarding kits, and any offboarding return checklist."
+        description="Consolidated view of your active hardware assignments, software seats, issued accessories, and onboarding kits."
       />
       <CustodianSummaryView />
     </PageContainer>

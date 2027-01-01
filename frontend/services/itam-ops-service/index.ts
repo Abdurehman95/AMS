@@ -10,7 +10,6 @@ import type {
   EmployeeAssetSummary,
   HardwareModel,
   HardwareModelSearchParams,
-  InitiateOffboardingPayload,
   InventoryAlert,
   InventoryAlertStatus,
   InventoryItem,
@@ -22,17 +21,9 @@ import type {
   LocationRecord,
   LocationSearchParams,
   MoveAssetLocationPayload,
-  OffboardingChecklist,
-  OffboardingChecklistStatus,
-  OffboardingDeactivationSummary,
-  OffboardingDeactivationTask,
-  OffboardingDeactivationTaskDetail,
-  AdminNotification,
-  DeactivationTaskStatus,
   OnboardingKit,
   OnboardingKitIssue,
   OperationalActivity,
-  ResolveOffboardingItemPayload,
   UpdateHardwareModelPayload,
   UpdateInventoryItemPayload,
   UpdateLocationPayload,
@@ -249,116 +240,7 @@ export const itamOpsServiceClient = {
     return response.data;
   },
 
-  // 5. Employee Offboarding & Return Checklists
-  async initiateOffboarding(payload: InitiateOffboardingPayload) {
-    const response = await apiClient.post<ApiResponse<OffboardingChecklist>>(
-      "/api/v1/offboarding-checklists",
-      payload,
-    );
-    return response.data;
-  },
-
-  async listOffboardingChecklists(
-    params?: PaginationParams & {
-      employeeSubjectId?: string;
-      status?: OffboardingChecklistStatus;
-    },
-  ) {
-    const response = await apiClient.get<
-      ApiResponse<PageResponse<OffboardingChecklist>>
-    >("/api/v1/offboarding-checklists", { params });
-    return response.data;
-  },
-
-  async resolveOffboardingItem(
-    checklistId: number,
-    itemId: number,
-    payload: ResolveOffboardingItemPayload,
-  ) {
-    const response = await apiClient.post<ApiResponse<OffboardingChecklist>>(
-      `/api/v1/offboarding-checklists/${checklistId}/items/${itemId}/resolve`,
-      payload,
-    );
-    return response.data;
-  },
-
-  async approveOffboardingException(
-    checklistId: number,
-    itemId: number,
-    remarks: string,
-  ) {
-    const response = await apiClient.post<ApiResponse<OffboardingChecklist>>(
-      `/api/v1/offboarding-checklists/${checklistId}/items/${itemId}/approve-exception`,
-      { remarks },
-    );
-    return response.data;
-  },
-
-  async closeOffboardingChecklist(checklistId: number, notes?: string) {
-    const response = await apiClient.post<ApiResponse<OffboardingChecklist>>(
-      `/api/v1/offboarding-checklists/${checklistId}/close`,
-      notes ? { notes } : {},
-    );
-    return response.data;
-  },
-
-  // 5b. System Admin Offboarding Account Deactivation Tasks
-  async listDeactivationTasks(
-    params?: PaginationParams & {
-      status?: DeactivationTaskStatus;
-      departmentId?: number;
-      query?: string;
-      from?: string;
-      to?: string;
-    },
-  ) {
-    const response = await apiClient.get<
-      ApiResponse<PageResponse<OffboardingDeactivationTask>>
-    >("/api/v1/offboarding-checklists/deactivation-tasks", { params });
-    return response.data;
-  },
-
-  async getDeactivationSummary() {
-    const response = await apiClient.get<
-      ApiResponse<OffboardingDeactivationSummary>
-    >("/api/v1/offboarding-checklists/deactivation-tasks/summary");
-    return response.data;
-  },
-
-  async getDeactivationTaskDetail(taskId: number) {
-    const response = await apiClient.get<
-      ApiResponse<OffboardingDeactivationTaskDetail>
-    >(`/api/v1/offboarding-checklists/deactivation-tasks/${taskId}`);
-    return response.data;
-  },
-
-  async listAdminNotifications() {
-    const response = await apiClient.get<ApiResponse<AdminNotification[]>>(
-      "/api/v1/offboarding-checklists/deactivation-tasks/notifications",
-    );
-    return response.data;
-  },
-
-  async markAdminNotificationRead(notifId: number) {
-    const response = await apiClient.post<ApiResponse<AdminNotification>>(
-      `/api/v1/offboarding-checklists/deactivation-tasks/notifications/${notifId}/read`,
-    );
-    return response.data;
-  },
-
-  async executeAccountDeactivation(taskId: number) {
-    const res = await fetch(`/api/admin/offboarding-tasks/${taskId}/deactivate`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-    });
-    const json = await res.json();
-    if (!res.ok) {
-      throw new Error(json?.detail || json?.data?.failureReason || "Account deactivation failed.");
-    }
-    return json as ApiResponse<OffboardingDeactivationTask>;
-  },
-
-  // 6. Consolidated Employee Asset Summary & Recent Activity
+  // 5. Consolidated Employee Asset Summary & Recent Activity
   async getMyAssetSummary() {
     const response = await apiClient.get<ApiResponse<EmployeeAssetSummary>>(
       "/api/v1/custodians/me/asset-summary",

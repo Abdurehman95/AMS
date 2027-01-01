@@ -13,7 +13,7 @@ export default async function AuditorOperationsPage() {
       <PageHeader
         title="ITAM Operations & Oversight"
         badge="AUDITOR"
-        description="Read-only inspection of hardware models, physical locations, onboarding kits, employee summaries, offboarding checklists, inventory alerts, and recent activity."
+        description="Read-only inspection of hardware models, physical locations, onboarding kits, employee summaries, inventory alerts, and recent activity."
       />
       <AuditorOperationsView />
     </PageContainer>

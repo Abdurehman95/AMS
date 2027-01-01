@@ -1,7 +1,7 @@
 "use client";
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { EmployeeSummaryOffboardingWorkspace } from "@/features/itam-ops/employee-summary-offboarding-workspace";
+import { EmployeeSummaryWorkspace } from "@/features/itam-ops/employee-summary-workspace";
 import { HardwareModelsWorkspace } from "@/features/itam-ops/hardware-models-workspace";
 import { InventoryAlertsWorkspace } from "@/features/itam-ops/inventory-alerts-workspace";
 import { LocationsWorkspace } from "@/features/itam-ops/locations-workspace";
@@ -30,18 +30,15 @@ export function AssetLifecycleOpsView() {
     <Tabs defaultValue="kits" className="space-y-4">
       <TabsList>
         <TabsTrigger value="kits">Onboarding Kits</TabsTrigger>
-        <TabsTrigger value="summary-offboarding">
-          Employee Summaries & Offboarding Returns
+        <TabsTrigger value="employee-summary">
+          Employee Asset Summaries
         </TabsTrigger>
       </TabsList>
       <TabsContent value="kits">
         <OnboardingKitsWorkspace />
       </TabsContent>
-      <TabsContent value="summary-offboarding">
-        <EmployeeSummaryOffboardingWorkspace
-          mode="officer"
-          defaultTab="summary"
-        />
+      <TabsContent value="employee-summary">
+        <EmployeeSummaryWorkspace mode="officer" />
       </TabsContent>
     </Tabs>
   );
@@ -50,10 +47,7 @@ export function AssetLifecycleOpsView() {
 export function CustodianSummaryView() {
   return (
     <div className="space-y-8">
-      <EmployeeSummaryOffboardingWorkspace
-        mode="custodian"
-        defaultTab="summary"
-      />
+      <EmployeeSummaryWorkspace mode="custodian" />
       <OnboardingKitsWorkspace custodianOnly />
     </div>
   );
@@ -66,9 +60,7 @@ export function AuditorOperationsView() {
         <TabsTrigger value="models">Hardware Models</TabsTrigger>
         <TabsTrigger value="locations">Locations</TabsTrigger>
         <TabsTrigger value="kits">Onboarding Kits</TabsTrigger>
-        <TabsTrigger value="summary-offboarding">
-          Summaries & Offboarding
-        </TabsTrigger>
+        <TabsTrigger value="employee-summary">Employee Summaries</TabsTrigger>
         <TabsTrigger value="inventory">Inventory Alerts</TabsTrigger>
         <TabsTrigger value="activity">Recent Activity</TabsTrigger>
       </TabsList>
@@ -81,11 +73,8 @@ export function AuditorOperationsView() {
       <TabsContent value="kits">
         <OnboardingKitsWorkspace readOnly />
       </TabsContent>
-      <TabsContent value="summary-offboarding">
-        <EmployeeSummaryOffboardingWorkspace
-          mode="auditor"
-          defaultTab="summary"
-        />
+      <TabsContent value="employee-summary">
+        <EmployeeSummaryWorkspace mode="auditor" />
       </TabsContent>
       <TabsContent value="inventory">
         <InventoryAlertsWorkspace readOnly />

@@ -13,7 +13,7 @@ export default async function AssetActivityPage() {
       <PageHeader
         title="Asset Operations Recent Activity"
         badge="ASSET_OFFICER"
-        description="Operational timeline across asset registrations, assignments, returns, kits, offboarding, location moves, and stock alerts."
+        description="Operational timeline across asset registrations, assignments, returns, kits, location moves, and stock alerts."
       />
       <RecentActivityWorkspace />
     </PageContainer>

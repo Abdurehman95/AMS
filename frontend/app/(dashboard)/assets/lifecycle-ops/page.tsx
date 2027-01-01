@@ -11,9 +11,9 @@ export default async function AssetLifecycleOpsPage() {
   return (
     <PageContainer>
       <PageHeader
-        title="Onboarding Kits, Employee Summaries & Offboarding"
+        title="Onboarding Kits & Employee Summaries"
         badge="ASSET_OFFICER"
-        description="Issue onboarding kits with traceable assignments, inspect consolidated employee holdings, and coordinate offboarding returns."
+        description="Issue onboarding kits with traceable assignments and inspect consolidated employee holdings."
       />
       <AssetLifecycleOpsView />
     </PageContainer>

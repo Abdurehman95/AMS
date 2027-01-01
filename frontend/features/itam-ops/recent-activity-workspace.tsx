@@ -42,7 +42,7 @@ interface RecentActivityWorkspaceProps {
 
 export function RecentActivityWorkspace({
   title = "Recent Operational Activity",
-  description = "Role-scoped operational events across asset, licensing, kit, offboarding, location, and inventory workflows (distinct from immutable audit logs).",
+  description = "Role-scoped operational events across asset, licensing, kit, location, and inventory workflows (distinct from immutable audit logs).",
   includeMaintenance = false,
 }: RecentActivityWorkspaceProps) {
   const [scopeFilter, setScopeFilter] = useState<"ALL" | ActivityScope>("ALL");
