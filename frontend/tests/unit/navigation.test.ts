@@ -134,7 +134,6 @@ describe("workspace navigation configuration", () => {
       "/admin/maintenance",
       "/admin/departments",
       "/admin/employees",
-      "/admin/offboarding-tasks",
       "/admin/users",
       "/admin/roles",
       "/admin/role-assignments",

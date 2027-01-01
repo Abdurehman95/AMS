@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import * as authHook from "@/features/authentication/hooks/use-auth";
-import { EmployeeSummaryOffboardingWorkspace } from "@/features/itam-ops/employee-summary-offboarding-workspace";
+import { EmployeeSummaryWorkspace } from "@/features/itam-ops/employee-summary-workspace";
 import { HardwareModelsWorkspace } from "@/features/itam-ops/hardware-models-workspace";
 import { InventoryAlertsWorkspace } from "@/features/itam-ops/inventory-alerts-workspace";
 import { LocationsWorkspace } from "@/features/itam-ops/locations-workspace";
@@ -352,10 +352,6 @@ describe("P8 ITAM Snipe-IT-inspired Capabilities UI", () => {
         recentActivity: [],
       }),
     );
-    vi.spyOn(
-      itamOpsServiceClient,
-      "listOffboardingChecklists",
-    ).mockResolvedValue(okPage([]));
     vi.spyOn(itamOpsServiceClient, "listOnboardingKitIssues").mockResolvedValue(
       okPage([]),
     );
@@ -397,7 +393,7 @@ describe("P8 ITAM Snipe-IT-inspired Capabilities UI", () => {
 
     render(
       <AppProviders>
-        <EmployeeSummaryOffboardingWorkspace mode="custodian" />
+        <EmployeeSummaryWorkspace mode="custodian" />
         <OnboardingKitsWorkspace custodianOnly />
         <RecentActivityWorkspace includeMaintenance />
       </AppProviders>,
